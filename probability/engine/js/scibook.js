@@ -548,6 +548,40 @@
     });
   }
 
+  /** 시뮬레이터 떨림 막기: 값의 자릿수나 목록·표·수식 크기가 바뀌어도 시뮬레이터 각 칸(본문·판독·메모 …)의
+   *  높이는 줄어들지 않고(그 아래가 들썩이지 않는다),
+   *  슬라이더 옆 숫자·미니 판독의 폭도 줄어들지 않는다(슬라이더 길이가 출렁이지 않는다). 창 너비가 바뀌면 다시 잰다. */
+  function stabilizeReadouts(root) {
+    if (!window.ResizeObserver) return;
+    const boxes = [...root.querySelectorAll(".sim > :not(.sim-head):not(.lock-ov), .mini > .mini-ctrl")];
+    const items = [...root.querySelectorAll(".mini-ctrl .readout, .ctrl output")];
+    if (!boxes.length && !items.length) return;
+    const lastW = new WeakMap();
+    const hRo = new ResizeObserver((es) => {
+      for (const e of es) {
+        const el = e.target, w = el.getBoundingClientRect().width;
+        if (!w) continue;
+        if (Math.abs((lastW.get(el) || 0) - w) > 1) { el.style.minHeight = ""; lastW.set(el, w); }
+        const h = Math.ceil(el.getBoundingClientRect().height);
+        if (h > (parseFloat(el.style.minHeight) || 0)) el.style.minHeight = h + "px";
+      }
+    });
+    const wRo = new ResizeObserver((es) => {
+      for (const e of es) {
+        const el = e.target, w = Math.ceil(el.getBoundingClientRect().width);
+        if (w > (parseFloat(el.style.minWidth) || 0)) el.style.minWidth = w + "px";
+      }
+    });
+    boxes.forEach((el) => hRo.observe(el));
+    items.forEach((el) => { el.classList.add("sb-steady"); wRo.observe(el); });
+    let vw = window.innerWidth, tm = 0;
+    window.addEventListener("resize", () => {
+      if (window.innerWidth === vw) return;
+      vw = window.innerWidth; clearTimeout(tm);
+      tm = setTimeout(() => items.forEach((el) => { el.style.minWidth = ""; wRo.unobserve(el); wRo.observe(el); }), 150);
+    });
+  }
+
   /** 그림 번호: figcaption이 <b>로 시작하지 않으면 "그림 N.k"를 붙인다. */
   function initFigures(main, num) {
     let k = 0;
@@ -853,6 +887,7 @@
       initExamples(main, num);
       initProblems(main, num, curSlug);
       [...main.querySelectorAll(".sim")].forEach((s, i) => { if (!s.id) s.id = "sim-" + (i + 1); });
+      stabilizeReadouts(main);
 
       // 선수 지식 링크: <header data-prereq="atoms stoichiometry">
       const hero = main.querySelector(".chapter-hero");
