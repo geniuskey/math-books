@@ -67,6 +67,8 @@ async function pages(directory) {
     const file = join(directory, item.name);
     if (item.isDirectory()) { await pages(file); continue; }
     if (!item.name.endsWith('.html')) continue;
+    // Search-engine ownership files must be served byte for byte, and stay out of the sitemap.
+    if (directory === output && /^naver[0-9a-f]+\.html$/.test(item.name)) continue;
     const rel = relative(output, file).split(sep).join('/');
     const url = `${origin}/${rel.replace(/(^|\/)index\.html$/, '$1')}`;
     let html = stripAnalytics(await readFile(file, 'utf8'));
