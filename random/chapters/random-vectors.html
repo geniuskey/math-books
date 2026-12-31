@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>랜덤 벡터와 공분산 행렬: 결합 분포·상관 계수·백색화·촐레스키·LMMSE · RandomBook</title>
+<meta name="description" content="확률 변수와 기댓값 복습부터 결합·조건부 분포, 무상관과 독립의 차이, 공분산 행렬과 AΣAᵀ, 고유벡터로 상관 제거와 백색화, 촐레스키로 상관 만들기, 최소 평균제곱 선형 추정과 직교 원리까지.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .rv-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); min-height: 1.6em; line-height: 1.7; overflow-wrap: anywhere; }
+  .rv-msg b { color: var(--text); }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="random-vectors">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 01</div>
+    <h1 data-no-glossary>확률 복습과 랜덤 벡터</h1>
+    <p class="definition"><dfn>랜덤 벡터</dfn><span class="en">(random vector)</span>란 한 번의 실험에서 여러 확률 변수의 값이 한꺼번에 정해질 때 그 값들을 세로로 묶은 벡터입니다. 성분 하나하나의 흔들림은 평균과 분산이, 성분끼리 함께 흔들리는 정도는 공분산 행렬이 나타냅니다.</p>
+    <p class="lead">랜덤 프로세스는 시각마다 확률 변수가 하나씩 붙어 있는, 말하자면 성분이 끝없이 많은 랜덤 벡터입니다. 그래서 성분이 두세 개일 때를 확실히 익혀 두면 뒤의 자기상관 함수, PSD, 필터가 모두 같은 이야기의 연장으로 읽힙니다. 이 장은 기초 확률을 <b>상자에서 뽑기</b>라는 그림으로 되살린 다음, 여러 값을 동시에 다룰 때 새로 생기는 질문 세 가지를 풉니다. 두 값은 서로에 대해 무엇을 알려 주는가, 선형 변환을 지나면 흔들림의 모양이 어떻게 바뀌는가, 하나를 보고 다른 하나를 얼마나 잘 맞힐 수 있는가.</p>
+    <ul class="objectives">
+      <li>확률 변수를 "수를 뽑는 상자"로 보고 기댓값·분산을 계산하며, 표본 평균의 오차가 \(\sigma/\sqrt N\)임을 설명한다.</li>
+      <li>결합 밀도에서 주변 밀도와 조건부 밀도를 구하고, 조건부 기댓값의 평균으로 전체 평균을 얻는다.</li>
+      <li>공분산과 상관 계수를 계산하고, 무상관이지만 독립이 아닌 예를 들어 둘을 구별한다.</li>
+      <li>평균 벡터와 공분산 행렬을 세우고, \(\mathbf Y = \mathbf A\mathbf X + \mathbf b\)의 공분산 \(\mathbf A\boldsymbol\Sigma\mathbf A^{\mathsf T}\)를 구한다.</li>
+      <li>고유벡터로 상관을 없애고(백색화), 촐레스키 분해로 원하는 상관을 만든다.</li>
+      <li>최소 평균제곱 선형 추정기를 직교 원리로 유도하고 오차를 계산한다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>배열 안테나</b></div>
+      <div class="o-body"><p>기지국은 안테나 여러 개를 나란히 두고 같은 순간의 전압을 함께 잽니다. 안테나마다 잡음이 따로 들어온다면 평균만 내도 잡음이 줄지만, 옆 건물의 송신기 같은 <b>공통 간섭</b>은 모든 안테나에 함께 들어오므로 평균을 내도 사라지지 않습니다. 안테나를 하나씩 따로 떼어 분산을 재어 봐야 이 사실은 보이지 않습니다.</p>
+        <p>필요한 것은 "1번이 튈 때 2번도 함께 튀는가"를 적은 표, 곧 공분산 행렬입니다. 이 표가 있으면 함께 들어온 간섭이 서로 지워지도록 각 안테나에 곱할 가중치를 계산할 수 있습니다. 마이크 배열, 뇌파 전극, 자동차의 여러 센서도 같은 표로 다룹니다.</p>
+        <div class="o-chain"><span>동시에 잰 여러 전압</span><i>→</i><span>채널마다 따로 보면 막힘</span><i>→</i><span class="tool">공분산 행렬 Σ</span><i>→</i><span>간섭이 지워지는 가중치</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="review">
+    <h2>확률 변수, 기댓값, 분산: 상자에서 뽑기</h2>
+    <div class="problem"><strong>같은 전압을 백 번 쟀는데 백 번 다 다르다</strong>
+      <p>전압계로 같은 단자를 되풀이해 재면 1.02, 0.97, 1.01, …처럼 매번 다른 수가 나옵니다. 다음에 나올 수를 맞힐 수는 없습니다. 그런데도 "평균 1.00 V, 흔들림 0.02 V"라고 자신 있게 적습니다. 무엇에 대한 평균이고, 백 번이면 충분할까요?</p></div>
+    <p><span class="term">확률 변수</span><span class="en">(random variable)</span> \(X\)는 <b>버튼을 누를 때마다 수 하나가 나오는 상자</b>로 생각하면 됩니다. 나온 수 \(x\)는 매번 다르지만, 상자가 어떤 수를 얼마나 자주 내놓는지는 정해져 있습니다. 그 규칙이 분포이고, 연속인 값이면 밀도 \(f_X(x)\)로 씁니다. 대문자 \(X\)는 상자, 소문자 \(x\)는 이번에 나온 수입니다. 3장에서 랜덤 프로세스를 만날 때는 수 대신 <b>파형</b>이 나오는 상자로 바뀔 뿐입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 214" role="img" aria-label="수 하나를 내놓는 상자, 수 여러 개를 한꺼번에 내놓는 상자, 파형을 내놓는 상자">
+        <defs><marker id="rv-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text-dim)"/></marker></defs>
+        <rect x="8" y="8" width="744" height="198" rx="10" class="f-surface"/>
+        <g transform="translate(26,24)">
+          <text x="0" y="10" class="t" style="font-weight:700">확률 변수 X</text>
+          <rect x="0" y="42" width="86" height="76" rx="8" class="f-acc-soft"/><path d="M7 103.5 L8.8 103.2 L10.6 102.9 L12.4 102.3 L14.2 101.5 L16 100.5 L17.8 99.1 L19.6 97.4 L21.4 95.3 L23.2 92.7 L25 89.7 L26.8 86.3 L28.6 82.6 L30.4 78.6 L32.2 74.7 L34 70.8 L35.8 67.2 L37.6 64.2 L39.4 61.9 L41.2 60.5 L43 60 L44.8 60.5 L46.6 61.9 L48.4 64.2 L50.2 67.2 L52 70.8 L53.8 74.7 L55.6 78.6 L57.4 82.6 L59.2 86.3 L61 89.7 L62.8 92.7 L64.6 95.3 L66.4 97.4 L68.2 99.1 L70 100.5 L71.8 101.5 L73.6 102.3 L75.4 102.9 L77.2 103.2 L79 103.5" class="s-acc"/>
+          <path d="M90 80 H122" class="s-line" marker-end="url(#rv-ar)"/>
+          <text x="130" y="62" class="t-mono">0.97</text><text x="130" y="84" class="t-mono">1.02</text><text x="130" y="106" class="t-mono">1.01</text>
+          <text x="0" y="146" class="t-dim">누를 때마다 수 하나</text><text x="0" y="166" class="t-dim">규칙: 밀도 f(x)</text>
+        </g>
+        <g transform="translate(262,24)">
+          <text x="0" y="10" class="t" style="font-weight:700">랜덤 벡터 X = (X₁, X₂, X₃)</text>
+          <rect x="0" y="42" width="86" height="76" rx="8" class="f-acc-soft"/>
+          <ellipse cx="43" cy="80" rx="32" ry="12" transform="rotate(-38 43 80)" class="s-acc"/><ellipse cx="43" cy="80" rx="18" ry="7" transform="rotate(-38 43 80)" class="s-acc"/>
+          <path d="M90 80 H122" class="s-line" marker-end="url(#rv-ar)"/>
+          <g transform="translate(130,42)"><path d="M6 0 H0 V76 H6 M44 0 H50 V76 H44" class="s-line"/><text x="25" y="20" text-anchor="middle" class="t-mono">1.3</text><text x="25" y="43" text-anchor="middle" class="t-mono">0.9</text><text x="25" y="66" text-anchor="middle" class="t-mono">−0.2</text></g>
+          <text x="0" y="146" class="t-dim">누를 때마다 수 여러 개가 함께</text><text x="0" y="166" class="t-dim">규칙: 결합 밀도, 요약하면 μ와 Σ</text>
+        </g>
+        <g transform="translate(518,24)">
+          <text x="0" y="10" class="t" style="font-weight:700">랜덤 프로세스 X(t) (3장)</text>
+          <rect x="0" y="42" width="86" height="76" rx="8" class="f-acc-soft"/><text x="43" y="85" text-anchor="middle" class="t-acc">X(t)</text>
+          <path d="M90 80 H122" class="s-line" marker-end="url(#rv-ar)"/>
+          <path d="M130 80 L136 70 L142 88 L148 62 L154 74 L160 96 L166 84 L172 58 L178 72 L184 90 L190 78 L196 66 L202 92 L208 80" class="s-acc"/>
+          <text x="0" y="146" class="t-dim">누를 때마다 파형 하나가 통째로</text><text x="0" y="166" class="t-dim">규칙: 평균 함수와 자기상관 함수</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 1-1.</b> 이 책의 상자 셋. 수가 나오면 확률 변수, 한 묶음의 수가 나오면 랜덤 벡터, 파형이 나오면 랜덤 프로세스다. 파형을 시각 몇 개에서 읽으면 다시 랜덤 벡터가 된다.</figcaption>
+    </figure>
+    <div class="callout deep"><strong>정의 1.1 (기댓값과 분산)</strong> 밀도가 \(f_X\)인 확률 변수 \(X\)와 함수 \(g\)에 대해
+      <div class="formula">$$E[g(X)] = \int_{-\infty}^{\infty} g(x)\,f_X(x)\,dx,\qquad \mu = E[X],\qquad \sigma^2 = \operatorname{Var}(X) = E\big[(X-\mu)^2\big] = E[X^2]-\mu^2 .$$</div>
+      \(E[X]\)를 <span class="term">기댓값</span><span class="en">(expectation)</span>, \(\operatorname{Var}(X)\)를 <span class="term">분산</span><span class="en">(variance)</span>, \(\sigma\)를 표준편차라 한다. 이산이면 적분을 합으로 바꾼다.</div>
+    <p>기댓값은 "상자를 아주 많이 눌렀을 때의 평균"입니다. 가장 자주 쓰는 성질은 선형성입니다. \(E[aX+bY+c]=aE[X]+bE[Y]+c\)는 \(X\)와 \(Y\)가 서로 얽혀 있어도 <b>언제나</b> 성립합니다. 분산은 다릅니다. \(\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X)\)이고, 두 변수의 합의 분산에는 3절의 공분산이 끼어듭니다. 전압이라면 \(\sigma^2\)의 단위는 V²이고, 1 Ω 저항에서 쓰는 전력으로 읽을 수 있습니다. 평균이 0인 잡음에서 분산은 곧 전력입니다.</p>
+    <div class="callout"><strong>예제 1.1 (위상을 모르는 사인파의 한 순간)</strong> \(\Theta\)가 \([0,2\pi)\)에서 균등할 때 \(X=A\cos\Theta\)의 평균과 분산을 구하라.
+      <ol>
+        <li>\(X\)의 밀도를 구할 필요 없이 \(\Theta\)의 밀도 \(1/(2\pi)\)로 바로 적분한다: \(E[X]=\frac{A}{2\pi}\int_0^{2\pi}\cos\theta\,d\theta=0\).</li>
+        <li>\(E[X^2]=\frac{A^2}{2\pi}\int_0^{2\pi}\cos^2\theta\,d\theta=\frac{A^2}{2}\). \(A=2\) V이면 분산 2 V², 표준편차 1.414 V로 사인파의 실효값과 같다.</li>
+        <li>3장의 랜덤 위상 사인파는 이 계산을 두 시각에 대해 되풀이한 것이다.</li>
+      </ol></div>
+    <p>상자의 \(\mu\)를 모를 때는 \(N\)번 눌러 표본 평균 \(\bar X=\frac1N\sum X_i\)를 냅니다. 서로 영향을 주지 않는 뽑기라면 \(E[\bar X]=\mu\)이고 \(\operatorname{Var}(\bar X)=\sigma^2/N\)입니다. 그래서 앞의 문제에서 백 번 재면 평균의 오차는 \(0.02/\sqrt{100}=0.002\) V쯤입니다. 오차를 10분의 1로 줄이려면 100배 더 재야 합니다.</p>
+
+    <div class="sim" id="sim-rv-box">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>상자에서 N번 뽑기: 히스토그램과 표본 평균</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="rv-cv-box-h"></canvas><span class="cap">표본 히스토그램과 밀도 f(x)</span></div>
+          <div><canvas id="rv-cv-box-m"></canvas><span class="cap">n번까지의 표본 평균, 띠는 μ ± 2σ/√n</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>상자 고르기</span><select id="rv-box-d"><option value="uni">균등 [0, 1]</option><option value="exp" selected>지수, 평균 1</option><option value="norm">정규 (0, 1)</option><option value="cos">cos Θ (위상 균등)</option></select></label>
+          <label class="ctrl"><span>뽑은 횟수 N <output id="rv-box-n-out"></output></span><input type="range" id="rv-box-n"></label>
+          <div class="btn-row"><button class="btn primary" id="rv-box-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">표본 평균 / E[X]</span><span class="v" id="rv-box-o1">—</span></div>
+        <div class="stat"><span class="k">표본 분산 / Var(X)</span><span class="v" id="rv-box-o2">—</span></div>
+        <div class="stat"><span class="k">평균의 오차 / σ/√N</span><span class="v" id="rv-box-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① N을 10에서 10000까지 올려 보세요. 들쭉날쭉하던 막대가 곡선에 붙고, 오른쪽 띠는 √n에 반비례해 좁아집니다. ② '다시 뽑기'를 여러 번 눌러도 표본 평균은 거의 늘 띠 안에 있습니다. ③ 'cos Θ'는 양 끝 ±1에서 가장 자주 나옵니다. 사인파는 꼭대기 근처에 오래 머물기 때문입니다. 모델: 서로 독립인 뽑기. N을 바꿔도 같은 시드의 앞부분을 씁니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="joint">
+    <h2>결합 분포, 주변 분포, 조건부 분포</h2>
+    <div class="problem"><strong>히스토그램 두 장으로는 부족하다</strong>
+      <p>안테나 1의 전압과 안테나 2의 전압을 따로 모아 히스토그램 두 장을 그렸습니다. "1번이 3 V일 때 2번은 보통 몇 V인가?"에 답할 수 있을까요? 없습니다. 짝을 지어 재고도 짝을 버렸기 때문입니다. 두 값을 짝으로 다루는 분포가 필요합니다.</p></div>
+    <p>한 번 뽑을 때 나온 짝 \((x,y)\)를 평면의 점 하나로 찍습니다. 많이 뽑으면 점구름이 생기고, 그 짙기가 결합 밀도입니다. 점구름을 아래로 내려다본 그림자가 <b>주변</b>, 세로로 얇게 자른 단면이 <b>조건부</b>입니다.</p>
+    <div class="callout deep"><strong>정의 1.2 (결합·주변·조건부 분포와 독립)</strong> \(P\big((X,Y)\in D\big)=\iint_D f_{X,Y}(x,y)\,dx\,dy\)인 \(f_{X,Y}\)를 <span class="term">결합 밀도</span><span class="en">(joint density)</span>라 한다. 이로부터
+      <div class="formula">$$f_X(x)=\int f_{X,Y}(x,y)\,dy,\qquad f_{Y|X}(y\mid x)=\frac{f_{X,Y}(x,y)}{f_X(x)}\quad(f_X(x)>0).$$</div>
+      앞의 것이 <span class="term">주변 밀도</span><span class="en">(marginal density)</span>, 뒤의 것이 <span class="term">조건부 밀도</span><span class="en">(conditional density)</span>이다. 모든 \(x,y\)에서 \(f_{X,Y}(x,y)=f_X(x)f_Y(y)\)이면 \(X\)와 \(Y\)는 <span class="term">독립</span><span class="en">(independent)</span>이다. 이때 조건부 밀도는 \(x\)와 무관하게 \(f_Y\)와 같다.</div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 270" role="img" aria-label="결합 밀도의 그림자인 주변 밀도와 단면인 조건부 밀도">
+        <rect x="8" y="8" width="744" height="254" rx="10" class="f-surface"/>
+        <g transform="translate(150,112)">
+          <g transform="rotate(-32)"><ellipse rx="88" ry="38" class="f-acc-soft" style="stroke-width:1.2"/><ellipse rx="58" ry="25" class="f-acc-soft" style="stroke-width:1.2"/><ellipse rx="29" ry="12.5" class="f-acc-soft" style="stroke-width:1.2"/></g>
+          <rect x="34" y="-82" width="10" height="160" class="f-acc2-soft" style="opacity:.75"/>
+          <line x1="-105" y1="86" x2="112" y2="86" class="s-axis"/><line x1="-105" y1="86" x2="-105" y2="-88" class="s-axis"/>
+          <text x="112" y="80" text-anchor="end" class="t-mono">x</text><text x="-98" y="-82" class="t-mono">y</text>
+        </g>
+        <path d="M45 235.8 L48.5 234.9 L52 234 L55.5 233 L59 232.1 L62.5 231.1 L66 230.1 L69.5 229.2 L73 228.2 L76.5 227.2 L80 226.2 L83.5 225.2 L87 224.2 L90.5 223.3 L94 222.4 L97.5 221.5 L101 220.6 L104.5 219.8 L108 219 L111.5 218.2 L115 217.5 L118.5 216.9 L122 216.3 L125.5 215.8 L129 215.3 L132.5 214.9 L136 214.6 L139.5 214.3 L143 214.1 L146.5 214 L150 214 L153.5 214 L157 214.1 L160.5 214.3 L164 214.6 L167.5 214.9 L171 215.3 L174.5 215.8 L178 216.3 L181.5 216.9 L185 217.5 L188.5 218.2 L192 219 L195.5 219.8 L199 220.6 L202.5 221.5 L206 222.4 L209.5 223.3 L213 224.2 L216.5 225.2 L220 226.2 L223.5 227.2 L227 228.2 L230.5 229.2 L234 230.1 L237.5 231.1 L241 232.1 L244.5 233 L248 234 L251.5 234.9 L255 235.8" class="s-acc"/>
+        <text x="268" y="246" class="t-acc">주변 f(x): 세로로 모두 더함</text>
+        <path d="M200 60 C 250 40 290 46 322 62" class="s-line" style="stroke:var(--accent-2)" marker-end="url(#rv-ar)"/>
+        <g transform="translate(340,24)">
+          <line x1="0" y1="160" x2="190" y2="160" class="s-axis"/><text x="190" y="176" text-anchor="end" class="t-mono">y</text>
+          <path d="M1.8 159.7 L4.6 159.6 L7.3 159.5 L10.1 159.3 L12.9 159 L15.7 158.7 L18.4 158.3 L21.2 157.7 L24 157.1 L26.8 156.3 L29.5 155.3 L32.3 154.1 L35.1 152.7 L37.9 151.1 L40.6 149.3 L43.4 147.2 L46.2 144.9 L48.9 142.4 L51.7 139.7 L54.5 136.9 L57.3 134 L60 131 L62.8 128 L65.6 125.2 L68.4 122.5 L71.1 120.1 L73.9 118 L76.7 116.3 L79.5 115 L82.2 114.3 L85 114 L87.8 114.3 L90.5 115 L93.3 116.3 L96.1 118 L98.9 120.1 L101.6 122.5 L104.4 125.2 L107.2 128 L110 131 L112.7 134 L115.5 136.9 L118.3 139.7 L121.1 142.4 L123.8 144.9 L126.6 147.2 L129.4 149.3 L132.1 151.1 L134.9 152.7 L137.7 154.1 L140.5 155.3 L143.2 156.3 L146 157.1 L148.8 157.7 L151.6 158.3 L154.3 158.7 L157.1 159 L159.9 159.3 L162.7 159.5 L165.4 159.6 L168.2 159.7" class="s-line" style="stroke-dasharray:5 4"/>
+          <path d="M1.8 160 L3.9 160 L6.1 160 L8.2 160 L10.4 160 L12.5 160 L14.7 160 L16.8 160 L19 160 L21.1 160 L23.3 160 L25.4 160 L27.5 160 L29.7 160 L31.8 160 L34 160 L36.1 160 L38.3 160 L40.4 160 L42.6 160 L44.7 160 L46.8 159.9 L49 159.9 L51.1 159.9 L53.3 159.8 L55.4 159.7 L57.6 159.5 L59.7 159.2 L61.9 158.9 L64 158.3 L66.2 157.6 L68.3 156.6 L70.4 155.4 L72.6 153.7 L74.7 151.6 L76.9 149.1 L79 145.9 L81.2 142.2 L83.3 138 L85.5 133.1 L87.6 127.8 L89.7 122.1 L91.9 116.2 L94 110.3 L96.2 104.5 L98.3 99.1 L100.5 94.4 L102.6 90.6 L104.8 87.9 L106.9 86.3 L109 86.1 L111.2 87.1 L113.3 89.4 L115.5 92.8 L117.6 97.2 L119.8 102.3 L121.9 107.9 L124.1 113.9 L126.2 119.8 L128.4 125.6 L130.5 131.1 L132.6 136.1 L134.8 140.6 L136.9 144.6 L139.1 147.9 L141.2 150.7 L143.4 153 L145.5 154.8 L147.7 156.2 L149.8 157.3 L151.9 158.1 L154.1 158.7 L156.2 159.1 L158.4 159.4 L160.5 159.6 L162.7 159.7 L164.8 159.8 L167 159.9 L169.1 159.9 L171.3 160 L173.4 160" class="s-line" style="stroke:var(--accent-2);stroke-width:2.4"/>
+          <text x="134" y="84" class="t" style="fill:var(--accent-2);font-weight:700">조건부 f(y | x)</text>
+          <text x="0" y="104" class="t-dim">주변 f(y)</text>
+        </g>
+        <g transform="translate(576,56)">
+          <text x="0" y="0" class="t" style="font-weight:700">그림자와 단면</text>
+          <text x="0" y="28" class="t-dim">그림자(주변)는</text><text x="0" y="46" class="t-dim">상대를 잊은 분포</text>
+          <text x="0" y="76" class="t-dim">단면(조건부)은</text><text x="0" y="94" class="t-dim">상대를 알고 난 분포</text>
+          <text x="0" y="124" class="t-acc">단면 모양이 어디서</text><text x="0" y="142" class="t-acc">잘라도 같으면 독립</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 1-2.</b> 결합 밀도 하나에서 두 가지를 읽는다. 아래: x축으로 내린 그림자가 주변 밀도. 가운데: x를 고정한 띠를 잘라 넓이가 1이 되게 늘린 것이 조건부 밀도. x를 알고 나면 y의 분포가 옮겨 가고 좁아진다.</figcaption>
+    </figure>
+    <p>조건부 밀도로 낸 평균 \(E[Y\mid X=x]=\int y\,f_{Y|X}(y\mid x)\,dy\)는 \(x\)의 함수입니다. 거기에 상자에서 나온 \(X\)를 도로 넣으면 \(E[Y\mid X]\)도 확률 변수가 되고, 그 평균은 전체 평균으로 돌아옵니다. \(E\big[E[Y\mid X]\big]=E[Y]\). 반별 평균을 인원 비율로 다시 평균 내면 전교 평균이 되는 것과 같습니다. 이 식은 15장 마팅게일의 출발점입니다.</p>
+    <div class="callout"><strong>예제 1.2 (삼각형 위의 균등 분포)</strong> \(0\lt y\lt x\lt 1\)에서 \(f_{X,Y}(x,y)=2\), 나머지에서 0이다.
+      <ol>
+        <li>주변: \(f_X(x)=\int_0^x 2\,dy=2x\), \(f_Y(y)=\int_y^1 2\,dx=2(1-y)\). 곱 \(4x(1-y)\)는 2가 아니므로 독립이 아니다.</li>
+        <li>조건부: \(f_{Y|X}(y\mid x)=2/(2x)=1/x\) \((0\lt y\lt x)\). \(X=x\)를 알면 \(Y\)는 \([0,x]\)에서 균등하고 \(E[Y\mid X=x]=x/2\).</li>
+        <li>평균: \(E[X]=\int_0^1 2x^2dx=\tfrac23\), \(E[Y]=E[X/2]=\tfrac13\). \(f_Y\)로 직접 적분해도 \(\int_0^1 2y(1-y)dy=\tfrac13\). ✓</li>
+      </ol></div>
+
+    <div class="sim" id="sim-rv-joint">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>점구름을 세로로 자르기: 주변과 조건부</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="rv-cv-jo-c"></canvas><span class="cap">점구름 (x, y). 주황 띠를 끌어 보세요</span></div>
+          <div><canvas id="rv-cv-jo-h"></canvas><span class="cap">띠 안의 y (막대), 이론 (실선), 주변 (점선)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>결합 분포</span><select id="rv-jo-d"><option value="tri">삼각형 위 균등 (예제 1.2)</option><option value="ant" selected>공통 간섭이 든 두 안테나</option><option value="ring">고리 위 균등</option><option value="ind">독립인 두 정규</option></select></label>
+          <label class="ctrl"><span>자르는 위치 x <output id="rv-jo-x-out"></output></span><input type="range" id="rv-jo-x" min="0.03" max="0.97" step="0.01" value="0.72"></label>
+          <div class="btn-row"><button class="btn primary" id="rv-jo-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">E[Y | X = x]: 측정 / 이론</span><span class="v" id="rv-jo-o1">—</span></div>
+        <div class="stat"><span class="k">조건부 표준편차: 측정 / 이론</span><span class="v" id="rv-jo-o2">—</span></div>
+        <div class="stat"><span class="k">x를 모를 때의 표준편차</span><span class="v" id="rv-jo-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '두 안테나'에서 띠를 오른쪽으로 옮기면 조건부 봉우리가 따라 올라가지만 폭은 그대로입니다. 폭은 늘 주변(점선)보다 좁습니다. ② '삼각형'에서는 x가 커질수록 조건부 분포가 넓어집니다. ③ '고리'에서는 조건부 평균이 늘 0인데 모양은 가운데서 둘로 갈라집니다. 평균만 보면 관계가 없어 보이지만 독립이 아닙니다. 모델: 점 6000개, 띠의 폭은 가로 범위의 5%(그래서 이론과 조금 다를 수 있음).</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="covariance">
+    <h2>공분산과 상관 계수, 그리고 독립과의 차이</h2>
+    <p>결합 밀도는 정보가 너무 많아 재기도 적기도 어렵습니다. "함께 커지고 함께 작아지는 정도"만이라도 수 하나로 적고 싶습니다. 평균에서 벗어난 양끼리 곱하면, 둘이 같은 쪽으로 벗어날 때 양수, 엇갈릴 때 음수가 됩니다. 그 평균이 공분산입니다. 직사각형 넓이로 보는 그림은 <a href="../../probability/chapters/joint.html#covariance">확률과 통계의 공분산 절</a>에 있으니 여기서는 신호에서 쓰는 성질로 바로 갑니다.</p>
+    <div class="callout deep"><strong>정의 1.3 (공분산, 상관 계수)</strong>
+      <div class="formula">$$\operatorname{Cov}(X,Y)=E\big[(X-\mu_X)(Y-\mu_Y)\big]=E[XY]-\mu_X\mu_Y,\qquad \rho=\frac{\operatorname{Cov}(X,Y)}{\sigma_X\sigma_Y}.$$</div>
+      각각 <span class="term">공분산</span><span class="en">(covariance)</span>, <span class="term">상관 계수</span><span class="en">(correlation coefficient)</span>라 한다. \(\operatorname{Cov}(X,Y)=0\)이면 <span class="term">무상관</span><span class="en">(uncorrelated)</span>, \(E[XY]=0\)이면 <span class="term">직교</span><span class="en">(orthogonal)</span>한다고 한다. 평균이 0이면 두 말은 같다.</div>
+    <p>공분산은 곱셈처럼 전개됩니다. \(\operatorname{Cov}(aX+bY,\,Z)=a\operatorname{Cov}(X,Z)+b\operatorname{Cov}(Y,Z)\)이므로</p>
+    <div class="formula">$$\operatorname{Var}(X\pm Y)=\operatorname{Var}(X)+\operatorname{Var}(Y)\pm 2\operatorname{Cov}(X,Y).$$
+      <div class="where">무상관이면 분산(전력)이 그대로 더해진다. "서로 다른 잡음원의 전력은 더한다"는 규칙의 근거이며, 상관이 있으면 틀린다.</div></div>
+    <div class="callout deep"><strong>정리 1.4 (상관 계수의 범위)</strong> \(\lvert\operatorname{Cov}(X,Y)\rvert\le\sigma_X\sigma_Y\), 즉 \(-1\le\rho\le1\). 등호는 \(Y\)가 \(X\)의 일차식일 때(확률 1로) 성립한다.
+      <p style="margin:8px 0 0"><b>증명.</b> 어떤 실수 \(t\)에 대해서도 \(0\le\operatorname{Var}(Y-tX)=\sigma_Y^2-2t\operatorname{Cov}(X,Y)+t^2\sigma_X^2\). \(t=\operatorname{Cov}(X,Y)/\sigma_X^2\)를 넣으면 \(\sigma_Y^2-\operatorname{Cov}(X,Y)^2/\sigma_X^2\ge0\). 등호면 \(Y-tX\)의 분산이 0, 곧 상수다. ∎</p></div>
+    <p>같은 증명이 5장에서 \(\lvert R_X(\tau)\rvert\le R_X(0)\)으로 다시 나옵니다. 예제 1.2로 계산해 보면 \(E[XY]=E\big[X\cdot E[Y\mid X]\big]=E[X^2]/2=\tfrac14\), \(\operatorname{Cov}=\tfrac14-\tfrac29=\tfrac1{36}\), \(\sigma_X^2=\sigma_Y^2=\tfrac1{18}\)이므로 \(\rho=\tfrac12\)입니다.</p>
+    <p><b>독립이면 무상관입니다.</b> \(E[XY]=E[X]E[Y]\)이기 때문입니다. <b>거꾸로는 아닙니다.</b> 상관 계수는 <b>직선 관계</b>만 봅니다. \(X\)가 표준 정규이고 \(Y=X^2\)이면 \(Y\)는 \(X\)로 완전히 정해지지만 \(\operatorname{Cov}(X,X^2)=E[X^3]=0\)입니다. 독립은 모든 함수 \(g,h\)에 대해 \(g(X)\)와 \(h(Y)\)가 무상관이라는 훨씬 강한 말입니다. 그래서 무상관인 짝이 독립인지 의심스러우면 제곱처럼 다른 함수를 씌워 상관을 다시 재 봅니다.</p>
+
+    <div class="sim" id="sim-rv-uncorr">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>무상관인가, 독립인가: 여섯 가지 점구름</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="rv-cv-un-s"></canvas><span class="cap">점구름 (모두 평균 0, 분산 1)</span></div>
+          <div><canvas id="rv-cv-un-c"></canvas><span class="cap">x 구간마다 잰 y의 평균과 ± 표준편차</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>짝 만들기</span><select id="rv-un-d"><option value="ind">독립인 두 정규</option><option value="sq" selected>Y = X² (표준화)</option><option value="circ">원 위의 점 (cos Θ, sin Θ)</option><option value="dia">마름모 안의 균등</option><option value="amp">진폭을 함께 쓰는 두 잡음</option><option value="lin">직선 관계, ρ = 0.8</option></select></label>
+          <label class="ctrl"><span>표본 수 N <output id="rv-un-n-out"></output></span><input type="range" id="rv-un-n"></label>
+          <div class="btn-row"><button class="btn primary" id="rv-un-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">ρ(X, Y): 측정 / 이론</span><span class="v" id="rv-un-o1">—</span></div>
+        <div class="stat"><span class="k">ρ(X², Y²): 측정 / 이론</span><span class="v" id="rv-un-o2">—</span></div>
+        <div class="stat"><span class="k">판정</span><span class="v" id="rv-un-o3">—</span></div>
+      </div>
+      <div class="rv-msg" id="rv-un-msg"></div>
+      <div class="sim-note">해볼 것: ① 앞의 다섯은 ρ(X, Y)가 모두 0 근처입니다. 산점도를 보기 전에 이 수만 보고 독립이라고 말할 수 있을까요? ② ρ(X², Y²)를 보면 '독립'만 0이고 나머지는 0에서 벗어납니다. ③ '진폭을 함께 쓰는 두 잡음'은 산점도로도 알아채기 어렵습니다. 오른쪽에서 |x|가 큰 구간일수록 y의 표준편차가 커지는 것이 단서입니다. 페이딩 채널이나 변동성이 큰 시계열이 이렇습니다. 모델: 진폭은 0.39 또는 1.36배를 반반으로(분산 1이 되게) 고릅니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="random-vector">
+    <h2>랜덤 벡터, 평균 벡터, 공분산 행렬</h2>
+    <p>안테나가 8개면 분산이 8개, 짝이 28개입니다. 흩어진 수 36개를 행렬 하나에 담습니다.</p>
+    <div class="callout deep"><strong>정의 1.5 (평균 벡터, 공분산 행렬, 상관 행렬)</strong> 확률 변수 \(X_1,\dots,X_n\)을 묶은 \(\mathbf X=(X_1,\dots,X_n)^{\mathsf T}\)를 <span class="term">랜덤 벡터</span>라 하고
+      <div class="formula">$$\boldsymbol\mu=E[\mathbf X],\qquad \boldsymbol\Sigma=E\big[(\mathbf X-\boldsymbol\mu)(\mathbf X-\boldsymbol\mu)^{\mathsf T}\big],\qquad \mathbf R=E[\mathbf X\mathbf X^{\mathsf T}]=\boldsymbol\Sigma+\boldsymbol\mu\boldsymbol\mu^{\mathsf T}$$</div>
+      를 차례로 평균 벡터, <span class="term">공분산 행렬</span><span class="en">(covariance matrix)</span>, <span class="term">상관 행렬</span><span class="en">(correlation matrix)</span>이라 한다. \(\Sigma_{ij}=\operatorname{Cov}(X_i,X_j)\)이고 대각선에는 분산이 놓인다.</div>
+    <p>"상관 행렬"이라는 말은 통계학에서 상관 계수 \(\rho_{ij}\)의 표를 뜻하기도 합니다. 이 책은 신호 처리의 관례대로 평균을 빼지 않은 \(E[\mathbf X\mathbf X^{\mathsf T}]\)에 씁니다. 5장의 자기상관 함수가 바로 이 \(\mathbf R\)의 성분입니다.</p>
+    <div class="callout"><strong>예제 1.3 (공통 간섭이 든 두 안테나)</strong> 간섭 \(J\)(분산 4)와 안테나마다 따로 생기는 잡음 \(N_1,N_2\)(분산 1)가 서로 무상관이고 평균이 0일 때, \(X_1=J+N_1\), \(X_2=J+N_2\)의 공분산 행렬을 구하라.
+      <ol>
+        <li>대각: \(\operatorname{Var}(X_1)=4+1=5\), \(X_2\)도 5.</li>
+        <li>비대각: \(\operatorname{Cov}(J+N_1,J+N_2)\)를 전개하면 \(\operatorname{Var}(J)=4\)만 남는다. 나머지 세 항은 무상관이라 0이다.</li>
+        <li>\(\boldsymbol\Sigma=\begin{bmatrix}5&amp;4\\4&amp;5\end{bmatrix}\), \(\rho=4/5=0.8\). <b>비대각 성분이 곧 공통 간섭의 전력</b>이다. 채널별 분산 5만 보면 이 사실이 숨는다.</li>
+      </ol></div>
+    <div class="callout deep"><strong>정리 1.6 (공분산 행렬의 성질)</strong> \(\boldsymbol\Sigma\)는 대칭이고 <span class="term">양의 준정부호</span><span class="en">(positive semidefinite)</span>이다. 모든 상수 벡터 \(\mathbf a\)에 대해
+      <div class="formula">$$\operatorname{Var}(\mathbf a^{\mathsf T}\mathbf X)=\mathbf a^{\mathsf T}\boldsymbol\Sigma\,\mathbf a\ \ge 0 .$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(\mathbf a^{\mathsf T}(\mathbf X-\boldsymbol\mu)\)는 수이므로 제곱은 \(\mathbf a^{\mathsf T}(\mathbf X-\boldsymbol\mu)(\mathbf X-\boldsymbol\mu)^{\mathsf T}\mathbf a\)로 쓸 수 있다. 기댓값을 취하면 \(\mathbf a^{\mathsf T}\boldsymbol\Sigma\mathbf a\)이고, 제곱의 평균은 음수가 될 수 없다. ∎</p></div>
+    <p>이 정리는 두 가지로 읽힙니다. 첫째, <b>어느 방향의 흔들림이든</b> \(\boldsymbol\Sigma\) 하나로 계산됩니다. 둘째, 아무 대칭 행렬이나 공분산이 될 수는 없습니다. 고유값이 하나라도 음수면 그 방향의 분산이 음수라는 뜻이므로 불가능합니다. 고유값이 0이면 그 방향으로는 전혀 흔들리지 않습니다. 채널 하나가 다른 채널들의 일차식으로 정해지는, 정보가 겹친 경우입니다.</p>
+    <p>2차원에서 \(\boldsymbol\Sigma\)는 타원으로 그립니다. \((\mathbf x-\boldsymbol\mu)^{\mathsf T}\boldsymbol\Sigma^{-1}(\mathbf x-\boldsymbol\mu)=1\)인 점의 모임이고, 축의 방향은 고유벡터, 반지름은 고유값의 제곱근 \(\sqrt{\lambda_i}\)입니다(<a href="../../linear/chapters/symmetric.html#quadratic-forms">이차 형식과 주축</a>). 이 타원은 분포가 무엇이든 그릴 수 있지만, 타원 안에 점이 몇 % 들어가는지는 분포를 알아야 합니다. 가우시안일 때의 답은 <a href="gaussian-vectors.html#ellipse">2장</a>에 있습니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 270" role="img" aria-label="공분산 행렬 5 4 4 5의 타원과 고유벡터 축, 표준편차 상자">
+        <rect x="8" y="8" width="744" height="254" rx="10" class="f-surface"/>
+        <g transform="translate(190,136)">
+          <line x1="-150" y1="0" x2="150" y2="0" class="s-axis"/><line x1="0" y1="118" x2="0" y2="-118" class="s-axis"/>
+          <rect x="-80.5" y="-80.5" width="161" height="161" fill="none" style="stroke:var(--text-faint);stroke-dasharray:4 4"/>
+          <ellipse rx="108" ry="36" transform="rotate(-45)" class="f-acc-soft" style="stroke-width:2.2"/>
+          <line x1="0" y1="0" x2="76.4" y2="-76.4" class="s-acc" style="stroke-width:2.6"/><line x1="0" y1="0" x2="-25.5" y2="-25.5" style="stroke:var(--accent-2);stroke-width:2.6"/>
+          <circle cx="76.4" cy="-76.4" r="4" class="f-acc"/><circle cx="-25.5" cy="-25.5" r="4" style="fill:var(--accent-2)"/>
+          <text x="146" y="-6" text-anchor="end" class="t-mono">x₁</text><text x="7" y="-108" class="t-mono">x₂</text>
+          <text x="88" y="-84" class="t-acc">√λ₁ = 3</text><text x="-86" y="-34" class="t" style="fill:var(--accent-2);font-weight:700">√λ₂ = 1</text>
+          <text x="88" y="24" class="t-mono">√5</text><line x1="80.5" y1="-4" x2="80.5" y2="4" class="s-line"/>
+        </g>
+        <g transform="translate(410,46)">
+          <text x="0" y="0" class="t" style="font-weight:700">Σ = [5 4; 4 5]에서 읽는 것</text>
+          <text x="0" y="32" class="t-dim">• 점선 상자: ±√Σ₁₁, ±√Σ₂₂ (채널별 표준편차 √5 ≈ 2.24)</text>
+          <text x="0" y="58" class="t-dim">• 긴 축 (1, 1)/√2: 공통 간섭이 흔드는 방향, 분산 9</text>
+          <text x="0" y="84" class="t-dim">• 짧은 축 (1, −1)/√2: 간섭이 지워지는 방향, 분산 1</text>
+          <text x="0" y="110" class="t-dim">• 고유값의 합 9 + 1 = 대각합 5 + 5 (전체 전력)</text>
+          <text x="0" y="146" class="t-acc">방향 u의 분산은 uᵀΣu, 최댓값 λ₁, 최솟값 λ₂</text>
+          <text x="0" y="172" class="t-dim">타원이 원에 가까울수록 채널끼리 관계가 없고,</text>
+          <text x="0" y="190" class="t-dim">가늘수록 하나로 다른 하나를 잘 맞힌다.</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 1-3.</b> 예제 1.3의 공분산 타원. 채널별 분산(상자)은 같아도 비대각 성분이 타원을 기울이고 가늘게 만든다.</figcaption>
+    </figure>
+
+    <div class="sim" id="sim-rv-ellipse">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>공분산 타원 끌기: 방향마다 다른 분산</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="rv-cv-el-p"></canvas><span class="cap">청록 점: 긴 축, 주황 점: 방향 u</span></div>
+          <div><canvas id="rv-cv-el-v"></canvas><span class="cap">방향 각도에 따른 분산 uᵀΣu (점: 측정)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>짧은 축 √λ₂ <output id="rv-el-s-out"></output></span><input type="range" id="rv-el-s" min="0" max="3" step="0.05" value="1"></label>
+          <label class="ctrl"><span>표본 수 N <output id="rv-el-n-out"></output></span><input type="range" id="rv-el-n"></label>
+          <div class="btn-row"><button class="btn primary" id="rv-el-re">다시 뽑기</button><button class="btn" id="rv-el-0">예제 1.3</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">Σ (이론)</span><span class="v" id="rv-el-o1">—</span></div>
+        <div class="stat"><span class="k">표본 공분산</span><span class="v" id="rv-el-o2">—</span></div>
+        <div class="stat"><span class="k">상관 계수: 측정 / 이론</span><span class="v" id="rv-el-o3">—</span></div>
+        <div class="stat"><span class="k">u 방향 분산: 측정 / 이론</span><span class="v" id="rv-el-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 주황 점을 돌려 보세요. 분산은 긴 축 방향에서 λ₁로 가장 크고, 수직인 짧은 축에서 λ₂로 가장 작습니다. ② 긴 축을 수평에 맞추면 타원은 그대로 길쭉한데 비대각 성분은 0이 됩니다. 상관은 좌표축을 어디에 두느냐에 달렸습니다. ③ 짧은 축을 0으로 줄이면 점이 직선 위에 놓이고 ρ = ±1, Σ는 역행렬이 없어집니다. ④ N = 20이면 표본 공분산이 이론과 꽤 다릅니다. 모델: 정규 표본. 타원은 실선 1배, 점선 2배.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="linear-transform">
+    <h2>선형 변환 Y = AX + b와 AΣAᵀ</h2>
+    <div class="problem"><strong>간섭이 지워지는 합치기</strong>
+      <p>두 안테나 전압에 가중치를 곱해 더하는 것은 \(\mathbf w^{\mathsf T}\mathbf X\)라는 선형 변환입니다. 필터도, 푸리에 변환도, 이동 평균도 모두 선형 변환입니다. 변환한 뒤의 흔들림을 알려고 매번 새로 잴 필요는 없습니다. 입력의 \(\boldsymbol\Sigma\)만 알면 됩니다.</p></div>
+    <div class="callout deep"><strong>정리 1.7 (선형 변환의 평균과 공분산)</strong> \(\mathbf Y=\mathbf A\mathbf X+\mathbf b\)이면
+      <div class="formula">$$\boldsymbol\mu_Y=\mathbf A\boldsymbol\mu_X+\mathbf b,\qquad \boldsymbol\Sigma_Y=\mathbf A\,\boldsymbol\Sigma_X\,\mathbf A^{\mathsf T}.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 기댓값의 선형성으로 첫 식이 나온다. \(\mathbf Y-\boldsymbol\mu_Y=\mathbf A(\mathbf X-\boldsymbol\mu_X)\)이므로 \(\boldsymbol\Sigma_Y=E\big[\mathbf A(\mathbf X-\boldsymbol\mu_X)(\mathbf X-\boldsymbol\mu_X)^{\mathsf T}\mathbf A^{\mathsf T}\big]\)이고, 상수 행렬 \(\mathbf A\)는 기댓값 밖으로 나온다. ∎</p></div>
+    <p>\(\mathbf A\)가 앞뒤로 한 번씩 곱해지는 까닭은 분산이 제곱이기 때문입니다. 한 변수일 때의 \(a^2\sigma^2=a\,\sigma^2 a\)와 같은 모양입니다. 더한 상수 \(\mathbf b\)는 중심만 옮길 뿐 흔들림에는 영향이 없습니다. 분포가 가우시안이라는 가정도 필요 없습니다. 이 식은 8장에서 \(R_Y=h*R_X*h(-\cdot)\), 주파수로 옮기면 \(S_Y=\lvert H\rvert^2S_X\)가 됩니다. \(\mathbf A\)가 필터 하나로 커졌을 뿐입니다.</p>
+    <div class="callout"><strong>예제 1.4 (분산이 가장 작은 가중치)</strong> 원하는 신호 \(s\)는 두 안테나에 똑같이, 간섭 \(J\)(분산 4)는 비스듬히 들어와 둘째 안테나에 \(-0.5\)배로 들어온다. 잡음 분산은 1이다. \(X_1=s+J+N_1\), \(X_2=s-0.5J+N_2\).
+      <ol>
+        <li>간섭과 잡음의 공분산: \(\Sigma_{11}=4+1=5\), \(\Sigma_{22}=0.25\cdot4+1=2\), \(\Sigma_{12}=1\cdot(-0.5)\cdot4=-2\).</li>
+        <li>\(s\)가 그대로 통과하도록 가중치를 \((w,\,1-w)\)로 둔다. 남는 흔들림은 \(\mathbf w^{\mathsf T}\boldsymbol\Sigma\mathbf w=5w^2-4w(1-w)+2(1-w)^2=11w^2-8w+2\).</li>
+        <li>미분하면 \(w=4/11\approx0.364\), 최소 분산 \(2-16/11=6/11\approx0.545\).</li>
+        <li>비교: 좋은 안테나 하나만 쓰면 2, 단순 평균은 \((5+2-4)/4=0.75\). 반대 부호로 들어온 간섭이 서로 지워지도록 무게를 나눈 것이다.</li>
+      </ol>
+      일반식은 \(\mathbf w=\boldsymbol\Sigma^{-1}\mathbf 1/(\mathbf 1^{\mathsf T}\boldsymbol\Sigma^{-1}\mathbf 1)\)이고, 배열 신호 처리에서는 최소 분산 빔포밍이라 부른다.</div>
+
+    <div class="sim" id="sim-rv-linear">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>행렬 A 끌기 ↔ 출력 타원 AΣAᵀ</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="rv-cv-li-x"></canvas><span class="cap">입력 X와 Σ 타원</span></div>
+          <div><canvas id="rv-cv-li-y"></canvas><span class="cap">출력 Y = AX. A의 두 열을 끌어 보세요</span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>입력</span><div class="seg" id="rv-li-in"><button data-value="I" class="on">무상관 (Σ = I)</button><button data-value="C">상관 ρ = 0.8</button></div></div>
+          <div class="btn-row"><button class="btn" id="rv-li-sd">합과 차 /√2</button><button class="btn" id="rv-li-sh">밀기</button><button class="btn" id="rv-li-sg">한 줄로 (특이)</button></div>
+          <div class="btn-row"><button class="btn primary" id="rv-li-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">A</span><span class="v" id="rv-li-o1">—</span></div>
+        <div class="stat"><span class="k">AΣAᵀ (이론)</span><span class="v" id="rv-li-o2">—</span></div>
+        <div class="stat"><span class="k">Y의 표본 공분산</span><span class="v" id="rv-li-o3">—</span></div>
+        <div class="stat"><span class="k">출력의 상관 계수 (이론)</span><span class="v" id="rv-li-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 입력이 무상관이어도 A의 두 열을 비스듬히 두면 출력에 상관이 생깁니다. 섞으면 상관이 생긴다는 뜻입니다. ② 입력을 '상관 0.8'로 바꾸고 '합과 차'를 누르면 출력 타원이 축에 나란해지고 상관이 0이 됩니다. 다음 절의 백색화가 이것입니다. ③ '한 줄로'에서는 타원이 선분으로 눌리고 AΣAᵀ의 행렬식이 0입니다. 모델: 정규 표본 600개, 색이 다른 점 하나는 같은 표본이 어디로 가는지 보여 줍니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="whitening">
+    <h2>상관 없애기: 고유벡터(KLT)와 백색화</h2>
+    <div class="problem"><strong>겹친 정보를 풀어 놓기</strong>
+      <p>예제 1.3의 두 채널은 상관이 0.8이라 거의 같은 말을 두 번 하고 있습니다. 저장하거나 검출할 때는 겹치지 않는 채널로 바꿔 두는 편이 편합니다. 어떤 \(\mathbf A\)를 곱해야 \(\mathbf A\boldsymbol\Sigma\mathbf A^{\mathsf T}\)의 비대각이 0이 될까요?</p></div>
+    <p>\(\boldsymbol\Sigma\)는 대칭이므로 서로 수직인 단위 고유벡터를 열로 모은 \(\mathbf V\)와 고유값의 대각 행렬 \(\boldsymbol\Lambda\)로 \(\boldsymbol\Sigma=\mathbf V\boldsymbol\Lambda\mathbf V^{\mathsf T}\)라고 쓸 수 있습니다(<a href="../../linear/chapters/symmetric.html#spectral">스펙트럼 정리</a>). 타원의 축을 좌표축으로 삼으면 기울기가 사라진다는 말을 식으로 적은 것입니다.</p>
+    <div class="callout deep"><strong>정리 1.8 (상관 제거와 백색화)</strong> \(\boldsymbol\Sigma=\mathbf V\boldsymbol\Lambda\mathbf V^{\mathsf T}\)일 때
+      <div class="formula">$$\mathbf Y=\mathbf V^{\mathsf T}(\mathbf X-\boldsymbol\mu)\ \Rightarrow\ \boldsymbol\Sigma_Y=\boldsymbol\Lambda,\qquad \mathbf Z=\boldsymbol\Lambda^{-1/2}\mathbf V^{\mathsf T}(\mathbf X-\boldsymbol\mu)\ \Rightarrow\ \boldsymbol\Sigma_Z=\mathbf I .$$</div>
+      앞의 것을 <span class="term">카루넨–뢰브 변환</span><span class="en">(Karhunen–Loève transform, KLT)</span> 또는 주성분 변환, 뒤의 것을 <span class="term">백색화</span><span class="en">(whitening)</span>라 한다. 백색화는 모든 \(\lambda_i>0\)일 때만 가능하다.
+      <p style="margin:8px 0 0"><b>증명.</b> 정리 1.7에서 \(\mathbf V^{\mathsf T}(\mathbf V\boldsymbol\Lambda\mathbf V^{\mathsf T})\mathbf V=\boldsymbol\Lambda\)이고 \(\boldsymbol\Lambda^{-1/2}\boldsymbol\Lambda\boldsymbol\Lambda^{-1/2}=\mathbf I\)이다. ∎</p></div>
+    <p>회전은 길이를 바꾸지 않으므로 전체 전력 \(\operatorname{tr}\boldsymbol\Sigma=\sum\lambda_i\)는 그대로이고, 채널끼리 나눠 갖는 몫만 바뀝니다. KLT는 앞쪽 몇 채널에 전력을 가장 많이 몰아 주는 회전이라 압축에 쓰입니다(<a href="../../linear/chapters/pca.html#principal-components">주성분</a>). '백색'이라는 이름은 모든 주파수의 전력이 같은 백색잡음에서 왔습니다. 여기서는 모든 방향의 분산이 같습니다.</p>
+    <div class="callout"><strong>예제 1.5 (두 안테나의 백색화)</strong> \(\boldsymbol\Sigma=\begin{bmatrix}5&amp;4\\4&amp;5\end{bmatrix}\)
+      <ol>
+        <li>고유값: \((5-\lambda)^2-16=0\)에서 \(\lambda=9,\,1\). 고유벡터 \((1,1)/\sqrt2\), \((1,-1)/\sqrt2\).</li>
+        <li>KLT: \(Y_1=(X_1+X_2)/\sqrt2\) (분산 9), \(Y_2=(X_1-X_2)/\sqrt2\) (분산 1), 둘은 무상관. 첫 채널에 전체 전력의 \(9/10=90\%\)가 모인다.</li>
+        <li>백색화: \(Z_1=Y_1/3\), \(Z_2=Y_2\). 간섭이 실린 합 채널을 3분의 1로 줄여 두 채널의 잡음 전력을 맞춘 것이다.</li>
+      </ol></div>
+    <p>백색화 행렬은 하나가 아닙니다. 공분산이 \(\mathbf I\)인 벡터를 아무 각도로 돌려도 \(\mathbf Q\mathbf I\mathbf Q^{\mathsf T}=\mathbf I\)이기 때문입니다. 그리고 백색화는 <b>상관</b>을 없앨 뿐 종속까지 없애지는 못합니다. 3절에서 본 구별이 여기서도 유효하고, 이 빈틈이 17장의 독립 성분 분석이 들어설 자리입니다.</p>
+
+    <div class="sim" id="sim-rv-whiten">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>백색화 단계별로: 돌리고, 줄이고, 다시 돌려 보기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="rv-cv-wh-p"></canvas><span class="cap" id="rv-wh-cap">점구름</span></div>
+          <div><canvas id="rv-cv-wh-m"></canvas><span class="cap">지금의 공분산과 채널 전력</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>단계 <output id="rv-wh-t-out"></output></span><input type="range" id="rv-wh-t" min="0" max="3" step="0.02" value="0"></label>
+          <label class="ctrl"><span>처음의 상관 ρ <output id="rv-wh-r-out"></output></span><input type="range" id="rv-wh-r" min="-0.95" max="0.95" step="0.05" value="0.8"></label>
+          <div class="ctrl"><span>점구름의 재료</span><div class="seg" id="rv-wh-src"><button data-value="g" class="on">정규</button><button data-value="u">균등(사각형)</button></div></div>
+          <div class="btn-row"><button class="btn primary" id="rv-wh-play">▶ 단계 진행</button><button class="btn" id="rv-wh-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">이론 공분산</span><span class="v" id="rv-wh-o1">—</span></div>
+        <div class="stat"><span class="k">표본 공분산</span><span class="v" id="rv-wh-o2">—</span></div>
+        <div class="stat"><span class="k">ρ(채널1², 채널2²): 측정</span><span class="v" id="rv-wh-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 단계를 0 → 1로 올리면 회전만으로 비대각이 0이 되고, 1 → 2에서 두 분산이 1로 맞춰집니다. ② 2 → 3은 이미 하얘진 구름을 45° 더 돌리는 구간입니다. 공분산은 계속 I입니다. ③ 재료를 '균등'으로 바꾸고 3까지 가 보세요. 공분산은 I인데 구름은 기울어진 사각형이고 제곱끼리의 상관은 0이 아닙니다. 무상관이지만 종속입니다. 모델: 표본 1500개, 변환은 이론 Σ로 만들었습니다(그래서 표본 공분산은 정확히 I가 아님).</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="cholesky">
+    <h2>원하는 공분산 만들기: 촐레스키</h2>
+    <p>이번에는 거꾸로 갑니다. 컴퓨터의 난수 생성기는 서로 독립인 수 \(W_1,W_2,\dots\)(평균 0, 분산 1)만 줍니다. 상관이 있는 잡음을 만들어 수신기를 시험하려면 하얀 벡터에 색을 입혀야 합니다. 정리 1.7에 \(\boldsymbol\Sigma_W=\mathbf I\)를 넣으면 \(\mathbf X=\mathbf L\mathbf W\)의 공분산은 \(\mathbf L\mathbf L^{\mathsf T}\)이므로, \(\boldsymbol\Sigma\)의 '제곱근'을 하나 찾으면 됩니다.</p>
+    <div class="callout deep"><strong>정리 1.9 (촐레스키로 색 입히기)</strong> 양의 정부호 \(\boldsymbol\Sigma\)는 대각 성분이 양수인 아래 삼각 행렬 \(\mathbf L\)로 \(\boldsymbol\Sigma=\mathbf L\mathbf L^{\mathsf T}\)라고 <b>한 가지로만</b> 쓸 수 있다(<span class="term">촐레스키 분해</span><span class="en">(Cholesky factorization)</span>). \(\mathbf W\)의 공분산이 \(\mathbf I\)이면 \(\mathbf X=\boldsymbol\mu+\mathbf L\mathbf W\)는 평균 \(\boldsymbol\mu\), 공분산 \(\boldsymbol\Sigma\)를 갖는다. 2차원에서는
+      <div class="formula">$$X_1=\mu_1+\sigma_1W_1,\qquad X_2=\mu_2+\sigma_2\big(\rho\,W_1+\sqrt{1-\rho^2}\,W_2\big).$$</div></div>
+    <p>분해가 존재하고 하나뿐이라는 증명은 <a href="../../linear/chapters/symmetric.html#cholesky">콜레스키 분해</a>에 있습니다. 확률의 눈으로 읽으면 뜻이 더 분명합니다. \(\mathbf L\)이 아래 삼각이므로 \(X_k\)는 \(W_1,\dots,W_k\)만 씁니다. 앞에서 이미 나온 것들로 정해지는 부분과, 이번에 처음 들어온 새 난수 \(W_k\)의 합입니다. 대각 성분 \(L_{kk}\)는 <b>앞의 값을 다 알고도 남는 놀라움의 크기</b>입니다. 시간 순서대로 놓으면 이것은 인과적인 필터입니다.</p>
+    <div class="callout"><strong>예제 1.6 (3차원 촐레스키)</strong> \(\boldsymbol\Sigma=\begin{bmatrix}4&amp;2&amp;0\\2&amp;5&amp;2\\0&amp;2&amp;5\end{bmatrix}\)
+      <ol>
+        <li>첫 열: \(L_{11}=\sqrt4=2\), \(L_{21}=2/2=1\), \(L_{31}=0\).</li>
+        <li>둘째 열: \(L_{22}=\sqrt{5-1^2}=2\), \(L_{32}=(2-0\cdot1)/2=1\).</li>
+        <li>셋째: \(L_{33}=\sqrt{5-0^2-1^2}=2\).</li>
+        <li>읽기: \(X_1=2W_1\), \(X_2=W_1+2W_2\), \(X_3=W_2+2W_3\). 새 난수와 바로 앞의 난수만 섞은 것이다. \(\operatorname{Cov}(X_2,X_3)=2\cdot1=2\) ✓, \(X_1\)과 \(X_3\)은 겹치는 난수가 없어 무상관 ✓.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-rv-chol">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>촐레스키로 색 입히기: 하얀 벡터 → 상관 있는 벡터</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="split"><div><canvas id="rv-cv-ch-s"></canvas><span class="cap">Σ (48 × 48)</span></div><div><canvas id="rv-cv-ch-l"></canvas><span class="cap">L (아래 삼각)</span></div></div>
+          <div class="split" style="border-top:1px solid var(--border)"><div><canvas id="rv-cv-ch-w"></canvas><span class="cap">하얀 벡터 W (회색)와 X = LW (청록)</span></div></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>공분산의 모양</span><select id="rv-ch-k"><option value="exp">지수: r^|i−j|</option><option value="gau">종 모양: 매끄러움</option><option value="alt">번갈아: (−r)^|i−j|</option></select></label>
+          <label class="ctrl"><span>이웃과의 상관 r <output id="rv-ch-r-out"></output></span><input type="range" id="rv-ch-r" min="0" max="0.98" step="0.01" value="0.9"></label>
+          <div class="btn-row"><button class="btn primary" id="rv-ch-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">이웃 상관: 측정 / 이론</span><span class="v" id="rv-ch-o1">—</span></div>
+        <div class="stat"><span class="k">5칸 떨어진 상관: 측정 / 이론</span><span class="v" id="rv-ch-o2">—</span></div>
+        <div class="stat"><span class="k">마지막 성분의 새 놀라움 L₄₈,₄₈</span><span class="v" id="rv-ch-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① r = 0이면 Σ와 L이 모두 대각선뿐이고 두 파형이 겹칩니다. ② '지수'에서 r을 0.9 이상으로 올리면 같은 난수가 천천히 떠도는 파형으로 바뀝니다. ③ 같은 r = 0.9에서 '종 모양'을 고르면 훨씬 매끄럽고 L₄₈,₄₈이 0에 가까워집니다. 앞의 값만으로 다음 값이 거의 정해진다는 뜻입니다. ④ '번갈아'는 이웃끼리 부호가 뒤집히는 톱니 모양입니다. 모델: 측정값은 같은 L로 만든 벡터 300개에서 자리마다 모아 평균한 상관.</div>
+    </div>
+    <p>성분의 번호를 시각으로 읽으면 이 시뮬레이터는 이미 랜덤 프로세스를 만들고 있습니다. 10장에서 바로 이 방법으로 가우시안 과정의 표본 경로를 그립니다.</p>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="lmmse">
+    <h2>최소 평균제곱 선형 추정과 직교 원리</h2>
+    <div class="problem"><strong>잡음 섞인 값에서 원래 값을 맞히기</strong>
+      <p>보낸 신호 \(S\)에 잡음이 더해진 \(X=S+N\)을 받았습니다. \(X=5\)가 나왔을 때 \(S\)를 5라고 답하는 것이 가장 좋을까요? 큰 값이 나온 데에는 잡음이 마침 양수였던 탓도 있을 것이므로 조금 깎아 답하는 편이 평균적으로 덜 틀립니다. 얼마나 깎아야 할까요?</p></div>
+    <p>관측 \(X\)로 \(Y\)를 맞히는 직선 \(\hat Y=aX+b\) 가운데 평균제곱 오차 \(E[(Y-\hat Y)^2]\)가 가장 작은 것을 찾습니다. 미분해도 되지만, 기하로 보면 계산이 거의 사라집니다. 평균이 0인 확률 변수를 <b>화살표</b>로, \(E[XY]\)를 내적으로, 표준편차를 길이로 여기면 직교는 말 그대로 수직이고 상관 계수는 두 화살표 사이 각의 코사인입니다. \(X\) 방향의 직선 위에서 \(Y\)에 가장 가까운 점은 수선의 발입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 236" role="img" aria-label="추정값은 Y를 X 방향으로 내린 수선의 발이고 오차는 X와 수직이다">
+        <rect x="8" y="8" width="744" height="220" rx="10" class="f-surface"/>
+        <defs><marker id="rv-aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><marker id="rv-ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent-2)"/></marker></defs>
+        <g transform="translate(60,184)">
+          <line x1="0" y1="0" x2="330" y2="0" class="s-line" marker-end="url(#rv-ar)"/><text x="334" y="-8" text-anchor="end" class="t">관측 X</text>
+          <line x1="0" y1="0" x2="196" y2="-138" class="s-acc" style="stroke-width:2.6" marker-end="url(#rv-aa)"/><text x="92" y="-88" text-anchor="end" class="t-acc">맞힐 값 Y (길이 σ<tspan dy="3" font-size="9">Y</tspan><tspan dy="-3">​</tspan>)</text>
+          <line x1="0" y1="0" x2="196" y2="0" style="stroke:var(--accent-2);stroke-width:4" marker-end="url(#rv-ab)"/><text x="98" y="22" text-anchor="middle" class="t" style="fill:var(--accent-2);font-weight:700">Ŷ = aX (길이 |ρ|σ<tspan dy="3" font-size="9">Y</tspan><tspan dy="-3">​</tspan>)</text>
+          <line x1="196" y1="-4" x2="196" y2="-132" class="s-line" style="stroke-dasharray:5 4"/><text x="206" y="-66" class="t">오차 e = Y − Ŷ</text><text x="206" y="-48" class="t-dim">길이 σ<tspan dy="3" font-size="9">Y</tspan><tspan dy="-3">​</tspan>√(1 − ρ²)</text>
+          <path d="M184 0 V-12 H196" class="s-line"/><path d="M44 0 A44 44 0 0 0 36 -25" class="s-line"/><text x="52" y="-14" class="t-mono">cos θ = ρ</text>
+        </g>
+        <g transform="translate(452,54)">
+          <text x="0" y="0" class="t" style="font-weight:700">직교 원리</text>
+          <text x="0" y="28" class="t-dim">가장 좋은 추정에서는 오차가 관측과 직교한다.</text>
+          <text x="0" y="54" class="t-acc">E[(Y − Ŷ) X] = 0</text>
+          <text x="0" y="84" class="t-dim">직교하지 않는다면 오차 속에 아직</text><text x="0" y="102" class="t-dim">X로 설명되는 몫이 남아 있는 것이고,</text><text x="0" y="120" class="t-dim">그만큼 더 줄일 수 있다.</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 1-4.</b> 평균 0인 확률 변수를 화살표로 본 그림. 내적은 \(E[XY]\), 길이의 제곱은 분산이다. 피타고라스 정리 \(\sigma_Y^2=\rho^2\sigma_Y^2+(1-\rho^2)\sigma_Y^2\)이 '설명된 전력 + 남은 오차 전력'이 된다.</figcaption>
+    </figure>
+    <div class="callout deep"><strong>정리 1.10 (선형 최소 평균제곱 오차 추정)</strong> \(\hat Y=aX+b\) 가운데 \(E[(Y-\hat Y)^2]\)를 최소로 하는 <span class="term">LMMSE 추정기</span><span class="en">(linear minimum mean-square error estimator)</span>는
+      <div class="formula">$$\hat Y=\mu_Y+\frac{\operatorname{Cov}(X,Y)}{\sigma_X^2}(X-\mu_X),\qquad E\big[(Y-\hat Y)^2\big]=\sigma_Y^2(1-\rho^2)$$</div>
+      이고, 오차 \(e=Y-\hat Y\)가 \(E[e]=0\), \(E[eX]=0\)을 만족하는 것과 동치이다(<span class="term">직교 원리</span><span class="en">(orthogonality principle)</span>).
+      <p style="margin:8px 0 0"><b>증명.</b> 위 식의 \(e\)가 두 조건을 만족하는 것은 대입하면 확인된다. 다른 직선 \(\tilde Y\)를 쓰면 \(Y-\tilde Y=e+(\hat Y-\tilde Y)\)이고 괄호 안은 \(cX+d\) 꼴이라 \(E[e(cX+d)]=0\). 따라서 \(E[(Y-\tilde Y)^2]=E[e^2]+E[(\hat Y-\tilde Y)^2]\ge E[e^2]\). 최소 오차는 \(\sigma_Y^2-\operatorname{Cov}^2/\sigma_X^2\). ∎</p></div>
+    <p>관측이 여러 개인 벡터 \(\mathbf X\)여도 같습니다. 오차가 <b>모든</b> 관측과 직교한다는 조건 \(\boldsymbol\Sigma_{XX}\mathbf a=\boldsymbol\Sigma_{XY}\)를 풀면 됩니다. 필요한 것은 평균과 공분산뿐이고 분포 전체는 몰라도 됩니다. 16장의 위너 필터와 칼만 필터가 이 식입니다.</p>
+    <div class="formula">$$\hat Y=\mu_Y+\boldsymbol\Sigma_{YX}\boldsymbol\Sigma_{XX}^{-1}(\mathbf X-\boldsymbol\mu_X),\qquad \text{MSE}=\sigma_Y^2-\boldsymbol\Sigma_{YX}\boldsymbol\Sigma_{XX}^{-1}\boldsymbol\Sigma_{XY}.$$</div>
+    <div class="callout"><strong>예제 1.7 (한 번 재기와 두 번 재기)</strong> 신호 \(S\)의 분산은 4, 잡음의 분산은 1이고 모두 평균 0, 서로 무상관이다.
+      <ol>
+        <li>한 번: \(X=S+N\), \(\operatorname{Cov}(X,S)=4\), \(\sigma_X^2=5\)이므로 \(\hat S=0.8X\). \(X=5\)이면 \(\hat S=4\). MSE는 \(4-16/5=0.8\)로 잡음 분산 1보다 작다.</li>
+        <li>두 번: \(X_i=S+N_i\)이면 \(\boldsymbol\Sigma_{XX}=\begin{bmatrix}5&amp;4\\4&amp;5\end{bmatrix}\), \(\boldsymbol\Sigma_{XS}=(4,4)^{\mathsf T}\). 예제 1.3과 같은 행렬인데 이번에는 공통 성분이 간섭이 아니라 신호다. 풀면 가중치는 \((\tfrac49,\tfrac49)\), MSE \(=4-\tfrac49\cdot4\cdot2=\tfrac49\approx0.444\).</li>
+        <li>규칙: \(1/0.8=1.25=\tfrac14+1\), \(1/0.444=2.25=\tfrac14+1+1\). 분산의 역수(정밀도)가 더해진다. 2장의 센서 융합에서 다시 만난다.</li>
+      </ol></div>
+    <div class="callout deep"><strong>정리 1.11 (모든 추정기 가운데 최선은 조건부 평균)</strong> 직선이 아니어도 된다면 \(E[(Y-g(X))^2]\)를 최소로 하는 함수는 \(g(x)=E[Y\mid X=x]\)이다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(m(X)=E[Y\mid X]\)라 하면 \(E[(Y-m(X))\,h(X)]=E\big[h(X)\,E[Y-m(X)\mid X]\big]=0\)이 모든 \(h\)에 대해 성립한다. \(h=m-g\)로 두면 \(E[(Y-g)^2]=E[(Y-m)^2]+E[(m-g)^2]\). ∎</p></div>
+    <p>조건부 평균은 오차가 \(X\)의 <b>모든 함수</b>와 직교하고, LMMSE는 <b>일차식</b>과만 직교합니다. 예제 1.2에서는 \(E[Y\mid X]=X/2\)가 마침 직선이라 둘이 같고, 최소 오차는 \(\tfrac1{18}(1-\tfrac14)=\tfrac1{24}\)입니다. 결합 가우시안이면 언제나 둘이 같습니다. 그래서 2장이 중요합니다.</p>
+
+    <div class="sim" id="sim-rv-lmmse">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>추정 직선을 끌어 평균제곱 오차 줄이기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="rv-cv-lm-s"></canvas><span class="cap">관측 X → 맞힐 값 Y. 두 손잡이를 끌기</span></div>
+          <div><canvas id="rv-cv-lm-e"></canvas><span class="cap">오차 e = Y − Ŷ (구간 평균은 굵은 선)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>관계</span><select id="rv-lm-d"><option value="sn">Y = S, X = S + N</option><option value="sat">포화: Y = tanh(1.5X) + 잡음</option><option value="sq">곡선: Y = (X² − 1)/√2 + 잡음</option></select></label>
+          <label class="ctrl"><span>잡음 표준편차 <output id="rv-lm-n-out"></output></span><input type="range" id="rv-lm-n" min="0.1" max="1.5" step="0.05" value="0.7"></label>
+          <label class="check"><input type="checkbox" id="rv-lm-c"> 조건부 평균 E[Y | X]도 보기</label>
+          <div class="btn-row"><button class="btn primary" id="rv-lm-opt">최적 직선</button><button class="btn" id="rv-lm-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">지금 직선의 MSE</span><span class="v" id="rv-lm-o1">—</span></div>
+        <div class="stat"><span class="k">최소 MSE (직선): 측정 / 이론</span><span class="v" id="rv-lm-o2">—</span></div>
+        <div class="stat"><span class="k">E[e], E[eX] (측정)</span><span class="v" id="rv-lm-o3">—</span></div>
+        <div class="stat"><span class="k">조건부 평균의 MSE: 측정 / 이론</span><span class="v" id="rv-lm-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 손잡이를 끌어 MSE를 최소로 맞춰 보세요. 오른쪽 오차 구름의 기울기가 사라질 때(E[eX] = 0)가 최소입니다. ② 'Y = S'에서 최적 기울기는 1보다 작고 잡음을 키울수록 0에 가까워집니다. 믿기 어려운 관측은 깎아서 씁니다. ③ '곡선'에서는 최적 직선이 수평입니다. 무상관이라 직선으로는 아무것도 못 얻지만, 조건부 평균의 MSE는 훨씬 작습니다. 모델: S와 X의 분산 1(첫 관계의 X는 1 + 잡음 분산), 표본 3000개. 그림에는 700개만 그립니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <div class="uses">
+      <a href="gaussian-vectors.html"><small>2장 · 다변량 가우시안</small>타원 안의 확률과 조건부 분포<br><span>μ와 Σ만으로 분포 전체가 정해지는 경우.</span></a>
+      <a href="autocorrelation.html"><small>5장 · 자기상관</small>R(τ)는 시각끼리의 공분산표<br><span>정상 과정을 등간격으로 읽으면 Σ의 대각선마다 값이 같다.</span></a>
+      <a href="lti-response.html"><small>8장 · LTI 통과</small>AΣAᵀ의 시간판<br><span>행렬 A가 임펄스 응답 h가 되고, 출력 PSD는 |H|²S.</span></a>
+      <a href="filters.html#orthogonality"><small>16장 · 최적 필터</small>직교 원리에서 위너·칼만으로<br><span>LMMSE를 시간 축을 따라 되풀이한다.</span></a>
+      <a href="https://system.euiyun.com/phone/chapters/rf.html#mimo"><small>PHONEBOOK</small>스마트폰 안테나와 MIMO<br><span>안테나끼리의 상관이 낮아야 통로가 여러 개 생긴다.</span></a>
+      <a href="../../linear/chapters/pca.html"><small>LINEARBOOK</small>PCA와 화이트닝<br><span>같은 고유분해를 데이터 압축에 쓴다.</span></a>
+    </div>
+  </section>
+
+  <!-- =============================================================== summary -->
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>확률 변수는 수를 내놓는 상자, 랜덤 벡터는 수의 묶음을 내놓는 상자다. \(N\)번 뽑은 표본 평균의 오차는 \(\sigma/\sqrt N\).</li>
+      <li>주변 밀도는 그림자, 조건부 밀도는 단면이다. \(E\big[E[Y\mid X]\big]=E[Y]\).</li>
+      <li>\(\operatorname{Cov}(X,Y)=E[XY]-\mu_X\mu_Y\), \(\lvert\rho\rvert\le1\). 독립 ⇒ 무상관이지만 거꾸로는 아니다. 무상관이면 분산이 더해진다.</li>
+      <li>\(\boldsymbol\Sigma\)는 대칭·양의 준정부호이고 \(\operatorname{Var}(\mathbf a^{\mathsf T}\mathbf X)=\mathbf a^{\mathsf T}\boldsymbol\Sigma\mathbf a\). 타원의 축은 고유벡터, 반지름은 \(\sqrt{\lambda_i}\).</li>
+      <li>\(\mathbf Y=\mathbf A\mathbf X+\mathbf b\)이면 \(\boldsymbol\Sigma_Y=\mathbf A\boldsymbol\Sigma_X\mathbf A^{\mathsf T}\). 분포를 몰라도 성립한다.</li>
+      <li>\(\boldsymbol\Lambda^{-1/2}\mathbf V^{\mathsf T}\)는 색을 빼고(백색화), 촐레스키 \(\mathbf L\)은 색을 입힌다. 백색화는 상관만 없앤다.</li>
+      <li>LMMSE: 오차가 관측과 직교하도록 고른다. 기울기 \(\operatorname{Cov}/\sigma_X^2\), 오차 \(\sigma_Y^2(1-\rho^2)\). 모든 함수 중 최선은 \(E[Y\mid X]\).</li>
+    </ol>
+  </section>
+
+  <!-- =============================================================== quiz -->
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. 표준편차 3 mV인 측정을 독립으로 되풀이해 평균의 표준편차를 0.1 mV로 만들려면 몇 번 재야 하는가?</p><div class="opts">
+        <button class="opt">30번</button><button class="opt">90번</button><button class="opt" data-correct>900번</button><button class="opt">9000번</button>
+      </div><div class="quiz-exp">\(3/\sqrt N=0.1\)에서 \(\sqrt N=30\), \(N=900\). 오차는 횟수의 제곱근에 반비례한다.</div></div>
+
+      <div class="quiz-q"><p>Q2. \(\operatorname{Var}(X)=4\), \(\operatorname{Var}(Y)=9\), \(\rho=0.5\)일 때 \(\operatorname{Var}(X-Y)\)는?</p><div class="opts">
+        <button class="opt">5</button><button class="opt" data-correct>7</button><button class="opt">13</button><button class="opt">19</button>
+      </div><div class="quiz-exp">\(\operatorname{Cov}=0.5\cdot2\cdot3=3\). \(4+9-2\cdot3=7\). 양의 상관이 있으면 차를 낼 때 공통으로 흔들린 몫이 지워진다. 무상관이라면 13이다.</div></div>
+
+      <div class="quiz-q"><p>Q3. 옳은 설명은?</p><div class="opts">
+        <button class="opt">\(\rho=0\)이면 두 변수는 독립이다</button><button class="opt">종속인 두 변수의 \(\rho\)는 0이 아니다</button><button class="opt" data-correct>\(X\)가 표준 정규이면 \(X\)와 \(X^2\)은 무상관이지만 종속이다</button><button class="opt">\(\rho\)는 \(X\)의 단위를 바꾸면 달라진다</button>
+      </div><div class="quiz-exp">\(\operatorname{Cov}(X,X^2)=E[X^3]-E[X]E[X^2]=0\)이지만 \(X^2\)은 \(X\)로 완전히 정해진다. 상관 계수는 단위가 없는 수이고 직선 관계만 잰다.</div></div>
+
+      <div class="quiz-q"><p>Q4. 공분산 행렬이 <b>될 수 없는</b> 것은?</p><div class="opts">
+        <button class="opt">\(\begin{bmatrix}2&amp;-1\\-1&amp;1\end{bmatrix}\)</button><button class="opt">\(\begin{bmatrix}4&amp;2\\2&amp;1\end{bmatrix}\)</button><button class="opt" data-correct>\(\begin{bmatrix}1&amp;2\\2&amp;3\end{bmatrix}\)</button><button class="opt">\(\begin{bmatrix}1&amp;0\\0&amp;0\end{bmatrix}\)</button>
+      </div><div class="quiz-exp">\(\det=3-4=-1\lt0\)이라 음의 고유값이 있고, 상관 계수로 환산하면 \(2/\sqrt3>1\)이 된다. 둘째는 \(\det=0\)(\(\rho=1\)), 넷째는 흔들리지 않는 성분이 있는 경우로 모두 가능하다.</div></div>
+
+      <div class="quiz-q"><p>Q5. \(\boldsymbol\Sigma_X=\operatorname{diag}(1,4)\)인 \(\mathbf X\)로 \(Y_1=X_1+X_2\), \(Y_2=X_1-X_2\)를 만들었다. \(\operatorname{Cov}(Y_1,Y_2)\)는?</p><div class="opts">
+        <button class="opt">0</button><button class="opt">5</button><button class="opt">3</button><button class="opt" data-correct>−3</button>
+      </div><div class="quiz-exp">\(\operatorname{Cov}(X_1+X_2,X_1-X_2)=\operatorname{Var}(X_1)-\operatorname{Var}(X_2)=1-4=-3\). 무상관인 입력도 섞으면 상관이 생긴다. 두 분산이 같을 때만 합과 차가 무상관이다.</div></div>
+
+      <div class="quiz-q"><p>Q6. 공분산이 \(\mathbf I\)가 되도록 백색화한 \(\mathbf Z\)에 대해 옳은 것은?</p><div class="opts">
+        <button class="opt">성분들이 반드시 독립이다</button><button class="opt" data-correct>직교 행렬 \(\mathbf Q\)를 곱한 \(\mathbf Q\mathbf Z\)의 공분산도 \(\mathbf I\)이다</button><button class="opt">백색화 행렬은 하나뿐이다</button><button class="opt">\(\boldsymbol\Sigma\)에 0인 고유값이 있어도 백색화할 수 있다</button>
+      </div><div class="quiz-exp">\(\mathbf Q\mathbf I\mathbf Q^{\mathsf T}=\mathbf I\). 그래서 백색화 행렬은 회전만큼 여럿이고, 무상관일 뿐 독립은 보장되지 않는다. 고유값 0은 나눌 수 없다.</div></div>
+
+      <div class="quiz-q"><p>Q7. 분산 9인 신호 \(S\)에 분산 1인 무상관 잡음이 더해진 \(X=S+N\)을 관측해 \(X=5\)를 얻었다(평균은 모두 0). LMMSE 추정값과 MSE는?</p><div class="opts">
+        <button class="opt">5, 1</button><button class="opt" data-correct>4.5, 0.9</button><button class="opt">4.5, 0.1</button><button class="opt">4, 0.9</button>
+      </div><div class="quiz-exp">\(a=9/10\), \(\hat S=4.5\). MSE \(=9-81/10=0.9\). 관측을 그대로 쓰면 MSE가 1이므로 깎아 쓰는 편이 낫다.</div></div>
+
+      <div class="quiz-q"><p>Q8. 어떤 선형 추정기의 오차 \(e\)와 관측 \(X\)를 모아 보니 \(E[eX]=0.3\)(평균은 모두 0)이었다. 무엇을 알 수 있는가?</p><div class="opts">
+        <button class="opt">이미 최선이다</button><button class="opt">잡음이 가우시안이 아니다</button><button class="opt" data-correct>기울기를 키우면 MSE가 더 줄어든다</button><button class="opt">\(X\)와 \(Y\)가 독립이다</button>
+      </div><div class="quiz-exp">직교 원리에 어긋나므로 최선이 아니다. 기울기를 \(\delta\)만큼 바꾸면 MSE는 \(E[e^2]-2\delta E[eX]+\delta^2\sigma_X^2\)이므로 작은 양의 \(\delta\)에서 줄어든다.</div></div>
+    </div>
+  </section>
+</main>
+<script>
+/* ================================================================ 이 장의 도우미 */
+const RV = {
+  n(v, d = 2) {
+    if (!isFinite(v)) return "—";
+    let r = Number(v.toFixed(d)); if (Object.is(r, -0)) r = 0;
+    return r.toFixed(d).replace("-", "−");
+  },
+  m2(A, d = 2) { return `[${RV.n(A[0][0], d)} ${RV.n(A[0][1], d)}; ${RV.n(A[1][0], d)} ${RV.n(A[1][1], d)}]`; },
+  small(s) { return `<span style="font-size:14px">${s}</span>`; },
+  box(w, h, label) { return { x: 46, y: 32, w: w - 46 - 14, h: h - 32 - (label ? 44 : 26) }; },
+  opt: { minHeight: 270, maxHeight: 330, aspect: 0.95 },
+  /** 점구름(빠른 사각 점) */
+  cloud(P, x, y, n, col, alpha = 0.5, s = 2.4) {
+    const c = P.ctx; c.save(); c.globalAlpha = alpha; c.fillStyle = col;
+    for (let i = 0; i < n; i++) c.fillRect(P.X(x[i]) - s / 2, P.Y(y[i]) - s / 2, s, s);
+    c.restore();
+  },
+  /** 공분산 S의 k배 타원 */
+  ell(P, S, k, o = {}) {
+    const a = Math.sqrt(Math.max(S[0][0], 0)), b = a > 1e-9 ? S[0][1] / a : 0, c = Math.sqrt(Math.max(0, S[1][1] - b * b));
+    P.param((t) => [k * a * Math.cos(t), k * (b * Math.cos(t) + c * Math.sin(t))], 0, 2 * Math.PI, Object.assign({ n: 120, close: true }, o));
+  },
+  /** 표본 공분산과 평균 */
+  cov(x, y, n = x.length) {
+    let a = 0, b = 0; for (let i = 0; i < n; i++) { a += x[i]; b += y[i]; } a /= n; b /= n;
+    let p = 0, q = 0, r = 0; for (let i = 0; i < n; i++) { const u = x[i] - a, v = y[i] - b; p += u * u; q += u * v; r += v * v; }
+    return { mx: a, my: b, S: [[p / n, q / n], [q / n, r / n]], rho: q / Math.sqrt(p * r) };
+  },
+  /** 배경색 테두리를 두른 글자(점구름 위에서도 읽히게) */
+  tag(P, t, x, y, dx, dy, col) {
+    const c = P.ctx; c.save(); c.font = "700 13px " + getComputedStyle(document.body).getPropertyValue("--font"); c.textAlign = "left"; c.textBaseline = "middle"; c.lineJoin = "round";
+    c.strokeStyle = P.P.bg; c.lineWidth = 4; c.strokeText(t, P.X(x) + dx, P.Y(y) + dy); c.fillStyle = col; c.fillText(t, P.X(x) + dx, P.Y(y) + dy); c.restore();
+  },
+  bars(ctx, c, data, col, alpha = 0.35) {
+    if (data.length < 2) return; const w = data[1][0] - data[0][0]; ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.rect(c.box.x, c.box.y, c.box.w, c.box.h); ctx.clip();
+    data.forEach(([x, v]) => { if (v > 0) ctx.fillRect(c.X(x - w / 2) + 0.5, c.Y(v), Math.max(1, c.X(x + w / 2) - c.X(x - w / 2) - 1), c.Y(0) - c.Y(v)); });
+    ctx.restore();
+  },
+};
+
+/* ================================================================ 1. 상자에서 뽑기 */
+(function () {
+  const D = {
+    uni: { f: (x) => (x >= 0 && x <= 1 ? 1 : 0), draw: (r) => r.u(), m: 0.5, v: 1 / 12, r: [-0.2, 1.2], h: [0, 1], y: 1.6 },
+    exp: { f: (x) => RP.expPdf(x, 1), draw: (r) => r.exp(1), m: 1, v: 1, r: [-0.4, 6], h: [0, 6], y: 1.2 },
+    norm: { f: (x) => RP.normPdf(x), draw: (r) => r.n(), m: 0, v: 1, r: [-4, 4], h: [-4, 4], y: 0.55 },
+    cos: { f: (x) => (Math.abs(x) < 1 ? 1 / (Math.PI * Math.sqrt(1 - x * x)) : 0), draw: (r) => Math.cos(2 * Math.PI * r.u()), m: 0, v: 0.5, r: [-1.2, 1.2], h: [-1, 1], y: 1.8 },
+  };
+  let k = "exp", N = 300, seed = 16, x = [];
+  const gen = () => { const r = RP.rng(seed); x = new Float64Array(10000); for (let i = 0; i < 10000; i++) x[i] = D[k].draw(r); };
+  gen();
+  const h = MB.canvas("#rv-cv-box-h", (ctx, w, hh) => {
+    const C = MB.palette(), d = D[k], s = x.subarray(0, N), bins = N < 50 ? 12 : N < 1000 ? 24 : 40, den = RP.density(s, bins, d.h[0], d.h[1]);
+    const pts = []; for (let i = 0; i <= 400; i++) { const t = d.r[0] + ((d.r[1] - d.r[0]) * i) / 400; pts.push([t, d.f(t)]); }
+    const c = MB.chart(ctx, RV.box(w, hh, 1), { x: d.r, y: [0, d.y], xLabel: "x", series: [] });
+    RV.bars(ctx, c, den, C.accent);
+    MB.chart(ctx, c.box, { x: d.r, y: [0, d.y], xTicks: [], yTicks: [], series: [{ data: pts, color: C.accent, width: 2.4 }], vlines: [{ x: d.m, color: C.accent2, label: "μ" }] });
+  }, RV.opt);
+  const m = MB.canvas("#rv-cv-box-m", (ctx, w, hh) => {
+    const C = MB.palette(), d = D[k], s = Math.sqrt(d.v), run = [], up = [], lo = []; let a = 0;
+    for (let i = 0; i < N; i++) { a += x[i]; const n = i + 1; if (n < 60 || n % Math.ceil(n / 60) === 0 || n === N) run.push([n, a / n]); }
+    for (let i = 0; i <= 80; i++) { const n = Math.pow(10, (4 * i) / 80); up.push([n, d.m + (2 * s) / Math.sqrt(n)]); lo.push([n, d.m - (2 * s) / Math.sqrt(n)]); }
+    MB.chart(ctx, RV.box(w, hh, 1), { x: [1, 10000], logX: true, y: [d.m - 2.1 * s, d.m + 2.1 * s], xLabel: "뽑은 횟수 n (로그)", xFmt: (v) => (v < 1000 ? String(v) : v === 1000 ? "10³" : "10⁴"), series: [{ data: up, color: C.accent2, width: 1.4, dash: [5, 4] }, { data: lo, color: C.accent2, width: 1.4, dash: [5, 4] }, { data: run, color: C.accent, width: 2.2 }], hlines: [{ y: d.m, color: C.dim }] });
+    const sub = x.subarray(0, N), mean = RP.mean(sub), v = RP.variance(sub);
+    MB.stat("rv-box-o1", `${RV.n(mean, 3)} / ${RV.n(d.m, 3)}`); MB.stat("rv-box-o2", `${RV.n(v, 3)} / ${RV.n(d.v, 3)}`);
+    MB.stat("rv-box-o3", `${RV.n(mean - d.m, 4)} / ${RV.n(s / Math.sqrt(N), 4)}`);
+  }, RV.opt);
+  const upd = () => { h.redraw(); m.redraw(); };
+  MB.steps("rv-box-n", [10, 30, 100, 300, 1000, 3000, 10000], (v) => String(v), 300, (v) => { N = v; upd(); });
+  document.getElementById("rv-box-d").addEventListener("change", (e) => { k = e.target.value; gen(); upd(); });
+  document.getElementById("rv-box-re").addEventListener("click", () => { seed++; gen(); upd(); });
+})();
+
+/* ================================================================ 2. 결합 분포 자르기 */
+(function () {
+  const N = 6000, R1 = 0.7, RHO = 0.8;
+  const hgt = (x, r) => Math.sqrt(Math.max(0, r * r - x * x));
+  const D = {
+    tri: { x: [-0.05, 1.05], y: [-0.05, 1.05], draw: (r) => { const a = r.u(), b = r.u(); return [Math.max(a, b), Math.min(a, b)]; }, fy: (y) => (y > 0 && y < 1 ? 2 * (1 - y) : 0), cond: (x) => (y) => (y > 0 && y < x ? 1 / x : 0), m: (x) => MB.clamp(x, 0, 1) / 2, s: (x) => MB.clamp(x, 0, 1) / Math.sqrt(12), sy: Math.sqrt(1 / 18), top: 4 },
+    ant: { x: [-7.2, 7.2], y: [-7.2, 7.2], draw: (r) => { const j = r.n(0, 2); return [j + r.n(), j + r.n()]; }, fy: (y) => RP.normPdf(y, 0, Math.sqrt(5)), cond: (x) => (y) => RP.normPdf(y, RHO * x, Math.sqrt(1.8)), m: (x) => RHO * x, s: () => Math.sqrt(1.8), sy: Math.sqrt(5), top: 0.42 },
+    ring: { x: [-1.1, 1.1], y: [-1.1, 1.1], draw: (r) => { const q = Math.sqrt(R1 * R1 + (1 - R1 * R1) * r.u()), t = 2 * Math.PI * r.u(); return [q * Math.cos(t), q * Math.sin(t)]; }, fy: (y) => (2 * (hgt(y, 1) - hgt(y, R1))) / (Math.PI * (1 - R1 * R1)), cond: (x) => { const a = hgt(x, R1), b = hgt(x, 1); return (y) => (Math.abs(y) > a && Math.abs(y) < b ? 1 / (2 * (b - a)) : 0); }, m: () => 0, s: (x) => { const a = hgt(x, R1), b = hgt(x, 1); return Math.sqrt((a * a + a * b + b * b) / 3); }, sy: Math.sqrt((1 + R1 * R1) / 4), top: 2.6 },
+    ind: { x: [-4.2, 4.2], y: [-4.2, 4.2], draw: (r) => [r.n(), r.n()], fy: (y) => RP.normPdf(y), cond: () => (y) => RP.normPdf(y), m: () => 0, s: () => 1, sy: 1, top: 0.62 },
+  };
+  let k = "ant", u = 0.72, seed = 1, X = new Float64Array(N), Y = new Float64Array(N), hist = null;
+  const gen = () => { const r = RP.rng(seed); for (let i = 0; i < N; i++) { const p = D[k].draw(r); X[i] = p[0]; Y[i] = p[1]; } };
+  gen();
+  const x0 = () => MB.lerp(D[k].x[0], D[k].x[1], u), hw = () => (D[k].x[1] - D[k].x[0]) * 0.025;
+  let get = null;
+  const po = Object.assign({
+    x: D.ant.x, y: D.ant.y, gridStep: 2,
+    onPointer(x) { if (get) get.set(MB.clamp((x - D[k].x[0]) / (D[k].x[1] - D[k].x[0]), 0.03, 0.97)); },
+    draw(P) {
+      const C = P.P, a = x0(), b = hw();
+      RV.cloud(P, X, Y, 2500, C.accent, 0.45, 2);
+      P.ctx.save(); P.ctx.globalAlpha = 0.28; P.ctx.fillStyle = C.accent2; P.ctx.fillRect(P.X(a - b), 0, P.X(a + b) - P.X(a - b), P.h); P.ctx.restore();
+      P.line(a, P.y0, a, P.y1, { color: C.accent2, width: 1.6 });
+    },
+  }, RV.opt), pl = MB.plane("#rv-cv-jo-c", po);
+  hist = MB.canvas("#rv-cv-jo-h", (ctx, w, h) => {
+    const C = MB.palette(), d = D[k], a = x0(), b = hw(), sel = []; for (let i = 0; i < N; i++) if (Math.abs(X[i] - a) < b) sel.push(Y[i]);
+    const bins = 28, den = sel.length ? RP.density(sel, bins, d.y[0], d.y[1]) : [], f = d.cond(a), th = [], mg = [];
+    for (let i = 0; i <= 500; i++) { const y = MB.lerp(d.y[0], d.y[1], i / 500); th.push([y, f(y)]); mg.push([y, d.fy(y)]); }
+    const top = k === "tri" ? MB.clamp(1.7 / Math.max(a, 0.05), 2.2, 12) : k === "ring" ? MB.clamp(1.8 * Math.max(...th.map((p) => p[1])), 1.5, 6) : d.top;
+    const c = MB.chart(ctx, RV.box(w, h, 1), { x: d.y, y: [0, top], xLabel: "y", series: [] });
+    RV.bars(ctx, c, den, C.accent2, 0.4);
+    MB.chart(ctx, c.box, { x: d.y, y: [0, top], xTicks: [], yTicks: [], series: [{ data: mg, color: C.dim, width: 1.6, dash: [5, 4] }, { data: th, color: C.accent2, width: 2.4 }] });
+    const ok = sel.length > 5;
+    MB.stat("rv-jo-o1", `${ok ? RV.n(RP.mean(sel)) : "—"} / ${RV.n(d.m(a))}`);
+    MB.stat("rv-jo-o2", `${ok ? RV.n(Math.sqrt(RP.variance(sel))) : "—"} / ${RV.n(d.s(a))}`);
+    MB.stat("rv-jo-o3", RV.n(d.sy));
+  }, RV.opt);
+  const upd = () => { pl.redraw(); hist.redraw(); };
+  get = MB.range("rv-jo-x", (v) => RV.n(MB.lerp(D[k].x[0], D[k].x[1], v)), (v) => { u = v; upd(); });
+  document.getElementById("rv-jo-d").addEventListener("change", (e) => { k = e.target.value; gen(); po.gridStep = k === "ant" ? 2 : k === "ind" ? 1 : 0.5; pl.view({ x: D[k].x, y: D[k].y }); get.set(u); });
+  document.getElementById("rv-jo-re").addEventListener("click", () => { seed++; gen(); upd(); });
+})();
+
+/* ================================================================ 3. 무상관과 독립 */
+(function () {
+  const A1 = Math.sqrt(0.15), A2 = Math.sqrt(1.85), S3 = Math.sqrt(1.5);
+  const D = {
+    ind: { draw: (r) => [r.n(), r.n()], c: 0, c2: 0, v: "독립", msg: "어느 x 구간에서 봐도 y의 평균과 폭이 같습니다. 제곱끼리도 무상관입니다." },
+    sq: { draw: (r) => { const x = r.n(); return [x, (x * x - 1) / Math.SQRT2]; }, c: 0, c2: 8 / Math.sqrt(112), v: "무상관, 종속", msg: "y는 x로 완전히 정해집니다. 왼쪽 절반의 음의 관계와 오른쪽 절반의 양의 관계가 상쇄되어 ρ = 0이 됩니다." },
+    circ: { draw: (r) => { const t = 2 * Math.PI * r.u(); return [Math.SQRT2 * Math.cos(t), Math.SQRT2 * Math.sin(t)]; }, c: 0, c2: -1, v: "무상관, 종속", msg: "X² + Y²이 상수라서 X²이 크면 Y²은 반드시 작습니다. 제곱끼리의 상관은 정확히 −1입니다. 같은 사인파의 0°와 90° 성분이 이 관계입니다." },
+    dia: { draw: (r) => { const a = 2 * r.u() - 1, b = 2 * r.u() - 1; return [S3 * (a + b), S3 * (a - b)]; }, c: 0, c2: -3 / 7, v: "무상관, 종속", msg: "독립인 두 균등 변수를 45° 돌려 만든 구름입니다. x가 끝에 가까울수록 y가 움직일 폭이 줄어듭니다. 백색화한 데이터에서 자주 보이는 모습입니다." },
+    amp: { draw: (r) => { const a = r.u() < 0.5 ? A1 : A2; return [a * r.n(), a * r.n()]; }, c: 0, c2: 0.7225 / 4.1675, v: "무상관, 종속", msg: "부호는 서로 무관하지만 '이번에 크게 흔들리는가'를 함께 정합니다. |x|가 크면 y도 크게 흔들릴 가능성이 높습니다." },
+    lin: { draw: (r) => { const x = r.n(); return [x, 0.8 * x + 0.6 * r.n()]; }, c: 0.8, c2: 0.64, v: "상관 있음", msg: "구간 평균이 기울기 0.8의 직선을 따라갑니다. 상관 계수가 제 일을 하는 경우입니다." },
+  };
+  let k = "sq", N = 3000, seed = 3, X = new Float64Array(10000), Y = new Float64Array(10000);
+  const gen = () => { const r = RP.rng(seed); for (let i = 0; i < 10000; i++) { const p = D[k].draw(r); X[i] = p[0]; Y[i] = p[1]; } };
+  gen();
+  const V = 3.6;
+  const pl = MB.plane("#rv-cv-un-s", Object.assign({ x: [-V, V], y: [-V, V], draw(P) { RV.cloud(P, X, Y, Math.min(N, 3000), P.P.accent, 0.5, 2.2); } }, RV.opt));
+  const cv = MB.canvas("#rv-cv-un-c", (ctx, w, h) => {
+    const C = MB.palette(), nb = 13, L = 2.6, s0 = new Float64Array(nb), s1 = new Float64Array(nb), s2 = new Float64Array(nb);
+    for (let i = 0; i < N; i++) { const b = Math.floor(((X[i] + L) / (2 * L)) * nb); if (b < 0 || b >= nb) continue; s0[b]++; s1[b] += Y[i]; s2[b] += Y[i] * Y[i]; }
+    const c = MB.chart(ctx, RV.box(w, h, 1), { x: [-L, L], y: [-V, V], xLabel: "x 구간", hlines: [{ y: 0, color: C.dim, dash: [] }], series: [] }), line = [];
+    for (let b = 0; b < nb; b++) {
+      if (s0[b] < 8) continue; const x = -L + ((b + 0.5) * 2 * L) / nb, m = s1[b] / s0[b], sd = Math.sqrt(Math.max(0, s2[b] / s0[b] - m * m)); line.push([x, m]);
+      ctx.strokeStyle = C.accent2; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(c.X(x), c.Y(MB.clamp(m - sd, -V, V))); ctx.lineTo(c.X(x), c.Y(MB.clamp(m + sd, -V, V))); ctx.stroke();
+    }
+    MB.chart(ctx, c.box, { x: [-L, L], y: [-V, V], xTicks: [], yTicks: [], series: [{ data: line, color: C.accent, width: 2.2 }], points: line.map(([x, y]) => ({ x, y, color: C.accent, r: 3.5 })) });
+    const q = RV.cov(X, Y, N), a = new Float64Array(N), b2 = new Float64Array(N); for (let i = 0; i < N; i++) { a[i] = X[i] * X[i]; b2[i] = Y[i] * Y[i]; }
+    MB.stat("rv-un-o1", `${RV.n(q.rho, 3)} / ${RV.n(D[k].c)}`); MB.stat("rv-un-o2", `${RV.n(RV.cov(a, b2).rho, 3)} / ${RV.n(D[k].c2)}`);
+    MB.stat("rv-un-o3", D[k].v); document.getElementById("rv-un-msg").innerHTML = D[k].msg;
+  }, RV.opt);
+  const upd = () => { pl.redraw(); cv.redraw(); };
+  MB.steps("rv-un-n", [100, 300, 1000, 3000, 10000], (v) => String(v), 3000, (v) => { N = v; upd(); });
+  document.getElementById("rv-un-d").addEventListener("change", (e) => { k = e.target.value; gen(); upd(); });
+  document.getElementById("rv-un-re").addEventListener("click", () => { seed++; gen(); upd(); });
+})();
+
+/* ================================================================ 4. 공분산 타원 */
+(function () {
+  const NM = 3000; let seed = 3, N = 300, s2 = 1, Z = [], cv = null;
+  const gen = () => { const r = RP.rng(seed); Z = [r.white(NM), r.white(NM)]; }; gen();
+  const ax = { x: 3 * Math.SQRT1_2, y: 3 * Math.SQRT1_2, r: 8, constrain(p) { const l = Math.hypot(p.x, p.y) || 1e-6, k = MB.clamp(l, 0.4, 4) / l; p.x *= k; p.y *= k; } };
+  const di = { x: 6, y: 0, r: 8, constrain(p) { const l = Math.hypot(p.x, p.y) || 1e-6; p.x *= 6 / l; p.y *= 6 / l; } };
+  const st = () => { const l1 = Math.hypot(ax.x, ax.y), c = ax.x / l1, s = ax.y / l1; return { l1, c, s, S: [[l1 * l1 * c * c + s2 * s2 * s * s, (l1 * l1 - s2 * s2) * c * s], [(l1 * l1 - s2 * s2) * c * s, l1 * l1 * s * s + s2 * s2 * c * c]] }; };
+  const X = new Float64Array(NM), Y = new Float64Array(NM);
+  const V = 8.2;
+  const pl = MB.plane("#rv-cv-el-p", Object.assign({
+    x: [-V, V], y: null, gridStep: 2, points: [ax, di],
+    draw(P) {
+      const C = P.P, q = st(); ax.color = C.accent; di.color = C.accent2;
+      for (let i = 0; i < NM; i++) { const a = q.l1 * Z[0][i], b = s2 * Z[1][i]; X[i] = a * q.c - b * q.s; Y[i] = a * q.s + b * q.c; }
+      RV.cloud(P, X, Y, N, C.dim, 0.5, 2.4);
+      RV.ell(P, q.S, 1, { color: C.accent, width: 2.4 }); RV.ell(P, q.S, 2, { color: C.accent, width: 1.3, dash: [5, 4] });
+      P.line(-ax.x, -ax.y, ax.x, ax.y, { color: C.accent, width: 1.6 });
+      P.line(-s2 * -q.s, -s2 * q.c, -s2 * q.s, s2 * q.c, { color: C.accent, width: 1.6 });
+      P.arrow(0, 0, di.x, di.y, { color: C.accent2, width: 2 });
+      RV.tag(P, "u", di.x, di.y, di.x > 5 ? -4 : 12, di.y > 4 ? 16 : -16, C.accent2);
+      if (cv) cv.redraw();
+    },
+  }, RV.opt));
+  cv = MB.canvas("#rv-cv-el-v", (ctx, w, h) => {
+    const C = MB.palette(), q = st(), e = RV.cov(X, Y, N), v = (S, t) => { const c = Math.cos(t), s = Math.sin(t); return c * c * S[0][0] + 2 * c * s * S[0][1] + s * s * S[1][1]; };
+    const top = Math.max(q.l1 * q.l1, s2 * s2) * 1.35, cu = [], pt = [];
+    for (let a = 0; a <= 180; a += 2) cu.push([a, v(q.S, (a * Math.PI) / 180)]);
+    for (let a = 0; a <= 180; a += 10) pt.push({ x: a, y: v(e.S, (a * Math.PI) / 180), color: C.dim, r: 3 });
+    let th = (Math.atan2(di.y, di.x) * 180) / Math.PI; if (th < 0) th += 180;
+    MB.chart(ctx, RV.box(w, h, 1), { x: [0, 180], y: [0, top], xLabel: "방향 각도 (도)", xTicks: [0, 45, 90, 135, 180], series: [{ data: cu, color: C.accent, width: 2.4 }], points: pt.concat([{ x: th, y: v(q.S, (th * Math.PI) / 180), color: C.accent2, r: 6 }]), vlines: [{ x: th, color: C.accent2 }], hlines: [{ y: Math.max(q.l1, s2) ** 2, color: C.faint }, { y: Math.min(q.l1, s2) ** 2, color: C.faint }] });
+    ctx.fillStyle = C.dim; ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--mono"); ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    const bx = RV.box(w, h, 1), yy = (v0) => bx.y + bx.h - (v0 / top) * bx.h; ctx.fillText("λ₁", bx.x + bx.w - 4, yy(Math.max(q.l1, s2) ** 2) - 2); ctx.textAlign = "left"; ctx.fillText("λ₂", bx.x + 26, yy(Math.min(q.l1, s2) ** 2) - 2);
+    const r = q.S[0][1] / Math.sqrt(q.S[0][0] * q.S[1][1]), tr = (th * Math.PI) / 180;
+    MB.stat("rv-el-o1", RV.small(RV.m2(q.S))); MB.stat("rv-el-o2", RV.small(RV.m2(e.S))); MB.stat("rv-el-o3", `${RV.n(e.rho)} / ${RV.n(r)}`); MB.stat("rv-el-o4", `${RV.n(v(e.S, tr))} / ${RV.n(v(q.S, tr))}`);
+  }, RV.opt);
+  const gs = MB.range("rv-el-s", (v) => v.toFixed(2), (v) => { s2 = v; pl.redraw(); });
+  const gn = MB.steps("rv-el-n", [20, 50, 100, 300, 1000, 3000], (v) => String(v), 300, (v) => { N = v; pl.redraw(); });
+  document.getElementById("rv-el-re").addEventListener("click", () => { seed++; gen(); pl.redraw(); });
+  document.getElementById("rv-el-0").addEventListener("click", () => { ax.x = ax.y = 3 * Math.SQRT1_2; di.x = 6; di.y = 0; gs.set(1); });
+  pl.redraw();
+})();
+
+/* ================================================================ 5. 선형 변환 */
+(function () {
+  const NM = 600; let seed = 4, mode = "I", W = [], X = new Float64Array(NM), Y = new Float64Array(NM), U = new Float64Array(NM), T = new Float64Array(NM), ready = false;
+  const gen = () => { const r = RP.rng(seed); W = [r.white(NM), r.white(NM)]; W[0][0] = 1.5; W[1][0] = 0.8; }; gen();
+  const SX = () => (mode === "I" ? [[1, 0], [0, 1]] : [[1, 0.8], [0.8, 1]]);
+  const a1 = { x: 1.6, y: 0.5, r: 8 }, a2 = { x: 0.6, y: 1.2, r: 8 };
+  const calc = () => {
+    for (let i = 0; i < NM; i++) { X[i] = W[0][i]; Y[i] = mode === "I" ? W[1][i] : 0.8 * W[0][i] + 0.6 * W[1][i]; U[i] = a1.x * X[i] + a2.x * Y[i]; T[i] = a1.y * X[i] + a2.y * Y[i]; }
+  };
+  const pin = MB.plane("#rv-cv-li-x", Object.assign({
+    x: [-5.2, 5.2], y: null, draw(P) {
+      const C = P.P; calc(); RV.cloud(P, X, Y, NM, C.dim, 0.5, 2.4);
+      RV.ell(P, SX(), 1, { color: C.accent, width: 2.4 }); RV.ell(P, SX(), 2, { color: C.accent, width: 1.3, dash: [5, 4] });
+      P.arrow(0, 0, 1, 0, { color: C.accent2, width: 2.4, head: 8 }); P.arrow(0, 0, 0, 1, { color: C.bad, width: 2.4, head: 8 });
+      RV.tag(P, "e₁", 1, 0, 6, 10, C.accent2); RV.tag(P, "e₂", 0, 1, -20, -10, C.bad);
+      P.dot(X[0], Y[0], { r: 5, color: C.ok });
+    },
+  }, RV.opt));
+  const pout = MB.plane("#rv-cv-li-y", Object.assign({
+    x: [-5.2, 5.2], y: null, points: [a1, a2], draw(P) {
+      const C = P.P; calc(); a1.color = C.accent2; a2.color = C.bad;
+      const A = [[a1.x, a2.x], [a1.y, a2.y]], S = MB.mat.mul(MB.mat.mul(A, SX()), MB.mat.transpose(A));
+      RV.cloud(P, U, T, NM, C.dim, 0.5, 2.4);
+      const L = [[A[0][0], A[0][1]], [A[1][0], A[1][1]]], sx = SX(), B = MB.mat.mul(L, [[1, 0], [sx[0][1], Math.sqrt(1 - sx[0][1] ** 2)]]);
+      [1, 2].forEach((k) => P.param((t) => [k * (B[0][0] * Math.cos(t) + B[0][1] * Math.sin(t)), k * (B[1][0] * Math.cos(t) + B[1][1] * Math.sin(t))], 0, 2 * Math.PI, { n: 120, color: C.accent, width: k === 1 ? 2.4 : 1.3, dash: k === 1 ? [] : [5, 4] }));
+      P.arrow(0, 0, a1.x, a1.y, { color: C.accent2, width: 2.4 }); P.arrow(0, 0, a2.x, a2.y, { color: C.bad, width: 2.4 });
+      RV.tag(P, "1열", a1.x, a1.y, 11, 13, C.accent2); RV.tag(P, "2열", a2.x, a2.y, 11, -13, C.bad);
+      P.dot(U[0], T[0], { r: 5, color: C.ok });
+      const e = RV.cov(U, T), d = Math.sqrt(S[0][0] * S[1][1]);
+      MB.stat("rv-li-o1", RV.small(RV.m2(A))); MB.stat("rv-li-o2", RV.small(RV.m2(S))); MB.stat("rv-li-o3", RV.small(RV.m2(e.S))); MB.stat("rv-li-o4", d > 1e-9 ? RV.n(S[0][1] / d) : "—");
+    },
+  }, RV.opt));
+  const set = (a, b, c, d) => { a1.x = a; a1.y = c; a2.x = b; a2.y = d; pout.redraw(); };
+  const upd = () => { pin.redraw(); pout.redraw(); };
+  MB.seg("rv-li-in", (v) => { mode = v; upd(); });
+  const h = Math.SQRT1_2;
+  document.getElementById("rv-li-sd").addEventListener("click", () => set(h, h, h, -h));
+  document.getElementById("rv-li-sh").addEventListener("click", () => set(1, 1, 0, 1));
+  document.getElementById("rv-li-sg").addEventListener("click", () => set(1.4, 0.7, 0.8, 0.4));
+  document.getElementById("rv-li-re").addEventListener("click", () => { seed++; gen(); upd(); });
+})();
+
+/* ================================================================ 6. 백색화 */
+(function () {
+  const NM = 1500; let seed = 6, src = "g", rho = 0.8, t = 0, W = [], playing = false, cm = null;
+  const gen = () => { const r = RP.rng(seed), f = src === "g" ? () => r.n() : () => Math.sqrt(3) * (2 * r.u() - 1); W = [new Float64Array(NM), new Float64Array(NM)]; for (let i = 0; i < NM; i++) { W[0][i] = f(); W[1][i] = f(); } }; gen();
+  const X = new Float64Array(NM), Y = new Float64Array(NM); let S = null;
+  const sg = [2, 1.2];
+  const calc = () => {
+    // 재료 W → X = LW → 단계별 변환 M
+    const L = [[sg[0], 0], [sg[1] * rho, sg[1] * Math.sqrt(1 - rho * rho)]], Sx = MB.mat.mul(L, MB.mat.transpose(L)), th = 0.5 * Math.atan2(2 * Sx[0][1], Sx[0][0] - Sx[1][1]);
+    const c = Math.cos(th), s = Math.sin(th), l1 = c * c * Sx[0][0] + 2 * c * s * Sx[0][1] + s * s * Sx[1][1], l2 = Sx[0][0] + Sx[1][1] - l1;
+    const a = -th * MB.clamp(t, 0, 1), k = MB.clamp(t - 1, 0, 1), b = (Math.PI / 4) * MB.clamp(t - 2, 0, 1);
+    const R = (q) => [[Math.cos(q), -Math.sin(q)], [Math.sin(q), Math.cos(q)]];
+    const D = [[MB.lerp(1, 1 / Math.sqrt(l1), k), 0], [0, MB.lerp(1, 1 / Math.sqrt(l2), k)]];
+    const M = MB.mat.mul(MB.mat.mul(R(b), D), R(a)), B = MB.mat.mul(M, L);
+    S = MB.mat.mul(B, MB.mat.transpose(B));
+    for (let i = 0; i < NM; i++) { X[i] = B[0][0] * W[0][i] + B[0][1] * W[1][i]; Y[i] = B[1][0] * W[0][i] + B[1][1] * W[1][i]; }
+  };
+  const pl = MB.plane("#rv-cv-wh-p", Object.assign({
+    x: [-5.6, 5.6], y: null, draw(P) {
+      const C = P.P; calc(); RV.cloud(P, X, Y, NM, C.accent, 0.4, 2.2); RV.ell(P, S, 1, { color: C.accent2, width: 2.4 }); RV.ell(P, S, 2, { color: C.accent2, width: 1.4, dash: [5, 4] });
+      if (cm) cm.redraw();
+    },
+  }, RV.opt));
+  cm = MB.canvas("#rv-cv-wh-m", (ctx, w, h) => {
+    const C = MB.palette(), sz = Math.min((h - 66) * 0.5, w * 0.38), x0 = w / 2 - sz, y0 = 34, v = [[S[0][0], S[0][1]], [S[1][0], S[1][1]]], mx = 5;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+      const a = v[i][j], x = x0 + j * sz, y = y0 + i * sz * 0.8; ctx.globalAlpha = MB.clamp(Math.abs(a) / mx, 0, 1) * 0.75 + 0.04; ctx.fillStyle = a >= 0 ? C.accent : C.bad; ctx.fillRect(x + 1, y + 1, sz - 2, sz * 0.8 - 2); ctx.globalAlpha = 1;
+      ctx.strokeStyle = C.border; ctx.strokeRect(x + 1, y + 1, sz - 2, sz * 0.8 - 2); ctx.fillStyle = C.text; ctx.font = "600 16px " + getComputedStyle(document.body).getPropertyValue("--mono"); ctx.fillText(RV.n(a), x + sz / 2, y + sz * 0.4);
+    }
+    const by = y0 + sz * 1.6 + 26, bw = w - 90; ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--font");
+    [S[0][0], S[1][1]].forEach((a, i) => { const y = by + i * 24; ctx.fillStyle = C.dim; ctx.textAlign = "left"; ctx.fillText(`채널 ${i + 1}`, 14, y); ctx.fillStyle = i ? C.accent2 : C.accent; ctx.fillRect(62, y - 7, Math.max(2, (bw * a) / 6.2), 14); });
+  }, RV.opt);
+  const names = ["처음", "회전", "크기 맞춤", "더 돌리기"];
+  const stat = () => {
+    const e = RV.cov(X, Y), a = X.map((v) => v * v), b = Y.map((v) => v * v);
+    MB.stat("rv-wh-o1", RV.small(RV.m2(S))); MB.stat("rv-wh-o2", RV.small(RV.m2(e.S))); MB.stat("rv-wh-o3", RV.n(RV.cov(a, b).rho));
+    document.getElementById("rv-wh-cap").textContent = t < 0.01 ? "처음: X" : t < 1 ? "돌리는 중: Vᵀ" : t < 1.01 ? "KLT: Y = VᵀX" : t < 2 ? "줄이는 중" : t < 2.01 ? "백색화: Z" : "더 돌린 QZ";
+  };
+  const upd = () => { pl.redraw(); stat(); };
+  const gt = MB.range("rv-wh-t", (v) => v.toFixed(2) + " " + names[Math.min(3, Math.ceil(v - 0.005))], (v) => { t = v; upd(); });
+  MB.range("rv-wh-r", (v) => RV.n(v), (v) => { rho = v; upd(); });
+  MB.seg("rv-wh-src", (v) => { src = v; gen(); upd(); });
+  document.getElementById("rv-wh-re").addEventListener("click", () => { seed++; gen(); upd(); });
+  const btn = MB.playButton("rv-wh-play", () => { if (t >= 2.99) gt.set(0); playing = true; }, () => { playing = false; }, ["▶ 단계 진행", "■ 멈춤"]);
+  MB.loop(document.getElementById("sim-rv-whiten"), (dt) => { if (!playing) return; gt.set(Math.min(3, t + dt * 0.6)); if (t >= 3) { playing = false; btn.set(false); } });
+  stat();
+})();
+
+/* ================================================================ 7. 촐레스키 */
+(function () {
+  const n = 48; let k = "exp", r = 0.9, seed = 21, S = [], L = [], w = null, x = null;
+  const cov = (d) => (k === "exp" ? Math.pow(r, d) : k === "alt" ? Math.pow(-r, d) : r <= 0 ? (d ? 0 : 1) : Math.pow(r, d * d));
+  const heat = (id, get) => MB.canvas(id, (ctx, W, H) => {
+    const M = get(), a = new Float64Array(n * n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) a[i * n + j] = M[i][j];
+    const C = MB.palette(), sz = Math.min(W - 60, H - 40), x0 = (W - sz) / 2 - 12, y0 = 32, hex = (c) => { const e = document.createElement("canvas").getContext("2d"); e.fillStyle = c; const s = e.fillStyle; return [1, 3, 5].map((p) => parseInt(s.slice(p, p + 2), 16)); };
+    const z = hex(C.surface), p = hex(C.accent), q = hex(C.bad), mix = (u, v, t) => u.map((c, i) => Math.round(c + (v[i] - c) * t));
+    MB.drawGray(ctx, a, n, n, x0, y0, sz, sz, { map: (v) => (v >= 0 ? mix(z, p, Math.min(1, v)) : mix(z, q, Math.min(1, -v))) });
+    ctx.strokeStyle = C.border; ctx.strokeRect(x0, y0, sz, sz);
+    const g = ctx.createLinearGradient(0, y0 + sz, 0, y0); g.addColorStop(0, MB.rgb(q)); g.addColorStop(0.5, MB.rgb(z)); g.addColorStop(1, MB.rgb(p)); ctx.fillStyle = g; ctx.fillRect(x0 + sz + 8, y0, 8, sz);
+    ctx.fillStyle = C.dim; ctx.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono"); ctx.textAlign = "left"; ctx.textBaseline = "middle"; [["1", 0], ["0", 0.5], ["−1", 1]].forEach(([s, t]) => ctx.fillText(s, x0 + sz + 19, y0 + t * sz + (t === 0 ? 5 : t === 1 ? -5 : 0)));
+  }, { minHeight: 210, maxHeight: 235, aspect: 0.8 });
+  const calc = () => {
+    S = Array.from({ length: n }, (_, i) => Float64Array.from({ length: n }, (_, j) => cov(Math.abs(i - j)))); L = RP.chol(S, 1e-10);
+    const g = RP.rng(seed); w = g.white(n); x = new Float64Array(n); for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) x[i] += L[i][j] * w[j];
+    let c0 = 0, c1 = 0, c5 = 0, m1 = 0, m5 = 0, m0 = 0; for (let q = 0; q < 300; q++) { const y = RP.mvn(g, null, L); for (let i = 0; i < n; i++) { c0 += y[i] * y[i]; m0++; if (i + 1 < n) { c1 += y[i] * y[i + 1]; m1++; } if (i + 5 < n) { c5 += y[i] * y[i + 5]; m5++; } } }
+    c0 /= m0; MB.stat("rv-ch-o1", `${RV.n(c1 / m1 / c0)} / ${RV.n(cov(1))}`); MB.stat("rv-ch-o2", `${RV.n(c5 / m5 / c0)} / ${RV.n(cov(5))}`); MB.stat("rv-ch-o3", RV.n(L[n - 1][n - 1], 3));
+  };
+  calc();
+  const h1 = heat("#rv-cv-ch-s", () => S), h2 = heat("#rv-cv-ch-l", () => L);
+  const wv = MB.canvas("#rv-cv-ch-w", (ctx, W, H) => {
+    const C = MB.palette(); MB.chart(ctx, { x: 40, y: 30, w: W - 54, h: H - 54 }, { x: [1, n], y: [-3.4, 3.4], xTicks: [1, 12, 24, 36, 48], yTicks: [-2, 0, 2], series: [{ data: RP.xy(w, 1), color: C.faint, width: 1.3 }, { data: RP.xy(x, 1), color: C.accent, width: 2.4 }], points: Array.from(x, (y, i) => ({ x: i + 1, y, color: C.accent, r: 2.2 })) });
+  }, { minHeight: 170, maxHeight: 190, aspect: 0.3 });
+  const upd = MB.throttle(() => { calc(); h1.redraw(); h2.redraw(); wv.redraw(); });
+  MB.range("rv-ch-r", (v) => v.toFixed(2), (v) => { r = v; upd(); });
+  document.getElementById("rv-ch-k").addEventListener("change", (e) => { k = e.target.value; upd(); });
+  document.getElementById("rv-ch-re").addEventListener("click", () => { seed++; upd(); });
+})();
+
+/* ================================================================ 8. LMMSE */
+(function () {
+  const N = 3000; let k = "sn", sn = 0.7, seed = 9, showC = false, X = new Float64Array(N), Y = new Float64Array(N), G = [], pe = null;
+  const quad = (f) => { let s = 0; for (let i = -400; i <= 400; i++) { const x = i * 0.015; s += f(x) * RP.normPdf(x) * 0.015; } return s; };
+  const sat = (x) => Math.tanh(1.5 * x), satC = quad((x) => x * sat(x)), satV = quad((x) => sat(x) ** 2);
+  const raw = () => { const r = RP.rng(seed); G = [r.white(N), r.white(N)]; }; raw();
+  const calc = () => { for (let i = 0; i < N; i++) { const a = G[0][i], b = sn * G[1][i]; if (k === "sn") { Y[i] = a; X[i] = a + b; } else { X[i] = a; Y[i] = (k === "sat" ? sat(a) : (a * a - 1) / Math.SQRT2) + b; } } }; calc();
+  const cond = (x) => (k === "sn" ? x / (1 + sn * sn) : k === "sat" ? sat(x) : (x * x - 1) / Math.SQRT2);
+  const th = () => (k === "sn" ? { a: 1 / (1 + sn * sn), mse: (sn * sn) / (1 + sn * sn), c: (sn * sn) / (1 + sn * sn) } : k === "sat" ? { a: satC, mse: satV + sn * sn - satC * satC, c: sn * sn } : { a: 0, mse: 1 + sn * sn, c: sn * sn });
+  const p1 = { x: -2, y: 1, r: 8, lock: "x" }, p2 = { x: 2, y: 1.4, r: 8, lock: "x" };
+  const line = () => { const a = (p2.y - p1.y) / 4; return { a, b: (p1.y + p2.y) / 2 }; };
+  const V = 4.2;
+  const pl = MB.plane("#rv-cv-lm-s", Object.assign({
+    x: [-V, V], y: [-V, V], points: [p1, p2], draw(P) {
+      const C = P.P, l = line(); p1.color = p2.color = C.accent2; RV.cloud(P, X, Y, 700, C.accent, 0.45, 2.6);
+      if (showC) P.curve(cond, { color: C.ok, width: 2.6 });
+      P.line(-V, l.b - V * l.a, V, l.b + V * l.a, { color: C.accent2, width: 2.6 });
+      RV.tag(P, `Ŷ = ${RV.n(l.a)}X ${l.b < 0 ? "−" : "+"} ${RV.n(Math.abs(l.b))}`, -V, -V, 10, -14, C.accent2);
+      if (pe) pe.redraw();
+    },
+  }, RV.opt));
+  pe = MB.canvas("#rv-cv-lm-e", (ctx, w, h) => {
+    const C = MB.palette(), l = line(), e = new Float64Array(N), nb = 11, L = 3.2, s0 = new Float64Array(nb), s1 = new Float64Array(nb); let se = 0, sx = 0, s2 = 0, cs = 0;
+    for (let i = 0; i < N; i++) { const d = Y[i] - l.a * X[i] - l.b; e[i] = d; se += d; sx += d * X[i]; s2 += d * d; cs += (Y[i] - cond(X[i])) ** 2; const b = Math.floor(((X[i] + L) / (2 * L)) * nb); if (b >= 0 && b < nb) { s0[b]++; s1[b] += d; } }
+    const c = MB.chart(ctx, RV.box(w, h, 1), { x: [-V, V], y: [-V, V], xLabel: "관측 X", xTicks: [-4, -2, 0, 2, 4], yTicks: [-4, -2, 0, 2, 4], hlines: [{ y: 0, color: C.dim, dash: [] }], series: [] });
+    ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = C.accent; for (let i = 0; i < 700; i++) { if (Math.abs(e[i]) < V && Math.abs(X[i]) < V) ctx.fillRect(c.X(X[i]) - 1.2, c.Y(e[i]) - 1.2, 2.4, 2.4); } ctx.restore();
+    const m = []; for (let b = 0; b < nb; b++) if (s0[b] > 10) m.push([-L + ((b + 0.5) * 2 * L) / nb, s1[b] / s0[b]]);
+    MB.chart(ctx, c.box, { x: [-V, V], y: [-V, V], xTicks: [], yTicks: [], series: [{ data: m, color: C.accent2, width: 3 }] });
+    const q = RV.cov(X, Y), t = th();
+    MB.stat("rv-lm-o1", RV.n(s2 / N, 3)); MB.stat("rv-lm-o2", `${RV.n(q.S[1][1] * (1 - q.rho * q.rho), 3)} / ${RV.n(t.mse, 3)}`); MB.stat("rv-lm-o3", `${RV.n(se / N)}, ${RV.n(sx / N)}`); MB.stat("rv-lm-o4", `${RV.n(cs / N, 3)} / ${RV.n(t.c, 3)}`);
+  }, RV.opt);
+  const upd = () => { calc(); pl.redraw(); };
+  const best = () => { const q = RV.cov(X, Y), a = q.S[0][1] / q.S[0][0], b = q.my - a * q.mx; p1.y = b - 2 * a; p2.y = b + 2 * a; pl.redraw(); };
+  MB.range("rv-lm-n", (v) => v.toFixed(2), (v) => { sn = v; upd(); });
+  MB.check("rv-lm-c", (v) => { showC = v; pl.redraw(); });
+  document.getElementById("rv-lm-d").addEventListener("change", (e) => { k = e.target.value; upd(); });
+  document.getElementById("rv-lm-opt").addEventListener("click", best);
+  document.getElementById("rv-lm-re").addEventListener("click", () => { seed++; raw(); upd(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>재생과정: 재생 함수·기본 재생 정리·블랙웰 정리·재생 보상·검사 역설·가동률 · RandomBook</title>
+<meta name="description" content="간격이 지수분포가 아닐 때의 계수 과정. 재생 함수와 재생 방정식, 기본 재생 정리, 중심극한정리, 블랙웰 정리, 재생 보상 정리로 정비 주기 정하기, 검사 역설과 가동률을 시뮬레이션으로 배웁니다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .rn-two { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .rn-two > div { position: relative; min-width: 0; }
+  .rn-two > div + div { border-top: 1px solid var(--border); }
+  .rn-cap { position: absolute; left: 10px; top: 6px; font: 600 11.5px var(--font); color: var(--text-dim); pointer-events: none; background: color-mix(in srgb, var(--canvas-bg) 80%, transparent); padding: 1px 4px; border-radius: 4px; max-width: calc(100% - 20px); }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="renewal">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 13</div>
+    <h1 data-no-glossary>재생과정</h1>
+    <p class="definition"><dfn>재생과정</dfn><span class="en">(renewal process)</span>이란 사건 사이의 간격이 서로 독립이고 모두 같은 분포를 따르는 계수 과정입니다. 사건이 일어날 때마다 과정이 처음부터 다시 시작하는 것과 같아서 이런 이름이 붙었습니다. 간격이 지수분포일 때가 포아송 과정입니다.</p>
+    <p class="lead"><a href="poisson.html">12장</a>의 포아송 과정은 계산이 놀랍도록 쉬웠지만, 그 쉬움은 모두 무기억성에서 나왔습니다. 닳아서 고장 나는 베어링, 배차표를 따르는 버스, 일정한 시간이 걸리는 서비스는 과거를 기억합니다. 이 장에서는 무기억성을 버리고 <b>"사건이 날 때마다 새로 시작한다"</b>는 것 하나만 남깁니다. 정확한 분포는 어려워지지만 <b>긴 시간의 평균</b>은 여전히 간단합니다. 그 결과가 정비 주기 정하기, 검사 역설, 가동률 계산이고, 이것들은 다음 장 대기행렬의 도구가 됩니다.</p>
+    <ul class="objectives">
+      <li>재생과정을 정의하고, \(\{N(t)\ge n\}=\{A_n\le t\}\)로 개수와 시각을 오간다.</li>
+      <li>재생 함수 \(m(t)=E[N(t)]\)의 재생 방정식을 세우고 간단한 경우에 푼다.</li>
+      <li>\(N(t)/t\to1/\mu\), \(m(t)/t\to1/\mu\), \(m(t+h)-m(t)\to h/\mu\)가 서로 다른 말임을 구별한다.</li>
+      <li>재생 보상 정리로 "한 주기의 평균 보상 ÷ 한 주기의 평균 길이"를 계산해 정비 주기를 정한다.</li>
+      <li>검사 역설을 넓이로 설명하고, 평균 잔여 수명 \(E[T^2]/(2E[T])\)를 유도한다.</li>
+      <li>교대 재생으로 가동률을 구하고, 대기행렬의 바쁨·한가함을 재생 구조로 본다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>예방 정비 일정표</b></div>
+      <div class="o-body"><p>기지국의 냉각 팬은 평균 900시간쯤 돌면 고장 납니다. 고장 난 뒤에 바꾸면 통신이 끊기고 긴급 출동비가 듭니다. 미리 바꾸면 싸지만 아직 쓸 만한 팬을 버리는 셈입니다. 500시간마다 바꾸는 것이 나을까요, 700시간이 나을까요?</p>
+        <p>몇 번째 팬이 언제 고장 날지는 아무도 모릅니다. 그러나 팬을 바꾸는 순간마다 상황은 <b>처음으로 돌아갑니다</b>. 그래서 수백 번의 교체를 모두 따라갈 필요 없이 "교체에서 다음 교체까지" 한 주기만 계산하면 됩니다. 장기 비용은 한 주기의 평균 비용을 한 주기의 평균 길이로 나눈 값입니다. 이 한 문장이 재생 이론의 핵심입니다.</p>
+        <div class="o-chain"><span>끝없이 되풀이되는 고장과 교체</span><i>→</i><span class="tool">재생: 매번 처음으로</span><i>→</i><span>한 주기의 평균 ÷ 한 주기의 길이</span><i>→</i><span>최적의 정비 주기</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="definition">
+    <h2>간격이 iid이기만 하면</h2>
+    <div class="callout deep"><strong>정의 13.1 (재생과정)</strong> \(T_1,T_2,\dots\)가 독립이고 같은 분포를 따르는 양의 확률 변수이고 평균이 \(\mu=E[T]\)(\(0 \lt \mu \lt \infty\)), 분산이 \(\sigma^2\)이라 하자. \(A_n=T_1+\dots+T_n\)(\(A_0=0\))을 \(n\)번째 <span class="term">재생 시각</span>이라 하고
+      <div class="formula">$$N(t)=\max\{n: A_n\le t\}$$</div>
+      을 <span class="term">재생과정</span>이라 한다.</div>
+    <div class="callout warn"><strong>기호 주의</strong> 이 장의 \(\mu\)는 <b>간격의 평균</b>(시간)이고, 초당 횟수는 \(1/\mu\)입니다. <a href="queueing.html">14장</a>의 \(\mu\)는 서비스<b>율</b>(시간당 횟수)로, 뜻이 뒤집혀 있습니다. 두 분야의 관습이 달라 생긴 일이니 장을 넘어갈 때 주의하세요.</div>
+    <p>포아송 과정과 무엇이 같고 다를까요? 사건이 난 <b>순간</b>에는 언제나 새로 시작합니다. 그러나 아무 때나 고른 시각 \(t\)에서는 새로 시작하지 않습니다. 마지막 사건 뒤로 얼마나 지났는지가 다음 사건의 시각에 영향을 주기 때문입니다. 그래서 일반적인 재생과정은 독립 증분도, 정상 증분도 갖지 않습니다.</p>
+    <p>간격의 분포를 바꿔 가며 계단을 겹쳐 봅시다. 평균 간격을 모두 1로 맞추면, 길게 볼 때의 기울기는 모두 같습니다. 달라지는 것은 부채꼴의 <b>폭</b>입니다.</p>
+
+    <div class="sim" id="sim-rn-paths">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>간격의 분포를 바꾸면 계단은 어떻게 달라지나</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view rn-two">
+          <div><canvas id="rn-cv-paths"></canvas><span class="rn-cap">N(t): 경로 40개, 굵은 선은 하나, 점선은 t/μ</span></div>
+          <div><canvas id="rn-cv-rate"></canvas><span class="rn-cap">N(t)/t: 모두 1/μ = 1로 모인다. 띠는 1 ± 2c/√t</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>간격의 분포 (평균은 모두 1)</span><select id="rn-pa-d"></select></label>
+          <label class="ctrl"><span>보는 시간 t <output id="rn-pa-t-out"></output></span><input type="range" id="rn-pa-t" min="10" max="200" step="5" value="40"></label>
+          <div class="btn-row"><button class="btn primary" id="rn-pa-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">변동 계수 c = σ/μ</span><span class="v" id="rn-pa-c">—</span></div>
+        <div class="stat"><span class="k">N(t)/t의 평균 (40개)</span><span class="v" id="rn-pa-m">—</span></div>
+        <div class="stat"><span class="k">N(t)의 표준편차 (2000개)</span><span class="v" id="rn-pa-s">—</span></div>
+        <div class="stat"><span class="k">이론 근사 c√(t/μ)</span><span class="v" id="rn-pa-th">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '일정한 간격'은 부채꼴이 한 줄로 접힙니다. 균등 → 지수 → 초지수로 갈수록 폭이 넓어집니다. ② 어느 분포든 아래 그림의 선은 모두 1로 모입니다. 분포의 모양은 모이는 <b>속도</b>에만 들어갑니다. ③ t를 4배로 하면 N(t)의 표준편차는 2배, N(t)/t의 폭은 절반이 됩니다. 모델: 감마는 모양 4(c = 0.5), 초지수는 확률 0.8로 평균 0.4, 0.2로 평균 3.4(c = 1.97).</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="counting">
+    <h2>개수의 언어와 시각의 언어</h2>
+    <p>\(A_n\)은 독립인 것들의 합이라 다루기 쉽고, \(N(t)\)는 그렇지 않습니다. 그래서 \(N(t)\)에 대한 질문은 거의 언제나 \(A_n\)에 대한 질문으로 바꿔 풉니다. 바꾸는 규칙은 한 줄입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 236" role="img" aria-label="계단 그래프에서 N(t)가 n 이상인 것과 A_n이 t 이하인 것이 같음을 보이는 그림">
+        <rect x="10" y="10" width="740" height="216" rx="10" class="f-surface"/>
+        <line x1="60" y1="190" x2="470" y2="190" class="s-axis"/><line x1="60" y1="190" x2="60" y2="30" class="s-axis"/>
+        <path d="M60 190 H130 V155 H210 V120 H250 V85 H380 V50 H460" fill="none" class="s-acc" style="stroke-width:2.6"/>
+        <path d="M310 190 V85" style="stroke:var(--accent-2);stroke-width:1.8;stroke-dasharray:5 4"/><path d="M60 85 H250" style="stroke:var(--accent-2);stroke-width:1.8;stroke-dasharray:5 4"/>
+        <g style="fill:var(--accent)"><circle cx="130" cy="190" r="4.5"/><circle cx="210" cy="190" r="4.5"/><circle cx="250" cy="190" r="4.5"/><circle cx="380" cy="190" r="4.5"/></g>
+        <text x="130" y="210" text-anchor="middle" class="t-mono">A₁</text><text x="210" y="210" text-anchor="middle" class="t-mono">A₂</text><text x="250" y="210" text-anchor="middle" class="t-mono">A₃</text><text x="380" y="210" text-anchor="middle" class="t-mono">A₄</text>
+        <text x="310" y="210" text-anchor="middle" class="t-acc" style="fill:var(--accent-2)">t</text><text x="50" y="89" text-anchor="end" class="t-mono">3</text><text x="50" y="54" text-anchor="end" class="t-mono">4</text>
+        <text x="72" y="44" class="t-mono">N(t)</text>
+        <text x="500" y="66" class="t">N(t) = 3이라는 말은</text>
+        <text x="500" y="90" class="t">A₃ ≤ t &lt; A₄라는 말과 같다.</text>
+        <text x="500" y="130" class="t-dim">가로로 읽으면 "몇 번째가 언제"</text>
+        <text x="500" y="152" class="t-dim">세로로 읽으면 "그때까지 몇 번"</text>
+        <text x="500" y="186" class="t-acc">{N(t) ≥ n} = {Aₙ ≤ t}</text>
+      </svg>
+      <figcaption><b>그림 13-1.</b> 계단 하나를 가로와 세로로 읽는다. 왼쪽 사건의 확률은 오른쪽 사건의 확률과 같으므로, 개수의 분포를 합의 분포로 계산할 수 있다.</figcaption>
+    </figure>
+    <div class="callout deep"><strong>정리 13.2 (개수와 시각)</strong> \(F_n(t)=P(A_n\le t)\)(\(F\)를 \(n\)번 컨볼루션한 분포)라 하면
+      <div class="formula">$$P(N(t)\ge n)=F_n(t),\qquad P(N(t)=n)=F_n(t)-F_{n+1}(t).$$</div></div>
+    <p>부등호의 방향에 주의하세요. "\(t\)까지 많이 일어났다"는 "\(n\)번째가 <b>일찍</b> 왔다"입니다. \(\{N(t)\le n\}\)은 \(\{A_n\ge t\}\)가 아니라 \(\{A_{n+1} \gt t\}\)입니다. 이 한 칸 차이를 자주 틀립니다.</p>
+    <div class="callout"><strong>예제 13.1 (균등 간격)</strong> 간격이 \([0,1]\)에서 균등하다. \(t\le1\)일 때 \(P(N(t)\ge n)\)과 \(E[N(1)]\)은?
+      <ol>
+        <li>\(A_n\le t\)는 \(n\)차원 정육면체에서 \(x_1+\dots+x_n\le t\)인 부분의 부피이고, \(t\le1\)이면 \(t^n/n!\)이다.</li>
+        <li>음이 아닌 정수 변수의 평균은 \(E[N]=\sum_{n\ge1}P(N\ge n)\)이므로 \(E[N(1)]=\sum_{n\ge1}\frac{1}{n!}=e-1=1.718\).</li>
+      </ol>
+      곧 균등 난수를 더해 1을 처음 넘기려면 평균 \(e=2.718\)개가 필요하다. (40만 번 시뮬레이션: 1.7198 + 1. ✓)</div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="renewal-function">
+    <h2>재생 함수와 재생 방정식</h2>
+    <p>평균 개수 \(m(t)=E[N(t)]\)를 <span class="term">재생 함수</span><span class="en">(renewal function)</span>라 합니다. 방금 쓴 꼬리합 공식에서 바로</p>
+    <div class="formula">$$m(t)=\sum_{n=1}^{\infty}P(N(t)\ge n)=\sum_{n=1}^{\infty}F_n(t)$$
+      <div class="where">첫 번째가 올 확률 + 두 번째가 올 확률 + … 을 쌓은 것이다.</div></div>
+    <p>를 얻습니다. 무한합을 직접 계산하는 대신, "처음으로 돌아간다"는 성질로 방정식을 세울 수 있습니다. 첫 사건이 시각 \(x\)에 일어났다고 합시다. \(x \gt t\)면 개수는 0이고, \(x\le t\)면 1개를 세고 남은 시간 \(t-x\) 동안 <b>똑같은 과정이 새로</b> 돕니다.</p>
+    <div class="callout deep"><strong>정리 13.3 (재생 방정식)</strong> \(T\)가 밀도 \(f\)와 분포 함수 \(F\)를 가지면
+      <div class="formula">$$m(t)=\int_0^t\big(1+m(t-x)\big)f(x)\,dx = F(t)+\int_0^t m(t-x)f(x)\,dx.$$</div>
+      양변의 라플라스 변환은 \(\hat m(s)=\dfrac{\hat f(s)}{s\,(1-\hat f(s))}\)이다.</div>
+    <div class="callout"><strong>예제 13.2 (세 가지 간격의 재생 함수)</strong>
+      <ol>
+        <li><b>지수</b> \(f=\lambda e^{-\lambda x}\): \(\hat f=\frac{\lambda}{s+\lambda}\), \(\hat m=\frac{\lambda}{s^2}\), \(m(t)=\lambda t\). 곧은 직선은 포아송 과정뿐이다.</li>
+        <li><b>균등</b> \([0,1]\), \(t\le1\): \(m(t)=t+\int_0^tm(u)du\)이므로 \(m'=1+m\), \(m(t)=e^t-1\).</li>
+        <li><b>얼랑 2단계</b>(단계마다 비율 \(\lambda\), \(\mu=2/\lambda\)): \(\hat m=\frac{\lambda^2}{s^2(s+2\lambda)}\), \(m(t)=\dfrac{\lambda t}{2}-\dfrac{1-e^{-2\lambda t}}{4}\). \(\lambda=2\), \(t=3\)이면 \(2.750\)(시뮬레이션 2.745 ✓).</li>
+      </ol>
+      셋째 답을 보면 \(m(t)\)는 직선 \(t/\mu\)를 따라가되 \(1/4\)만큼 처진 채로 간다. 이 처짐의 뜻은 5절에서 밝혀진다.</div>
+
+    <div class="sim" id="sim-rn-mean">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>재생 함수 쌓기: 첫 번째 + 두 번째 + …</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view rn-two">
+          <div><canvas id="rn-cv-m"></canvas><span class="rn-cap">m(t): 표본(굵은 선), 재생 방정식의 해(점선), 직선 t/μ(회색)</span></div>
+          <div><canvas id="rn-cv-fn"></canvas><span class="rn-cap">F₁(t), F₂(t), …: 세로선에서 이 값들을 더한 것이 m(t)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>간격의 분포 (평균은 모두 1)</span><select id="rn-me-d"></select></label>
+          <label class="ctrl"><span>시각 t <output id="rn-me-t-out"></output></span><input type="range" id="rn-me-t" min="0.1" max="6" step="0.1" value="2.5"></label>
+          <div class="btn-row"><button class="btn primary" id="rn-me-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">m(t): 표본 8000개</span><span class="v" id="rn-me-s">—</span></div>
+        <div class="stat"><span class="k">m(t): 방정식의 해</span><span class="v" id="rn-me-e">—</span></div>
+        <div class="stat"><span class="k">직선 t/μ</span><span class="v" id="rn-me-l">—</span></div>
+        <div class="stat"><span class="k">t/μ + (c² − 1)/2</span><span class="v" id="rn-me-a">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '지수'에서만 m(t)가 처음부터 끝까지 직선입니다. ② '감마'와 '균등'은 직선 아래로, '초지수'는 위로 벗어난 채 나란히 갑니다. 큰 t에서 어긋난 양은 (c² − 1)/2입니다. ③ '일정한 간격'에서는 m(t)가 계단이라 직선에 영영 달라붙지 않습니다. 모델: 점선은 재생 방정식을 폭 0.01의 격자로 푼 값, 표본 곡선은 경로 8000개의 평균입니다. 초지수는 c가 커서 표본의 흔들림도 큽니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="elementary">
+    <h2>긴 시간의 평균: 기본 재생 정리</h2>
+    <p>평균 간격이 \(\mu\)이면 단위 시간당 \(1/\mu\)번 일어난다. 당연해 보이지만, 여기에는 두 가지 다른 말이 섞여 있습니다. "경로 하나를 오래 보면 그렇다"와 "평균 개수가 그렇다"입니다.</p>
+    <div class="callout deep"><strong>정리 13.4 (재생과정의 큰 수의 법칙)</strong> 확률 1로 \(\dfrac{N(t)}{t}\to\dfrac1\mu\)이다.
+      <p style="margin:8px 0 0"><b>증명.</b> 시각 \(t\)는 언제나 마지막 재생과 다음 재생 사이에 끼어 있다: \(A_{N(t)}\le t \lt A_{N(t)+1}\). \(N(t)\)로 나누면
+      \[\frac{A_{N(t)}}{N(t)}\le\frac{t}{N(t)} \lt \frac{A_{N(t)+1}}{N(t)+1}\cdot\frac{N(t)+1}{N(t)}.\]
+      \(t\to\infty\)이면 \(N(t)\to\infty\)이고, 큰 수의 법칙으로 \(A_n/n\to\mu\)이므로 양 끝이 모두 \(\mu\)로 간다. ∎</p></div>
+    <div class="callout deep"><strong>정리 13.5 (기본 재생 정리)</strong><span class="en">(elementary renewal theorem)</span> \(\dfrac{m(t)}{t}\to\dfrac1\mu\)이다.
+      <p style="margin:8px 0 0"><b>증명의 핵심.</b> "\(t\)를 처음 넘기는 재생" \(A_{N(t)+1}\)을 본다. 몇 번째에 넘기는지는 그때까지의 간격만 보고 알 수 있으므로 왈드의 등식(<a href="martingale.html#sprt">15장</a>)이 성립해 \(E[A_{N(t)+1}]=\mu\,(m(t)+1)\)이다. 이 값은 \(t\)보다 크므로 \(m(t)/t \gt 1/\mu-1/t\). 반대쪽은 간격을 상수 \(b\)로 잘라 \(T\wedge b\)로 바꾸면 넘치는 양이 \(b\) 이하라 \(\limsup m(t)/t\le1/E[T\wedge b]\)를 얻고, \(b\to\infty\)로 보낸다. ∎</p></div>
+    <p>왜 둘을 따로 증명할까요? 확률 1로 수렴한다고 해서 기댓값도 수렴한다는 보장은 없기 때문입니다. 아주 드물게 엄청난 값을 가지는 경로가 평균을 끌고 갈 수 있습니다. 재생과정에서는 그런 일이 일어나지 않는다는 것이 정리 13.5의 내용입니다.</p>
+    <div class="callout tip"><strong>왈드의 등식을 \(A_{N(t)}\)에 쓰면 안 된다</strong> \(E[A_{N(t)}]=\mu\,m(t)\)는 <b>틀린 식</b>이다. "이것이 \(t\) 전의 <b>마지막</b> 재생인가"는 다음 간격까지 봐야 알 수 있어, 간격과 번호가 독립이 아니기 때문이다. \(E[A_{N(t)}]\)는 \(t\) 이하인데, 포아송 과정이면 \(\mu m(t)=t\)이므로 바로 모순이다.</div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="clt">
+    <h2>개수의 흔들림: 중심극한정리</h2>
+    <div class="problem"><strong>예비 부품은 몇 개 사 둘까</strong>
+      <p>평균 수명 100시간, 표준편차 30시간인 램프를 끊길 때마다 바꿔 1년(8760시간) 내내 켜 둡니다. 평균 88개쯤 필요하다는 것은 압니다. 모자랄 확률을 1%로 하려면 몇 개를 사야 할까요?</p></div>
+    <div class="callout deep"><strong>정리 13.6 (재생과정의 중심극한정리)</strong> \(0 \lt \sigma^2 \lt \infty\)이면 큰 \(t\)에서 \(N(t)\)는 근사적으로 평균 \(t/\mu\), 분산 \(\sigma^2t/\mu^3\)인 정규분포를 따른다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(n=\frac t\mu+y\sqrt{\sigma^2t/\mu^3}\)이라 하자. \(P(N(t) \lt n)=P(A_n \gt t)\)이고 \(A_n\)은 근사적으로 \(N(n\mu,n\sigma^2)\)이므로
+      \[P(A_n \gt t)\approx P\Big(Z \gt \frac{t-n\mu}{\sigma\sqrt n}\Big),\qquad \frac{t-n\mu}{\sigma\sqrt n}=\frac{-y\,\sigma\sqrt{t/\mu}}{\sigma\sqrt n}\to-y\]
+      (\(n\approx t/\mu\)). 따라서 \(P(N(t) \lt n)\to P(Z \gt -y)=\Phi(y)\). ∎</p></div>
+    <p>\(\mu^3\)이 낯설다면 단위를 따라가 보세요. 간격 \(n\)개의 합은 \(\sigma\sqrt n\)<b>시간</b>만큼 흔들립니다. 시간의 흔들림을 개수로 바꾸려면 간격 하나의 길이 \(\mu\)로 나눕니다. \(n=t/\mu\)를 넣으면 \(\sigma\sqrt{t/\mu}/\mu\)이고, 제곱하면 \(\sigma^2t/\mu^3\)입니다.</p>
+    <p>분산을 평균으로 나누면 \(\sigma^2/\mu^2=c^2\), 간격의 변동 계수의 제곱입니다. <a href="poisson.html#diagnostics">12장</a>의 분산/평균 비가 1보다 작으면 "규칙적", 크면 "뭉침"이라고 했던 까닭이 여기 있습니다. 평균의 보정까지 쓰면 비격자 분포에서 \(m(t)\approx\dfrac t\mu+\dfrac{c^2-1}{2}\)이고, 예제 13.2의 처짐 \(-1/4\)은 \(c^2=1/2\)일 때의 값입니다.</p>
+    <div class="callout"><strong>예제 13.3 (예비 램프)</strong> \(\mu=100\), \(\sigma=30\), \(t=8760\).
+      <ol>
+        <li>평균 \(87.6\), 분산 \(900\times8760/10^6=7.88\), 표준편차 \(2.81\)개.</li>
+        <li>99% 분위수는 \(87.6+2.33\times2.81=94.1\)이므로 95개를 산다.</li>
+        <li>수명이 감마분포라 하고 4만 년을 시뮬레이션하면 94개로 충분할 확률이 99.5%, 93개면 98.7%다. 정규 근사는 조금 넉넉한 쪽으로 틀렸다. 평균의 보정 \((0.09-1)/2=-0.46\)을 넣으면 더 가까워진다.</li>
+        <li>수명이 지수분포(\(\sigma=100\))였다면 표준편차는 9.4개, 필요한 예비품은 110개다. 수명의 산포가 재고를 정한다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-rn-clt">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>N(t)의 분포와 분산/평균 비</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="rn-cv-clt"></canvas><span class="rn-cap">막대: 경로 4000개의 N(t), 실선: 정규 근사, 점: 같은 평균의 포아송</span></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>간격의 분포 (평균은 모두 1)</span><select id="rn-cl-d"></select></label>
+          <label class="ctrl"><span>시간 t <output id="rn-cl-t-out"></output></span><input type="range" id="rn-cl-t" min="2" max="100" step="1" value="30"></label>
+          <div class="btn-row"><button class="btn primary" id="rn-cl-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균: 표본 / t/μ</span><span class="v" id="rn-cl-m">—</span></div>
+        <div class="stat"><span class="k">분산: 표본 / σ²t/μ³</span><span class="v" id="rn-cl-v">—</span></div>
+        <div class="stat"><span class="k">분산/평균: 표본</span><span class="v" id="rn-cl-f">—</span></div>
+        <div class="stat"><span class="k">c²</span><span class="v" id="rn-cl-c">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '지수'에서는 정규 곡선과 포아송 점이 겹칩니다. '감마'는 훨씬 좁고, '초지수'는 훨씬 넓습니다. ② '초지수'에서 t = 5로 줄이면 분포가 오른쪽으로 치우치고 평균도 5보다 커서 정규 근사가 어긋납니다. 간격이 들쭉날쭉할수록 근사에 필요한 시간이 깁니다. ③ t를 바꿔도 분산/평균은 c² 근처입니다(t가 작을 때는 어긋남). 모델: 0에서 막 재생한 상태로 시작.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="blackwell">
+    <h2>아무 때나 봐도 1/μ: 블랙웰 정리</h2>
+    <p>기본 재생 정리는 0부터 \(t\)까지 <b>통째로</b> 평균한 것입니다. 더 날카로운 질문이 있습니다. 오래 지난 뒤 <b>짧은 창</b> \((t,t+h]\)에서는 평균 몇 번 일어날까요? 새 장비 100대를 같은 날 설치했다고 합시다. 수명이 비슷하면 첫 고장은 한꺼번에 몰리고, 두 번째도 꽤 몰리고, 갈수록 흐트러집니다. 충분히 흐트러지면 어느 날이나 고장 건수가 같아집니다.</p>
+    <div class="callout deep"><strong>정리 13.7 (블랙웰 정리)</strong><span class="en">(Blackwell's theorem)</span> 간격의 분포가 <span class="term">비격자</span><span class="en">(non-lattice)</span>이면, 곧 가능한 값이 어떤 간격 \(d\)의 배수에만 놓여 있지 않으면, 모든 \(h \gt 0\)에 대해
+      <div class="formula">$$m(t+h)-m(t)\to\frac h\mu\qquad(t\to\infty).$$</div>
+      격자 분포(배수 \(d\)에만 값을 가짐)이면 \(h\)가 \(d\)의 배수일 때만 성립한다.</div>
+    <p>증명은 짧지 않습니다. 생각은 이렇습니다. 0에서 시작한 과정과, 처음부터 "오래 지난 상태"로 시작한 과정(10절)을 나란히 돌립니다. 비격자이면 두 과정의 재생 시각이 언젠가 원하는 만큼 가까이 만나고, 그 뒤로는 같은 간격을 쓰게 해도 분포가 변하지 않습니다. 뒤의 과정은 언제나 \(h/\mu\)이므로 앞의 과정도 그리로 갑니다. 엄밀한 증명에는 이 결합<span class="en">(coupling)</span> 논법이나 적분 방정식의 분석이 필요합니다.</p>
+    <p>비격자 조건이 왜 필요한지는 극단을 보면 분명합니다. 간격이 정확히 1이면 사건은 정수 시각에만 일어나고, 창 \((t,t+0.5]\)의 평균 개수는 영원히 0과 1을 오갑니다. 평균하면 맞지만 수렴하지 않습니다.</p>
+
+    <div class="sim" id="sim-rn-blackwell">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>같은 날 설치한 장비들의 고장은 언제 흐트러지나</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view rn-two">
+          <div><canvas id="rn-cv-bw-r"></canvas><span class="rn-cap">장비 25대의 교체 시각 (한 줄이 한 대)</span></div>
+          <div><canvas id="rn-cv-bw"></canvas><span class="rn-cap">단위 시간당 평균 교체 수: 막대는 표본 6000대, 점선은 1/μ</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>수명의 규칙성 (감마 모양 k) <output id="rn-bw-k-out"></output></span><input type="range" id="rn-bw-k"></label>
+          <label class="ctrl"><span>창의 시작 t <output id="rn-bw-t-out"></output></span><input type="range" id="rn-bw-t" min="0" max="11.5" step="0.1" value="8"></label>
+          <div class="btn-row"><button class="btn primary" id="rn-bw-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">변동 계수 1/√k</span><span class="v" id="rn-bw-c">—</span></div>
+        <div class="stat"><span class="k">창 (t, t+0.5]의 평균 교체 수</span><span class="v" id="rn-bw-m">—</span></div>
+        <div class="stat"><span class="k">블랙웰의 극한 h/μ</span><span class="v">0.500</span></div>
+        <div class="stat"><span class="k">m(t)/t (통째로 평균)</span><span class="v" id="rn-bw-a">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① k = 1(지수)이면 처음부터 평평합니다. k = 4면 처음 잠깐 비었다가 곧 평평해집니다. ② k = 100이면 봉우리가 1, 2, 3, …에 줄지어 서고 갈수록 넓어지며 낮아집니다. 12까지 가도 다 흐트러지지 않습니다. 정리는 맞지만 "충분히 오래"가 아주 긴 경우입니다. ③ k = ∞(일정한 수명)는 격자 분포라 창의 값이 영원히 0과 1을 오가지만, m(t)/t는 그래도 1로 갑니다. 모델: 평균 수명 1, 창 길이 h = 0.5, 막대 폭 0.1.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="reward">
+    <h2>재생 보상 정리: 한 주기만 계산하라</h2>
+    <p>재생마다 비용이나 이득이 붙는다고 합시다. \(n\)번째 주기에 얻는 보상을 \(R_n\)이라 하고, 쌍 \((T_n,R_n)\)이 주기마다 iid라고 합니다. 같은 주기의 \(R_n\)과 \(T_n\)은 서로 얽혀 있어도 됩니다. 시각 \(t\)까지의 누적 보상을 \(R(t)\)라 하면,</p>
+    <div class="callout deep"><strong>정리 13.8 (재생 보상 정리)</strong><span class="en">(renewal reward theorem)</span> \(E[|R|] \lt \infty\), \(E[T] \lt \infty\)이면 확률 1로
+      <div class="formula">$$\frac{R(t)}{t}\to\frac{E[R]}{E[T]}=\frac{\text{한 주기의 평균 보상}}{\text{한 주기의 평균 길이}}.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(\frac1t\sum_{n=1}^{N(t)}R_n=\frac{\sum_{n=1}^{N(t)}R_n}{N(t)}\cdot\frac{N(t)}{t}\to E[R]\cdot\frac1\mu\). 앞은 큰 수의 법칙, 뒤는 정리 13.4다. 진행 중인 마지막 주기의 몫은 \(t\)로 나누면 사라진다(보상이 주기 안에서 조금씩 쌓일 때는 \(\lvert R\rvert\) 대신 주기 안의 최대 누적량의 평균이 유한하면 된다). ∎</p></div>
+    <p>주의할 점은 하나입니다. 답은 <b>평균의 비</b>이지 <b>비의 평균</b> \(E[R/T]\)가 아닙니다. 긴 주기는 시간을 많이 차지하므로 그만큼 무겁게 세어야 하고, 평균의 비가 바로 그 일을 합니다.</p>
+    <div class="callout"><strong>예제 13.4 (캐시 적중률)</strong> 어떤 콘텐츠의 요청이 분당 \(\lambda=2\)회의 포아송 과정으로 온다. 서버는 요청이 캐시에 없으면 원본을 가져와 \(D=5\)분 동안 보관한다(갱신 없음). 요청이 캐시에서 처리되는 비율은?
+      <ol>
+        <li>원본을 가져온 순간을 재생으로 본다. 한 주기는 보관 시간 \(D\)와, 만료 뒤 다음 요청까지의 시간(무기억성으로 평균 \(1/\lambda\))이다. \(E[T]=D+1/\lambda=5.5\)분.</li>
+        <li>한 주기의 요청 수는 원본 요청 1번과 적중 \(\lambda D=10\)번. 적중률 \(=\dfrac{\lambda D}{1+\lambda D}=\dfrac{10}{11}=0.909\). 원본 서버의 부하는 분당 \(1/5.5=0.182\)회로, 11분의 1로 준다.</li>
+      </ol></div>
+    <div class="problem"><strong>팬은 몇 시간마다 바꿀까</strong>
+      <p>첫머리의 냉각 팬으로 돌아갑시다. 수명이 와이블분포(모양 2.5, 척도 1000시간)를 따르고, 미리 바꾸면 1만 원, 고장 난 뒤 바꾸면 5만 원이 듭니다. "나이 \(\theta\)가 되면 바꾸고, 그 전에 고장 나면 그때 바꾼다"는 규칙에서 \(\theta\)를 얼마로 정할까요?</p></div>
+    <p>교체가 재생입니다. 수명을 \(X\), 생존 확률을 \(\bar F(x)=P(X \gt x)\)라 하면 한 주기의 길이는 \(\min(X,\theta)\)이고, 비용은 \(\theta\)까지 버티면 \(c_p\), 못 버티면 \(c_f\)입니다. \(E[\min(X,\theta)]=\int_0^\theta\bar F(x)dx\)이므로 장기 비용률은</p>
+    <div class="formula">$$C(\theta)=\frac{c_p\,\bar F(\theta)+c_f\,\big(1-\bar F(\theta)\big)}{\int_0^\theta\bar F(x)\,dx}.$$
+      <div class="where">\(\theta\)가 작으면 분모가 작아 비싸고, 크면 고장이 잦아 비싸다. 그 사이에 최솟값이 있다. 단, <b>늙을수록 위험해지는</b> 수명일 때만 그렇다.</div></div>
+
+    <div class="sim" id="sim-rn-replace">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>예방 교체 주기와 장기 비용</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view rn-two">
+          <div><canvas id="rn-cv-rp"></canvas><span class="rn-cap">1000시간당 비용 C(θ) (만 원): 곡선은 이론, 점은 5000번 교체의 표본</span></div>
+          <div><canvas id="rn-cv-rpt"></canvas><span class="rn-cap">지금 θ로 돌린 8000시간: 청록은 예방 교체, 빨강은 고장</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>교체 나이 θ (시간) <output id="rn-rp-t-out"></output></span><input type="range" id="rn-rp-t" min="100" max="2000" step="10" value="800"></label>
+          <label class="ctrl"><span>와이블 모양 k <output id="rn-rp-k-out"></output></span><input type="range" id="rn-rp-k" min="0.7" max="5" step="0.1" value="2.5"></label>
+          <label class="ctrl"><span>고장 비용 (예방 교체 = 1) <output id="rn-rp-c-out"></output></span><input type="range" id="rn-rp-c" min="1" max="20" step="0.5" value="5"></label>
+          <div class="btn-row"><button class="btn primary" id="rn-rp-opt">최적 θ로</button><button class="btn" id="rn-rp-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">C(θ): 표본 / 이론</span><span class="v" id="rn-rp-m">—</span></div>
+        <div class="stat"><span class="k">최적 θ*</span><span class="v" id="rn-rp-o">—</span></div>
+        <div class="stat"><span class="k">C(θ*) / 고장까지 쓸 때</span><span class="v" id="rn-rp-s">—</span></div>
+        <div class="stat"><span class="k">고장으로 끝난 주기</span><span class="v" id="rn-rp-f">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① k = 2.5, c<sub>f</sub> = 5에서 '최적 θ로'를 누르면 θ* ≈ 490시간, 비용은 고장까지 쓸 때보다 39% 줄어듭니다. 골짜기가 넓어 400–600시간 어디든 큰 차이가 없습니다. ② k = 1(지수분포)이면 곡선이 오른쪽으로 갈수록 내려가기만 합니다. 무기억이면 헌 부품이나 새 부품이나 같으므로 미리 바꾸는 것은 낭비입니다. ③ c<sub>f</sub>를 키우면 θ*가 왼쪽으로 옮겨 갑니다. 모델: 척도 1000시간, 교체 시간은 0, 최적값은 θ ≤ 6000에서 찾습니다.</div>
+    </div>
+    <div class="callout"><strong>예제 13.5 (팬 교체)</strong> 모양 2.5, 척도 1000시간의 평균 수명은 \(1000\,\Gamma(1.4)=887\)시간. 고장까지 쓰면 1000시간당 \(5/0.887=5.64\)만 원. \(C(\theta)\)를 수치로 최소화하면 \(\theta^*=493\)시간, \(C(\theta^*)=3.46\)만 원으로 38.6% 싸다. 이때 \(\bar F(\theta^*)=0.843\)이므로 여섯 번에 한 번쯤은 여전히 고장으로 끝난다. 예방 정비의 목표는 고장을 없애는 것이 아니라 총비용을 줄이는 것이다.</div>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="inspection">
+    <h2>검사 역설: 골라잡힌 간격은 길다</h2>
+    <div class="problem"><strong>버스는 10분에 한 대인데 왜 10분 넘게 기다릴까</strong>
+      <p>버스 회사는 "평균 배차 간격 10분"이라고 말합니다. 평균 5분쯤 기다리면 될 것 같은데 늘 더 기다립니다. 회사가 거짓말을 하는 것일까요, 운이 나쁜 것일까요?</p></div>
+    <p>둘 다 아닙니다. 회사는 <b>버스마다</b> 간격을 하나씩 재고, 승객은 <b>시간 축에서</b> 아무 데나 떨어집니다. 20분짜리 간격은 5분짜리보다 네 배 많은 승객을 받습니다. 승객의 입장에서 간격은 길이에 비례해 뽑힙니다. 이것이 <span class="term">검사 역설</span><span class="en">(inspection paradox)</span>, 또는 길이 편향입니다.</p>
+    <p>시각 \(t\)에서 다음 재생까지 남은 시간 \(Y(t)=A_{N(t)+1}-t\)를 <span class="term">잔여 수명</span><span class="en">(residual life)</span>, 마지막 재생 뒤로 지난 시간 \(t-A_{N(t)}\)를 <span class="term">나이</span><span class="en">(age)</span>라 합니다. 잔여 수명을 시간에 따라 그리면 톱니가 됩니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 230" role="img" aria-label="잔여 수명의 톱니와 삼각형의 넓이 T제곱 나누기 2">
+        <rect x="10" y="10" width="740" height="210" rx="10" class="f-surface"/>
+        <line x1="50" y1="180" x2="720" y2="180" class="s-axis"/><line x1="50" y1="180" x2="50" y2="30" class="s-axis"/>
+        <g class="f-acc-soft"><path d="M50 180 V130 L100 180 Z"/><path d="M100 180 V145 L135 180 Z"/><path d="M285 180 V120 L345 180 Z"/><path d="M345 180 V140 L385 180 Z"/><path d="M515 180 V155 L540 180 Z"/><path d="M540 180 V110 L610 180 Z"/></g>
+        <g class="f-acc2-soft"><path d="M135 180 V30 L285 180 Z"/><path d="M385 180 V50 L515 180 Z"/></g>
+        <path d="M50 130 L100 180 V145 L135 180 V30 L285 180 V120 L345 180 V140 L385 180 V50 L515 180 V155 L540 180 V110 L610 180 V95 L695 180" fill="none" class="s-acc" style="stroke-width:2.2"/>
+        <text x="62" y="44" class="t-mono">Y(t)</text>
+        <text x="178" y="152" class="t">넓이 T²/2</text><path d="M135 194 V202 H285 V194" fill="none" style="stroke:var(--accent-2);stroke-width:1.5"/><text x="210" y="214" text-anchor="middle" class="t-mono">T</text>
+        <text x="232" y="60" class="t-dim">긴 간격 두 개가</text><text x="232" y="78" class="t-dim">넓이의 대부분을 차지한다</text>
+        <g style="fill:var(--accent)"><circle cx="100" cy="180" r="4"/><circle cx="135" cy="180" r="4"/><circle cx="285" cy="180" r="4"/><circle cx="345" cy="180" r="4"/><circle cx="385" cy="180" r="4"/><circle cx="515" cy="180" r="4"/><circle cx="540" cy="180" r="4"/><circle cx="610" cy="180" r="4"/><circle cx="695" cy="180" r="4"/></g>
+        <text x="620" y="60" class="t-dim">점: 재생 시각</text>
+      </svg>
+      <figcaption><b>그림 13-2.</b> 다음 재생까지 남은 시간은 간격의 길이만큼 뛰었다가 기울기 −1로 내려오는 톱니다. 아무 때나 본 평균은 톱니의 넓이를 시간으로 나눈 값이고, 삼각형의 넓이는 길이의 제곱에 비례한다.</figcaption>
+    </figure>
+    <div class="callout deep"><strong>정리 13.9 (잔여 수명과 골라잡힌 간격)</strong> \(E[T^2] \lt \infty\)인 재생과정을 오래 관찰한 시간 평균은
+      <div class="formula">$$\overline{Y}=\frac{E[T^2]}{2E[T]}=\frac\mu2\,(1+c^2),\qquad \overline{T_{\text{골라잡힌}}}=\frac{E[T^2]}{E[T]}=\mu\,(1+c^2).$$</div>
+      나이의 평균은 잔여 수명의 평균과 같다. 또 잔여 수명이 \(y\)보다 큰 시간의 비율은 \(\frac1\mu\int_y^\infty P(T \gt u)du\)이다.
+      <p style="margin:8px 0 0"><b>증명.</b> 재생 보상 정리를 쓴다. 한 주기 동안 쌓이는 보상을 \(\int Y\,dt\), 곧 삼각형의 넓이 \(T^2/2\)로 두면 시간 평균은 \(E[T^2/2]/E[T]\). 보상률을 "지금 들어 있는 간격의 길이"로 두면 한 주기에 \(T\times T\)가 쌓이므로 \(E[T^2]/E[T]\). 보상률을 "\(Y \gt y\)면 1"로 두면 한 주기에 \((T-y)^+\)가 쌓이고 \(E[(T-y)^+]=\int_y^\infty P(T \gt u)du\). ∎</p></div>
+    <p>기다리는 시간의 평균은 \(\mu/2\)가 아니라 \(\frac\mu2(1+c^2)\)입니다. <b>같은 평균 간격이라도 들쭉날쭉할수록 오래 기다립니다.</b> 비격자이면 \(t\to\infty\)에서 \(E[Y(t)]\)도 같은 값으로 갑니다.</p>
+    <div class="callout"><strong>예제 13.6 (번갈아 몰려오는 버스)</strong> 간격이 5분 아니면 15분으로 반반이다. (a) 승객이 겪는 평균 대기, (b) 승객이 떨어진 간격이 15분짜리일 확률은?
+      <ol>
+        <li>\(E[T]=10\), \(E[T^2]=(25+225)/2=125\). 평균 대기 \(125/20=6.25\)분.</li>
+        <li>시간 축에서 15분짜리가 차지하는 비율은 \(15/(5+15)=3/4\). 버스 회사의 표에서는 절반이지만 승객 네 명 중 세 명이 긴 간격에 떨어진다. 골라잡힌 간격의 평균은 \(\frac34\cdot15+\frac14\cdot5=12.5\)분 \(=125/10\). ✓</li>
+      </ol>
+      간격이 지수분포이면 \(c=1\)이라 평균 대기가 \(\mu\)=10분, 골라잡힌 간격은 20분이다. 12장의 무기억성과 맞아떨어진다.</div>
+
+    <div class="sim" id="sim-rn-bus">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>버스 정류장: 승객이 떨어지는 간격</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view rn-two">
+          <div><canvas id="rn-cv-bus"></canvas><span class="rn-cap">잔여 시간의 톱니 (분). 주황 점은 아무 때나 온 승객과 그의 대기 시간</span></div>
+          <div><canvas id="rn-cv-bush"></canvas><span class="rn-cap">간격의 분포: 회색은 버스마다 잰 것, 주황은 승객이 떨어진 것</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>배차 (평균은 모두 10분)</span><select id="rn-bu-d"><option value="det">정확히 10분</option><option value="unif">균등 5–15분</option><option value="two" selected>5분 아니면 15분</option><option value="exp">지수 (포아송 버스)</option><option value="bun">몰려다님: 2분 80%, 42분 20%</option></select></label>
+          <label class="ctrl"><span>승객 수 <output id="rn-bu-n-out"></output></span><input type="range" id="rn-bu-n"></label>
+          <div class="btn-row"><button class="btn primary" id="rn-bu-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">버스마다 잰 평균 간격</span><span class="v" id="rn-bu-g">—</span></div>
+        <div class="stat"><span class="k">승객이 떨어진 간격: 표본 / 이론</span><span class="v" id="rn-bu-c">—</span></div>
+        <div class="stat"><span class="k">평균 대기: 표본 / 이론</span><span class="v" id="rn-bu-w">—</span></div>
+        <div class="stat"><span class="k">순진한 답 μ/2</span><span class="v">5.0분</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '정확히 10분'에서만 순진한 답 5분이 맞습니다. ② '몰려다님'은 다섯 대 중 네 대가 2분 만에 오는데도 승객의 평균 대기가 18분 안팎입니다. 승객의 84%가 42분짜리 간격에 떨어지기 때문입니다. ③ 승객 수를 100명으로 줄이면 표본이 크게 흔들립니다. 회색과 주황의 차이가 바로 길이 편향입니다. 모델: 버스 4만 대, 승객은 전체 시간에서 균등하게 도착. 히스토그램은 0–45분.</div>
+    </div>
+    <p>같은 편향이 곳곳에 있습니다. 지금 켜져 있는 접속들의 평균 지속 시간, 지금 통화 중인 전화의 평균 길이, 지금 진행 중인 장애의 길이는 모두 "하나씩 다 재서 평균한 것"보다 깁니다. <a href="queueing.html#mg1">14장</a>에서는 줄을 선 손님이 <b>지금 서비스 중인 손님의 남은 시간</b>을 기다립니다. 그 평균이 바로 \(E[S^2]/(2E[S])\)이고, 폴라체크–힌친 공식의 심장이 됩니다.</p>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="alternating">
+    <h2>켜짐과 꺼짐: 교대 재생과 가동률</h2>
+    <p>장비가 고장까지 \(U\)시간 돌고, 고치는 데 \(D\)시간 걸리고, 다시 새것처럼 도는 일을 되풀이합니다. 쌍 \((U_n,D_n)\)이 iid이면 "고쳐서 켜는 순간"이 재생입니다. 이런 과정을 <span class="term">교대 재생과정</span><span class="en">(alternating renewal process)</span>이라 합니다.</p>
+    <div class="callout deep"><strong>정리 13.10 (가동률)</strong> 켜져 있는 시간의 장기 비율은 확률 1로
+      <div class="formula">$$A_\infty=\frac{E[U]}{E[U]+E[D]}=\frac{\text{MTBF}}{\text{MTBF}+\text{MTTR}}$$</div>
+      이다. \(U+D\)가 비격자이면 시각 \(t\)에 켜져 있을 확률 \(A(t)\)도 \(A_\infty\)로 수렴한다.
+      <p style="margin:8px 0 0"><b>증명.</b> 켜져 있는 동안 보상률 1을 주면 한 주기의 보상은 \(U\), 길이는 \(U+D\)다. 뒤의 문장은 블랙웰 정리의 따름이다. ∎</p></div>
+    <p>여기서 MTBF는 고장까지 도는 시간의 평균, MTTR은 수리 시간의 평균입니다. 분포의 모양은 전혀 들어가지 않습니다. \(U\)와 \(D\)가 서로 얽혀 있어도(오래 돌수록 크게 고장) 됩니다. 앞 문장은 한 대를 오래 본 <b>시간 평균</b>, 뒤 문장은 여러 대를 한순간에 본 <b>앙상블 평균</b>입니다. 두 평균이 같아지는 데 비격자 조건이 필요하다는 것은 <a href="stationarity.html#ergodic">4장</a>의 에르고딕성 이야기와 이어집니다.</p>
+    <div class="callout"><strong>예제 13.7 (서버의 가용성)</strong> 서버가 평균 500시간 돌고 평균 4시간 만에 복구된다. (a) 가용성과 연간 정지 시간, (b) 똑같은 서버 두 대를 독립으로 두고 한 대만 살아 있어도 되면?
+      <ol>
+        <li>\(500/504=0.99206\). 연간 정지 \(8760\times4/504=69.5\)시간.</li>
+        <li>둘 다 죽어 있을 비율은 \((4/504)^2=6.3\times10^{-5}\), 연간 33분. 단, 고장이 <b>독립</b>일 때의 값이다. 같은 전원, 같은 버그를 나눠 쓰면 이 계산은 무너진다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-rn-avail">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>가동률: 한 대를 오래 보기와 여러 대를 한순간 보기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view rn-two">
+          <div><canvas id="rn-cv-av-r"></canvas><span class="rn-cap">서버 14대: 띠는 가동, 빨강은 수리</span></div>
+          <div><canvas id="rn-cv-av"></canvas><span class="rn-cap">청록: 시각 t에 켜진 비율(3000대), 주황: 첫 서버의 0–t 평균, 점선: A∞</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>평균 가동 E[U] (시간) <output id="rn-av-u-out"></output></span><input type="range" id="rn-av-u" min="2" max="40" step="1" value="12"></label>
+          <label class="ctrl"><span>평균 수리 E[D] (시간) <output id="rn-av-d-out"></output></span><input type="range" id="rn-av-d" min="1" max="20" step="1" value="4"></label>
+          <div class="ctrl"><span>가동·수리 시간의 분포</span><div class="seg" id="rn-av-k"><button data-value="1" class="on">지수</button><button data-value="8">감마(8)</button><button data-value="0">일정</button></div></div>
+          <div class="btn-row"><button class="btn primary" id="rn-av-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">이론 A∞</span><span class="v" id="rn-av-a">—</span></div>
+        <div class="stat"><span class="k">t = 200에 켜진 비율</span><span class="v" id="rn-av-e">—</span></div>
+        <div class="stat"><span class="k">첫 서버의 시간 평균 (0–200)</span><span class="v" id="rn-av-o">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 처음에는 모두 켜져 있으므로 청록선은 1에서 시작해 A∞로 내려갑니다. '지수'는 매끈하게, '감마'는 몇 번 출렁이며 내려갑니다. ② '일정'은 격자 분포라 청록선이 영원히 0과 1을 오갑니다. 그래도 주황선(시간 평균)은 A∞로 갑니다. ③ 가동과 수리를 모두 두 배로 하면 A∞는 그대로지만 주황선이 더 크게 흔들립니다. 같은 시간에 도는 주기의 수가 줄기 때문입니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 10 -->
+  <section id="delayed">
+    <h2>이미 돌고 있던 과정: 지연 재생과 정상 재생</h2>
+    <p>지금까지는 \(t=0\)에 막 재생했다고 가정했습니다. 실제 관찰은 이미 돌아가던 과정의 중간에서 시작합니다. 첫 간격 \(T_1\)만 다른 분포 \(G\)를 따르고 나머지는 \(F\)를 따르는 과정을 <span class="term">지연 재생과정</span><span class="en">(delayed renewal process)</span>이라 합니다. 첫 간격은 긴 시간의 평균에 영향을 주지 않으므로 정리 13.4–13.8은 그대로 성립합니다.</p>
+    <p>첫 간격을 특별하게 고르면 재미있는 일이 생깁니다. 아주 오래전에 시작한 과정을 지금 보기 시작했다면 첫 간격은 잔여 수명이고, 그 분포는 정리 13.9의 마지막 식입니다.</p>
+    <div class="callout deep"><strong>정리 13.11 (정상 재생과정)</strong> 첫 간격이 밀도 \(g(y)=\dfrac{P(T \gt y)}{\mu}\)(<span class="term">평형 분포</span>)를 따르면, 그 지연 재생과정은 정상 증분을 가지고 <b>모든</b> \(t\)에서 정확히 \(m(t)=\dfrac t\mu\)이다.
+      <p style="margin:8px 0 0"><b>평균의 증명.</b> 지연 재생의 라플라스 변환은 \(\hat m(s)=\frac{\hat g(s)}{s(1-\hat f(s))}\)이다. \(\hat g(s)=\frac{1-\hat f(s)}{s\mu}\)를 넣으면 \(\hat m(s)=\frac{1}{\mu s^2}\), 곧 \(m(t)=t/\mu\). ∎</p></div>
+    <p>처음의 출렁임도, \((c^2-1)/2\)의 어긋남도 사라집니다. 6절의 고장 봉우리들은 과정의 성질이 아니라 "모두 같은 날 시작했다"는 <b>출발 조건</b>의 흔적이었던 셈입니다. 지수분포의 평형 분포는 \(\lambda e^{-\lambda y}\), 자기 자신입니다. 그래서 포아송 과정은 언제 보기 시작해도 정상입니다.</p>
+  </section>
+
+  <!-- =============================================================== 11 -->
+  <section id="regenerative">
+    <h2>재생 구조로 대기행렬 보기</h2>
+    <p>다음 장의 예고편입니다. 포아송 도착을 받는 창구 하나를 생각합시다. 손님이 없으면 한가하고, 한 명이 오면 바빠져서 줄이 다 빌 때까지 이어집니다. 줄이 복잡하게 늘었다 줄지만, <b>빈 가게에 손님이 막 들어온 순간</b>마다 상황은 처음과 똑같아집니다. 이렇게 어떤 시각마다 과정 전체가 확률적으로 처음으로 돌아가는 과정을 <span class="term">재생적 과정</span><span class="en">(regenerative process)</span>이라 합니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 196" role="img" aria-label="손님 수의 계단이 바쁨과 한가함의 주기로 나뉘는 그림">
+        <rect x="10" y="10" width="740" height="176" rx="10" class="f-surface"/>
+        <rect x="70" y="40" width="210" height="90" class="f-acc-soft" style="stroke:none"/><rect x="370" y="40" width="100" height="90" class="f-acc-soft" style="stroke:none"/><rect x="540" y="40" width="150" height="90" class="f-acc-soft" style="stroke:none"/>
+        <line x1="50" y1="130" x2="720" y2="130" class="s-axis"/>
+        <path d="M50 130 H70 V105 H110 V80 H135 V105 H160 V80 H180 V55 H205 V80 H235 V105 H280 V130 H370 V105 H400 V80 H425 V105 H470 V130 H540 V105 H590 V80 H610 V105 H640 V80 H660 V105 H690 V130 H720" fill="none" class="s-acc" style="stroke-width:2.4"/>
+        <g style="fill:var(--accent-2)"><circle cx="70" cy="130" r="5"/><circle cx="370" cy="130" r="5"/><circle cx="540" cy="130" r="5"/></g>
+        <path d="M70 142 V150 H370 V142 M370 150 H540 V142" fill="none" style="stroke:var(--accent-2);stroke-width:1.6"/>
+        <text x="220" y="170" text-anchor="middle" class="t">한 주기</text><text x="455" y="170" text-anchor="middle" class="t">한 주기</text>
+        <text x="175" y="32" text-anchor="middle" class="t-dim">바쁨 B</text><text x="325" y="90" text-anchor="middle" class="t-dim">한가함 I</text><text x="420" y="32" text-anchor="middle" class="t-dim">바쁨</text><text x="615" y="32" text-anchor="middle" class="t-dim">바쁨</text>
+      </svg>
+      <figcaption><b>그림 13-3.</b> 계 안의 손님 수. 주황 점(빈 계에 손님이 도착)에서 과정이 새로 시작한다. 주기마다 모양은 제각각이지만 서로 독립이고 분포가 같다.</figcaption>
+    </figure>
+    <p>한 주기는 바쁜 기간 \(B\)와 한가한 기간 \(I\)입니다. 한가한 기간은 다음 도착까지의 시간이라 무기억성으로 평균 \(1/\lambda\)입니다. 바쁜 기간의 평균은 이렇게 구합니다. 첫 손님의 서비스 시간 \(S\) 동안 평균 \(\lambda E[S]\)명이 새로 오고, <b>이들 각자가 처음 손님과 똑같은 크기의 바쁜 기간을 하나씩 데려옵니다</b>(줄 세우는 순서를 바꿔도 창구가 바쁜 전체 시간은 같으므로 이렇게 세어도 됩니다).</p>
+    <div class="formula">$$E[B]=E[S]+\lambda E[S]\,E[B]\;\Rightarrow\;E[B]=\frac{E[S]}{1-\rho},\qquad \rho=\lambda E[S] \lt 1.$$
+      <div class="where">교대 재생으로 바쁜 시간의 비율을 구하면 \(\dfrac{E[S]/(1-\rho)}{E[S]/(1-\rho)+1/\lambda}=\dfrac{\rho}{\rho+(1-\rho)}=\rho\). 서비스 시간의 분포와 무관하다.</div></div>
+    <p>\(\rho\)가 1에 가까우면 바쁜 기간이 끝없이 길어지는 것이 벌써 보입니다. 예를 들어 1분에 평균 4명이 오고 한 명에 평균 12초가 걸리면 \(\rho=0.8\), 바쁜 기간의 평균은 \(0.2/0.2=1\)분, 한가한 기간은 0.25분이고, 바쁜 비율은 \(1/1.25=0.8\)입니다. 재생 보상 정리에 "그 순간의 손님 수"를 보상률로 넣으면 평균 줄 길이도 <b>한 주기의 평균</b>으로 정해집니다. 시뮬레이션 결과의 오차를 재는 데도 이 성질을 씁니다. 이웃한 손님의 대기 시간은 서로 얽혀 있지만, 주기끼리는 독립이기 때문입니다.</p>
+  </section>
+
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <p>"되풀이되고, 되풀이될 때마다 처음으로 돌아가는 일"이라면 재생 보상 정리 한 줄로 장기 평균이 나옵니다.</p>
+    <div class="uses">
+      <a href="queueing.html#mg1"><small>14장 · 대기행렬</small>폴라체크–힌친 공식<br><span>서비스 중인 손님의 남은 시간이 정리 13.9의 잔여 수명이다.</span></a>
+      <a href="poisson.html#diagnostics"><small>12장 · 포아송 과정</small>분산/평균 비<br><span>긴 창에서 간격의 변동 계수의 제곱 c²과 같다.</span></a>
+      <a href="martingale.html#sprt"><small>15장 · 마팅게일</small>왈드의 등식<br><span>기본 재생 정리의 증명에 쓴 식을 제대로 다룬다.</span></a>
+      <a href="stationarity.html#ergodic"><small>4장 · 에르고딕성</small>시간 평균과 앙상블 평균<br><span>격자 분포는 두 평균이 갈라지는 구체적인 예다.</span></a>
+      <a href="../../probability/chapters/reliability-yield.html"><small>확률과 통계</small>신뢰성과 와이블 분포<br><span>수명 분포를 자료에서 추정하는 법. 여기서 구한 모양 모수를 교체 주기에 넣는다.</span></a>
+      <a href="https://computing.euiyun.com/os/chapters/perf.html"><small>OSBOOK</small>성능 분석<br><span>지연 시간과 가동률을 실제 서버에서 재는 법.</span></a>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>재생과정은 간격이 iid인 계수 과정이다. 재생 <b>순간</b>에만 처음으로 돌아가고, 지수분포일 때만 아무 때나 처음으로 돌아간다.</li>
+      <li>\(\{N(t)\ge n\}=\{A_n\le t\}\). 재생 함수 \(m(t)=\sum F_n(t)\)는 재생 방정식 \(m=F+m*f\)를 만족한다.</li>
+      <li>\(N(t)/t\to1/\mu\)(경로마다), \(m(t)/t\to1/\mu\)(평균), \(m(t+h)-m(t)\to h/\mu\)(짧은 창, 비격자일 때). 뒤로 갈수록 강한 말이다.</li>
+      <li>\(N(t)\)는 근사적으로 정규분포이고 분산은 \(\sigma^2t/\mu^3\), 분산/평균은 \(c^2\)이다.</li>
+      <li>재생 보상 정리: 장기 평균 = 한 주기의 평균 보상 ÷ 한 주기의 평균 길이. 정비 주기, 캐시 적중률, 가동률이 모두 이 한 줄이다.</li>
+      <li>검사 역설: 아무 때나 관찰하면 긴 간격에 떨어진다. 평균 잔여 수명 \(\frac{E[T^2]}{2E[T]}=\frac\mu2(1+c^2)\), 골라잡힌 간격 \(\mu(1+c^2)\).</li>
+      <li>포아송 도착을 받는 창구는 빈 계에 손님이 올 때마다 재생한다. 바쁜 기간의 평균은 \(E[S]/(1-\rho)\), 바쁜 비율은 \(\rho\)다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. \(\{N(t)\le n\}\)과 같은 사건은?</p><div class="opts">
+        <button class="opt">\(\{A_n\ge t\}\)</button><button class="opt">\(\{A_n \gt t\}\)</button><button class="opt" data-correct>\(\{A_{n+1} \gt t\}\)</button><button class="opt">\(\{A_{n+1}\le t\}\)</button>
+      </div><div class="quiz-exp">\(\{N(t)\ge n+1\}=\{A_{n+1}\le t\}\)의 여사건이다. "많아야 \(n\)번"은 "\(n+1\)번째가 아직 안 왔다"이다.</div></div>
+      <div class="quiz-q"><p>Q2. 간격의 평균이 2분, 표준편차가 1분인 재생과정을 400분 관찰한다. \(N(400)\)의 표준편차는 대략?</p><div class="opts">
+        <button class="opt">14.1</button><button class="opt" data-correct>7.1</button><button class="opt">10</button><button class="opt">20</button>
+      </div><div class="quiz-exp">\(\sigma^2t/\mu^3=1\times400/8=50\), 제곱근 7.07. 포아송이었다면 \(\sqrt{200}=14.1\)이고, \(c=0.5\)배로 줄었다.</div></div>
+      <div class="quiz-q"><p>Q3. 간격이 정확히 1초인 재생과정에 대해 틀린 말은?</p><div class="opts">
+        <button class="opt">\(N(t)/t\to1\)</button><button class="opt">\(m(t)/t\to1\)</button><button class="opt" data-correct>\(m(t+0.5)-m(t)\to0.5\)</button><button class="opt">\(m(t+1)-m(t)=1\)</button>
+      </div><div class="quiz-exp">격자 분포이므로 블랙웰 정리는 \(h\)가 1의 배수일 때만 성립한다. 폭 0.5의 창에는 정수 시각이 있거나 없거나 둘 중 하나다.</div></div>
+      <div class="quiz-q"><p>Q4. 전기차가 평균 6시간 달리고 평균 2시간 충전한다. 달리는 시간과 충전 시간은 서로 양의 상관이 있다. 달리고 있는 시간의 장기 비율은?</p><div class="opts">
+        <button class="opt" data-correct>0.75</button><button class="opt">0.75보다 크다</button><button class="opt">0.75보다 작다</button><button class="opt">상관 계수를 알아야 한다</button>
+      </div><div class="quiz-exp">재생 보상 정리는 한 주기 안의 의존성을 허용한다. 필요한 것은 평균뿐이다: \(6/(6+2)\).</div></div>
+      <div class="quiz-q"><p>Q5. 어떤 부품의 수명이 지수분포(평균 1000시간)다. 고장 비용이 예방 교체의 10배라면 최적의 예방 교체 나이는?</p><div class="opts">
+        <button class="opt">약 100시간</button><button class="opt">1000시간</button><button class="opt">약 316시간</button><button class="opt" data-correct>예방 교체를 하지 않는다</button>
+      </div><div class="quiz-exp">무기억이면 오래 쓴 부품과 새 부품이 똑같다. 미리 바꿔도 고장이 줄지 않으므로 \(C(\theta)\)는 \(\theta\)에 대해 계속 감소한다. 고장 비용이 아무리 커도 그렇다.</div></div>
+      <div class="quiz-q"><p>Q6. 간격이 \([0,20]\)분에서 균등하게 뽑히는 버스를 아무 때나 가서 기다린다. 평균 대기 시간은?</p><div class="opts">
+        <button class="opt">5분</button><button class="opt" data-correct>6.67분</button><button class="opt">10분</button><button class="opt">13.3분</button>
+      </div><div class="quiz-exp">\(E[T]=10\), \(E[T^2]=400/3\). \(\frac{400/3}{20}=6.67\)분. 13.3분은 승객이 떨어진 간격 <b>전체</b>의 평균이다.</div></div>
+      <div class="quiz-q"><p>Q7. 지금 스트리밍 중인 접속들의 지속 시간을 (끝날 때까지 추적해) 평균하니 60분이었다. 오늘 시작된 모든 접속의 평균 지속 시간은?</p><div class="opts">
+        <button class="opt">60분이다</button><button class="opt">60분보다 길다</button><button class="opt" data-correct>60분보다 짧거나 같다</button><button class="opt">두 값은 아무 관계가 없다</button>
+      </div><div class="quiz-exp">"지금 진행 중"인 것을 고르면 길이에 비례해 뽑힌다. \(\mu(1+c^2)=60\)이므로 \(\mu\le60\)이고, 모두 같은 길이일 때만 같다.</div></div>
+      <div class="quiz-q"><p>Q8. 창구 하나에 손님이 시간당 9명의 포아송 과정으로 오고, 서비스는 평균 6분이다. 창구가 쉬지 않고 바쁜 기간의 평균은?</p><div class="opts">
+        <button class="opt">6분</button><button class="opt">54분</button><button class="opt" data-correct>60분</button><button class="opt">서비스 시간의 분산을 알아야 한다</button>
+      </div><div class="quiz-exp">\(\rho=9\times0.1=0.9\), \(E[B]=6/(1-0.9)=60\)분. 평균은 분산과 무관하지만, 바쁜 기간의 산포와 평균 줄 길이는 분산에 달렸다(14장).</div></div>
+    </div>
+  </section>
+</main>
+<script>
+/* ================================================================ 이 장의 도우미 */
+const RN = {
+  f(v, d = 2) { if (!isFinite(v)) return "—"; const p = Math.pow(10, d); let r = Math.round(v * p) / p; if (r === 0) r = 0; return r.toFixed(d).replace("-", "−"); },
+  next: (s) => (s * 48271 + 11) % 2147483647,
+  font: (ctx, px, w = 500, mono) => { ctx.font = `${w} ${px}px ` + getComputedStyle(document.body).getPropertyValue(mono ? "--mono" : "--font"); },
+  /** 여백을 정한 축만 그린다(자료는 아래 함수로 그 위에). o: x, y, xLabel, l, r, t, … */
+  axes(ctx, w, h, o) { const l = o.l || 40, t = o.t || (w < 420 ? 38 : 26), b = o.b || (o.xLabel ? 42 : 24); return MB.chart(ctx, { x: l, y: t, w: w - l - (o.r || 14), h: h - t - b }, o); },
+  clip(ctx, c, fn) { ctx.save(); ctx.beginPath(); ctx.rect(c.box.x, c.box.y - 2, c.box.w + 1, c.box.h + 3); ctx.clip(); fn(); ctx.restore(); },
+  bars(ctx, c, data, width, col, alpha = 0.4) { RN.clip(ctx, c, () => { ctx.fillStyle = col; ctx.globalAlpha = alpha; const y0 = c.box.y + c.box.h; data.forEach(([x, y]) => { const a = c.X(x - width / 2), b = c.X(x + width / 2), t = c.Y(y); if (y > 0 && b > a) ctx.fillRect(a + 0.5, t, Math.max(1, b - a - 1), y0 - t); }); }); },
+  line(ctx, c, data, col, width = 2, dash = [], alpha = 1) { RN.clip(ctx, c, () => { ctx.strokeStyle = col; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.globalAlpha = alpha; ctx.lineJoin = "round"; ctx.beginPath(); let on = false; data.forEach(([x, y]) => { const Y = c.Y(y); if (!isFinite(Y)) { on = false; return; } on ? ctx.lineTo(c.X(x), Y) : ctx.moveTo(c.X(x), Y); on = true; }); ctx.stroke(); }); },
+  dots(ctx, c, data, col, r = 3, alpha = 1) { RN.clip(ctx, c, () => { ctx.fillStyle = col; ctx.globalAlpha = alpha; data.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(c.X(x), c.Y(y), r, 0, 7); ctx.fill(); }); }); },
+  band(ctx, c, up, lo, col, alpha = 0.15) { RN.clip(ctx, c, () => { ctx.fillStyle = col; ctx.globalAlpha = alpha; ctx.beginPath(); up.forEach(([x, y], i) => (i ? ctx.lineTo(c.X(x), c.Y(y)) : ctx.moveTo(c.X(x), c.Y(y)))); for (let i = lo.length - 1; i >= 0; i--) ctx.lineTo(c.X(lo[i][0]), c.Y(lo[i][1])); ctx.closePath(); ctx.fill(); }); },
+  /** 도착 시각 → 계단 꺾은선 */
+  stair(times, T) { const p = [[0, 0]]; let k = 0; for (const t of times) { if (t > T) break; p.push([t, k], [t, ++k]); } p.push([T, k]); return p; },
+  fn(f, a, b, n = 200) { const p = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; p.push([x, f(x)]); } return p; },
+  /** 정수 축 눈금 */
+  it(lo, hi, n = 8) { const st = [1, 2, 5, 10, 20, 50, 100].find((q) => (hi - lo) / q <= n) || 200, o = []; for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) o.push(v); return o; },
+  text(ctx, s, x, y, col, px = 12, align = "left", w = 600) { RN.font(ctx, px, w); ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(s, x, y); },
+};
+
+/* 평균 1인 간격의 분포들: 뽑기 d, 분포 함수 F, 변동 계수 제곱 c2 */
+RN.D = {
+  det: { name: "일정한 간격 (격자)", d: () => 1, F: (t) => (t >= 1 ? 1 : 0), c2: 0 },
+  gam: { name: "감마 모양 4 (규칙적)", d: (r) => 0.25 * (r.exp() + r.exp() + r.exp() + r.exp()), F: (t) => { const x = 4 * t; return 1 - Math.exp(-x) * (1 + x + (x * x) / 2 + (x * x * x) / 6); }, c2: 0.25 },
+  unif: { name: "균등 0~2", d: (r) => 2 * r.u(), F: (t) => MB.clamp(t / 2, 0, 1), c2: 1 / 3 },
+  exp: { name: "지수 (포아송)", d: (r) => r.exp(), F: (t) => 1 - Math.exp(-t), c2: 1 },
+  hyp: { name: "초지수 (뭉침)", d: (r) => (r.u() < 0.8 ? 0.4 * r.exp() : 3.4 * r.exp()), F: (t) => 1 - 0.8 * Math.exp(-t / 0.4) - 0.2 * Math.exp(-t / 3.4), c2: 3.88 },
+};
+RN.fill = (id, init) => { const el = document.getElementById(id); el.innerHTML = Object.entries(RN.D).map(([k, v]) => `<option value="${k}"${k === init ? " selected" : ""}>${v.name}</option>`).join(""); return el; };
+
+/* ================================================================ 1. 계단 */
+(function () {
+  let seed = 8, P = []; const sel = RN.fill("rn-pa-d", "gam");
+  function calc() {
+    const t = tt(), D = RN.D[sel.value]; P = []; let s = 0, ss = 0, sm = 0;
+    for (let i = 0; i < 2000; i++) { const r = RP.rng(seed + i * 7919), keep = i < 40, a = []; let u = D.d(r), k = 0; while (u <= t + 1e-9) { if (keep) a.push(u); k++; u += D.d(r); } if (keep) { P.push(a); sm += k / 40; } s += k; ss += k * k; }
+    const v = Math.max(0, ss / 2000 - (s / 2000) ** 2);
+    MB.stat("rn-pa-c", RN.f(Math.sqrt(D.c2))); MB.stat("rn-pa-m", RN.f(sm / t, 3)); MB.stat("rn-pa-s", RN.f(Math.sqrt(v))); MB.stat("rn-pa-th", RN.f(Math.sqrt(D.c2 * t))); c1.redraw(); c2.redraw();
+  }
+  const tt = MB.range("rn-pa-t", String, MB.throttle(calc));
+  const c1 = MB.canvas("#rn-cv-paths", (ctx, w, h) => {
+    if (!P.length) return; const C = MB.palette(), t = tt(), c = RN.axes(ctx, w, h, { x: [0, t], y: [0, t + 6 + 2.6 * Math.sqrt(3.88 * t) * (sel.value === "hyp" ? 1 : 0.55)] });
+    P.slice(1).forEach((a) => RN.line(ctx, c, RN.stair(a, t), C.dim, 0.9, [], 0.35)); RN.line(ctx, c, [[0, 0], [t, t]], C.accent2, 1.8, [6, 4]); RN.line(ctx, c, RN.stair(P[0], t), C.accent, 2.4);
+  }, { aspect: 0.38, minHeight: 180, maxHeight: 225 });
+  const c2 = MB.canvas("#rn-cv-rate", (ctx, w, h) => {
+    if (!P.length) return; const C = MB.palette(), t = tt(), c0 = Math.sqrt(RN.D[sel.value].c2), c = RN.axes(ctx, w, h, { x: [0, t], y: [0, 2.2], xLabel: "시간 t (평균 간격 = 1)" }), b = (s) => RN.fn((x) => 1 + (s * 2 * c0) / Math.sqrt(x), t / 200, t);
+    RN.band(ctx, c, b(1), b(-1), C.accent2, 0.16);
+    P.forEach((a, i) => { const L = []; let k = 0; for (let q = 1; q <= 150; q++) { const x = (t * q) / 150; while (k < a.length && a[k] <= x + 1e-9) k++; L.push([x, k / x]); } RN.line(ctx, c, L, i ? C.dim : C.accent, i ? 0.8 : 2.2, [], i ? 0.35 : 1); });
+    RN.line(ctx, c, [[0, 1], [t, 1]], C.accent2, 1.6, [6, 4]);
+  }, { aspect: 0.32, minHeight: 170, maxHeight: 200 });
+  sel.onchange = calc; document.getElementById("rn-pa-re").onclick = () => { seed = RN.next(seed); calc(); };
+  calc();
+})();
+
+/* ================================================================ 2. 재생 함수 */
+(function () {
+  let seed = 15, G = [], m = [], ex = [], Fn = []; const T = 6, S = 120, M = 8000, h = 0.01, sel = RN.fill("rn-me-d", "gam");
+  function calc() {
+    const D = RN.D[sel.value], r = RP.rng(seed), c = Array.from({ length: 16 }, () => new Float64Array(S + 1));
+    for (let i = 0; i < M; i++) { let a = D.d(r), k = 0; while (a <= T + 1e-9 && k < 200) { const j = Math.max(0, Math.ceil((a / T) * S - 1e-9)); if (k < 15) c[k][j]++; else c[15][j]++; k++; a += D.d(r); } }
+    m = new Float64Array(S + 1); Fn = c.map((q) => { let s = 0; return q.map((v) => (s += v / M)); }); for (let j = 0; j <= S; j++) m[j] = Fn.reduce((a, q) => a + q[j], 0);
+    const n = Math.round(T / h), p = new Float64Array(n + 1); ex = new Float64Array(n + 1);
+    if (sel.value === "det") for (let i = 0; i <= n; i++) ex[i] = Math.floor(i * h + 1e-9);
+    else { for (let i = 1; i <= n; i++) p[i] = D.F(i * h) - D.F((i - 1) * h); for (let i = 1; i <= n; i++) { let s = D.F(i * h) + 0.5 * p[1] * ex[i - 1]; for (let j = 2; j <= i; j++) s += 0.5 * p[j] * (ex[i - j] + ex[i - j + 1]); ex[i] = s / (1 - 0.5 * p[1]); } }
+    show();
+  }
+  function show() { const t = tt(), j = (t / T) * S; MB.stat("rn-me-s", RN.f(m[Math.floor(j + 1e-9)], 3)); MB.stat("rn-me-e", RN.f(ex[Math.round(t / h)], 3)); MB.stat("rn-me-l", RN.f(t, 3)); MB.stat("rn-me-a", sel.value === "det" ? "격자라 해당 없음" : RN.f(t + (RN.D[sel.value].c2 - 1) / 2, 3)); c1.redraw(); c2.redraw(); }
+  const tt = MB.range("rn-me-t", (v) => RN.f(v, 1), MB.throttle(show));
+  const c1 = MB.canvas("#rn-cv-m", (ctx, w, h0) => {
+    if (!m.length) return; const C = MB.palette(), c = RN.axes(ctx, w, h0, { x: [0, T], y: [0, 7.6], vlines: [{ x: tt(), color: C.accent2 }] });
+    RN.line(ctx, c, [[0, 0], [T, T]], C.dim, 1.6); RN.line(ctx, c, Array.from(m, (v, j) => [(j * T) / S, v]), C.accent, 5, [], 0.4); RN.line(ctx, c, Array.from(ex, (v, i) => [i * h, v]), C.accent2, 2, [6, 4]);
+  }, { aspect: 0.4, minHeight: 190, maxHeight: 235 });
+  const c2 = MB.canvas("#rn-cv-fn", (ctx, w, h0) => {
+    if (!m.length) return; const C = MB.palette(), t = tt(), c = RN.axes(ctx, w, h0, { x: [0, T], y: [0, 1.08], xLabel: "시각 t (평균 간격 = 1)", vlines: [{ x: t, color: C.accent2 }] }), j = Math.floor((t / T) * S + 1e-9);
+    for (let n = 0; n < 9; n++) { RN.line(ctx, c, Array.from(Fn[n], (v, i) => [(i * T) / S, v]), C.accent, 1.9, [], 1 - n * 0.09); RN.dots(ctx, c, [[t, Fn[n][j]]], C.accent2, 3.6); }
+  }, { aspect: 0.34, minHeight: 175, maxHeight: 210 });
+  sel.onchange = calc; document.getElementById("rn-me-re").onclick = () => { seed = RN.next(seed); calc(); };
+  calc();
+})();
+
+/* ================================================================ 3. 중심극한정리 */
+(function () {
+  let seed = 6, N = []; const M = 4000, sel = RN.fill("rn-cl-d", "gam");
+  function calc() {
+    const t = tt(), D = RN.D[sel.value]; N = [];
+    for (let i = 0; i < M; i++) { const r = RP.rng(seed + i * 104729); let a = D.d(r), k = 0; while (a <= t + 1e-9) { k++; a += D.d(r); } N.push(k); }
+    const m = RP.mean(N), v = RP.variance(N); MB.stat("rn-cl-m", `${RN.f(m)} / ${RN.f(t)}`); MB.stat("rn-cl-v", `${RN.f(v)} / ${RN.f(D.c2 * t)}`); MB.stat("rn-cl-f", RN.f(v / m)); MB.stat("rn-cl-c", RN.f(D.c2)); cv.redraw();
+  }
+  const tt = MB.range("rn-cl-t", String, MB.throttle(calc));
+  const cv = MB.canvas("#rn-cv-clt", (ctx, w, h) => {
+    if (!N.length) return; const C = MB.palette(), t = tt(), D = RN.D[sel.value], s = Math.sqrt(Math.max(D.c2, 1) * t), hi = Math.ceil(t + 3.4 * s + 1), lo = Math.max(0, Math.floor(t - 3.4 * s - 1)), n = new Array(hi + 1).fill(0); N.forEach((k) => { if (k <= hi) n[k] += 1 / M; });
+    const po = []; for (let k = lo; k <= hi; k++) po.push([k, RP.poisPmf(k, t)]); const sd = Math.sqrt(D.c2 * t), top = Math.max(...n, ...po.map((p) => p[1]));
+    const c = RN.axes(ctx, w, h, { x: [lo - 0.7, hi + 0.7], xTicks: RN.it(lo, hi, 9), y: [0, 1.12 * top], xLabel: "N(t)", l: 46 });
+    RN.bars(ctx, c, n.map((v, k) => [k, v]).slice(lo), 0.88, C.accent, 0.45); RN.dots(ctx, c, po, C.dim, 2.4, 0.9); if (sd > 0) RN.line(ctx, c, RN.fn((x) => RP.normPdf(x, t, sd), lo - 0.5, hi + 0.5, 300), C.accent2, 2.4);
+  }, { aspect: 0.5, minHeight: 230, maxHeight: 290 });
+  sel.onchange = calc; document.getElementById("rn-cl-re").onclick = () => { seed = RN.next(seed); calc(); };
+  calc();
+})();
+
+/* ================================================================ 4. 블랙웰 */
+(function () {
+  let seed = 3, P = [], bins = [], all = []; const T = 12, M = 6000, B = 120;
+  function gen() {
+    const k = kk(), r = RP.rng(seed), d = k === Infinity ? () => 1 : k === 1 ? () => r.exp() : () => r.gamma(k, 1 / k); P = []; all = []; bins = new Float64Array(B);
+    for (let i = 0; i < M; i++) { const a = []; let u = d(); while (u <= T) { all.push(u); if (i < 25) a.push(u); const b = Math.floor(u * 10 + 1e-9); if (b < B) bins[b] += 10 / M; u += d(); } if (i < 25) P.push(a); }
+    calc();
+  }
+  function calc() { const t = tt(); let a = 0, b = 0; all.forEach((u) => { if (u > t + 1e-9 && u <= t + 0.5 + 1e-9) a++; if (u <= t + 1e-9) b++; }); MB.stat("rn-bw-c", kk() === Infinity ? "0" : RN.f(1 / Math.sqrt(kk()))); MB.stat("rn-bw-m", RN.f(a / M, 3)); MB.stat("rn-bw-a", t > 0 ? RN.f(b / M / t, 3) : "—"); c1.redraw(); c2.redraw(); }
+  const kk = MB.steps("rn-bw-k", [1, 2, 4, 10, 30, 100, Infinity], (v) => (v === Infinity ? "∞ (일정)" : String(v)), 30, MB.throttle(gen)), tt = MB.range("rn-bw-t", (v) => RN.f(v, 1), MB.throttle(calc));
+  const bd = (C) => [{ x0: tt(), x1: tt() + 0.5, color: MB.color("accent-2-soft") }];
+  const c1 = MB.canvas("#rn-cv-bw-r", (ctx, w, h) => {
+    if (!P.length) return; const C = MB.palette(), c = RN.axes(ctx, w, h, { x: [0, T], y: [0, 26], yTicks: [], bands: bd(C), xTicks: [0, 2, 4, 6, 8, 10, 12] }); P.forEach((a, i) => RN.dots(ctx, c, a.map((u) => [u, i + 1]), C.accent, 2.4, 0.85));
+  }, { aspect: 0.36, minHeight: 170, maxHeight: 210 });
+  const c2 = MB.canvas("#rn-cv-bw", (ctx, w, h) => {
+    if (!P.length) return; const C = MB.palette(), c = RN.axes(ctx, w, h, { x: [0, T], y: [0, Math.max(1.8, 1.12 * Math.max(...bins))], xLabel: "설치 뒤 지난 시간 (평균 수명 = 1)", bands: bd(C), xTicks: [0, 2, 4, 6, 8, 10, 12] });
+    RN.bars(ctx, c, Array.from(bins, (v, i) => [(i + 0.5) / 10, v]), 0.1, C.accent, 0.5); RN.line(ctx, c, [[0, 1], [T, 1]], C.accent2, 1.8, [6, 4]);
+  }, { aspect: 0.36, minHeight: 185, maxHeight: 220 });
+  document.getElementById("rn-bw-re").onclick = () => { seed = RN.next(seed); gen(); };
+  gen();
+})();
+
+/* ================================================================ 5. 예방 교체 */
+(function () {
+  let seed = 10, E = [], tab = null, pts = [], best = null; const n = 5000, H = 5, NT = 1200;
+  const draw = () => { const r = RP.rng(seed); E = Array.from({ length: n }, () => r.exp()); calc(); };
+  const R = (x, k) => Math.exp(-Math.pow(x / 1000, k));
+  function calc() {
+    const k = kk(), cf = cc(), X = E.map((e) => 1000 * Math.pow(e, 1 / k)); tab = []; let I = 0;
+    for (let i = 1; i <= NT; i++) { I += ((R((i - 1) * H, k) + R(i * H, k)) / 2) * H; const Rt = R(i * H, k); tab.push([i * H, (1000 * (Rt + cf * (1 - Rt))) / I]); }
+    best = tab.reduce((a, b) => (b[1] < a[1] ? b : a)); const run = (1000 * cf) / (1000 * Math.exp(RP.lgamma(1 + 1 / k)));
+    const cost = (th) => { let L = 0, f = 0; for (const x of X) { if (x < th) { L += x; f++; } else L += th; } return [(1000 * (n - f + cf * f)) / L, f / n]; };
+    pts = []; for (let th = 120; th <= 2000; th += 110) pts.push([th, cost(th)[0]]);
+    const th = tt(), [c, f] = cost(th); MB.stat("rn-rp-m", `${RN.f(c)} / ${RN.f(tab[Math.round(th / H) - 1][1])}`); const none = best[0] > 5900 || best[1] > run * 0.9999;
+    MB.stat("rn-rp-o", none ? "없음 (고장까지)" : `${best[0]}시간`); MB.stat("rn-rp-s", none ? `${RN.f(run)} / ${RN.f(run)}` : `${RN.f(best[1])} / ${RN.f(run)}`); MB.stat("rn-rp-f", RN.f(100 * f, 1) + "%");
+    xs = X; c1.redraw(); c2.redraw();
+  }
+  let xs = [];
+  const go = MB.throttle(calc), tt = MB.range("rn-rp-t", String, go), kk = MB.range("rn-rp-k", (v) => RN.f(v, 1), go), cc = MB.range("rn-rp-c", (v) => RN.f(v, 1), go);
+  const c1 = MB.canvas("#rn-cv-rp", (ctx, w, h) => {
+    if (!tab) return; const C = MB.palette(), th = tt(), end = tab[399][1], c = RN.axes(ctx, w, h, { x: [0, 2000], y: [0, Math.max(1.7 * end, 1.5 * best[1], 3)], xLabel: "교체 나이 θ (시간)", vlines: [{ x: th, color: C.accent2 }] });
+    RN.line(ctx, c, tab.slice(0, 400), C.accent, 2.4); RN.dots(ctx, c, pts, C.dim, 3, 0.85); RN.dots(ctx, c, [[th, tab[Math.round(th / H) - 1][1]]], C.accent2, 6); if (best[0] <= 2000) { RN.dots(ctx, c, [best], C.ok, 5); RN.text(ctx, "최소", c.X(best[0]), c.Y(best[1]) + 16, C.ok, 12, "center"); }
+  }, { aspect: 0.42, minHeight: 205, maxHeight: 250 });
+  const c2 = MB.canvas("#rn-cv-rpt", (ctx, w, h) => {
+    if (!xs.length) return; const C = MB.palette(), th = tt(), c = RN.axes(ctx, w, h, { x: [0, 8000], y: [0, Math.max(1.25 * Math.min(th, 1500), 300)], yTicks: [], l: 40 }); let t = 0;
+    RN.text(ctx, "나이", 8, c.box.y + c.box.h / 2, C.dim, 11, "left", 500);
+    for (let i = 0; t < 8000 && i < 400; i++) { const a = Math.min(xs[i], th), f = xs[i] < th; RN.line(ctx, c, [[t, 0], [t + a, a]], C.dim, 1.4); t += a; if (t <= 8000) { RN.line(ctx, c, [[t, 0], [t, a]], f ? C.bad : C.accent, 1.4); RN.dots(ctx, c, [[t, a]], f ? C.bad : C.accent, 4); } }
+  }, { aspect: 0.24, minHeight: 130, maxHeight: 150 });
+  document.getElementById("rn-rp-opt").onclick = () => tt.set(Math.min(2000, best[0])); document.getElementById("rn-rp-re").onclick = () => { seed = RN.next(seed); draw(); };
+  draw();
+})();
+
+/* ================================================================ 6. 버스 */
+(function () {
+  let seed = 14, A = [], g = [], ch = [], U = []; const N = 40000, sel = document.getElementById("rn-bu-d");
+  const D = { det: [() => 10, 100], unif: [(r) => 5 + 10 * r.u(), 100 + 100 / 12], two: [(r) => (r.u() < 0.5 ? 5 : 15), 125], exp: [(r) => r.exp(0.1), 200], bun: [(r) => (r.u() < 0.8 ? 2 : 42), 356] };
+  function calc() {
+    const r = RP.rng(seed), r2 = RP.rng(seed + 77), d = D[sel.value][0]; A = new Float64Array(N + 1); g = new Float64Array(N); for (let i = 0; i < N; i++) { g[i] = d(r); A[i + 1] = A[i] + g[i]; }
+    const n = nn(), T = A[N]; ch = new Float64Array(n); let w = 0; for (let j = 0; j < n; j++) { const t = r2.u() * T; let a = 0, b = N; while (a < b) { const m = (a + b) >> 1; if (A[m + 1] > t) b = m; else a = m + 1; } ch[j] = g[a]; w += A[a + 1] - t; }
+    const r3 = RP.rng(seed + 5); U = Array.from({ length: 14 }, () => r3.u() * 180).sort((a, b) => a - b); const m2 = D[sel.value][1];
+    MB.stat("rn-bu-g", RN.f(RP.mean(g), 1) + "분"); MB.stat("rn-bu-c", `${RN.f(RP.mean(ch), 1)} / ${RN.f(m2 / 10, 1)}`); MB.stat("rn-bu-w", `${RN.f(w / n)} / ${RN.f(m2 / 20)}`); c1.redraw(); c2.redraw();
+  }
+  const nn = MB.steps("rn-bu-n", [100, 1000, 5000, 20000], (v) => v.toLocaleString() + "명", 5000, MB.throttle(calc));
+  const c1 = MB.canvas("#rn-cv-bus", (ctx, w, h) => {
+    if (!A.length) return; const C = MB.palette(), T = 180, L = []; let mx = 0; for (let i = 0; i < N && A[i] < T; i++) { L.push([A[i], g[i]], [A[i + 1], 0]); mx = Math.max(mx, g[i]); }
+    const c = RN.axes(ctx, w, h, { x: [0, T], y: [0, Math.max(16, mx * 1.12)], xLabel: "시간 (분)", xTicks: [0, 30, 60, 90, 120, 150, 180] });
+    RN.band(ctx, c, L, L.map(([x]) => [x, 0]), C.accent, 0.14); RN.line(ctx, c, L, C.accent, 2);
+    U.forEach((u) => { let i = 0; while (A[i + 1] <= u) i++; const y = A[i + 1] - u; RN.line(ctx, c, [[u, 0], [u, y]], C.accent2, 1.6, [3, 3]); RN.dots(ctx, c, [[u, y]], C.accent2, 4.5); });
+  }, { aspect: 0.38, minHeight: 190, maxHeight: 225 });
+  const c2 = MB.canvas("#rn-cv-bush", (ctx, w, h) => {
+    if (!A.length) return; const C = MB.palette(), bn = (x) => { const o = new Array(45).fill(0); for (const v of x) { const k = Math.floor(v + 1e-6); if (k < 45) o[k] += 1 / x.length; } return o.map((v, i) => [i + 0.5, v]); }, a = bn(g), b = bn(ch);
+    const c = RN.axes(ctx, w, h, { x: [0, 45], y: [0, 1.15 * Math.max(...a.map((p) => p[1]), ...b.map((p) => p[1]))], xLabel: "간격의 길이 (분)" });
+    RN.bars(ctx, c, a.map(([x, y]) => [x - 0.22, y]), 0.5, C.dim, 0.7); RN.bars(ctx, c, b.map(([x, y]) => [x + 0.22, y]), 0.5, C.accent2, 0.8);
+  }, { aspect: 0.34, minHeight: 175, maxHeight: 205 });
+  sel.onchange = calc; document.getElementById("rn-bu-re").onclick = () => { seed = RN.next(seed); calc(); };
+  calc();
+})();
+
+/* ================================================================ 7. 가동률 */
+(function () {
+  let seed = 17, P = [], up = [], one = []; const T = 200, M = 3000, G = 400;
+  function calc() {
+    const u = uu(), d = dd(), k = Number(kk()), r = RP.rng(seed), dr = k === 0 ? (m) => m : k === 1 ? (m) => r.exp(1 / m) : (m) => r.gamma(k, m / k), df = new Float64Array(G + 2); P = [];
+    for (let i = 0; i < M; i++) { let t = 0; const q = []; while (t <= T) { const e = t + dr(u), a = Math.ceil((t / T) * G - 1e-9), b = Math.ceil((e / T) * G - 1e-9); if (a <= G) { df[a]++; df[Math.min(b, G + 1)]--; } if (i < 14) q.push([t, e]); t = e + dr(d); } if (i < 14) P.push(q); }
+    up = []; let s = 0; for (let j = 0; j <= G; j++) { s += df[j]; up.push([(j * T) / G, s / M]); }
+    one = []; for (let j = 1; j <= G; j++) { const t = (j * T) / G; let a = 0; for (const [x, y] of P[0]) { if (x >= t) break; a += Math.min(y, t) - x; } one.push([t, a / t]); }
+    MB.stat("rn-av-a", RN.f(u / (u + d), 3)); MB.stat("rn-av-e", RN.f(up[G][1], 3)); MB.stat("rn-av-o", RN.f(one[G - 1][1], 3)); c1.redraw(); c2.redraw();
+  }
+  const go = MB.throttle(calc), uu = MB.range("rn-av-u", String, go), dd = MB.range("rn-av-d", String, go), kk = MB.seg("rn-av-k", go);
+  const c1 = MB.canvas("#rn-cv-av-r", (ctx, w, h) => {
+    if (!P.length) return; const C = MB.palette(), c = RN.axes(ctx, w, h, { x: [0, T], y: [0, 15], yTicks: [] });
+    RN.clip(ctx, c, () => P.forEach((q, i) => { const y0 = c.Y(i + 1.35), hh = c.Y(i + 0.65) - y0; ctx.fillStyle = C.bad; ctx.globalAlpha = 0.75; ctx.fillRect(c.X(0), y0, c.box.w, hh); q.forEach(([a, b]) => { ctx.globalAlpha = 1; ctx.fillStyle = C.bg; ctx.fillRect(c.X(a), y0, c.X(b) - c.X(a), hh); ctx.globalAlpha = i ? 0.45 : 0.9; ctx.fillStyle = C.accent; ctx.fillRect(c.X(a), y0, c.X(b) - c.X(a), hh); }); }));
+  }, { aspect: 0.32, minHeight: 165, maxHeight: 195 });
+  const c2 = MB.canvas("#rn-cv-av", (ctx, w, h) => {
+    if (!P.length) return; const C = MB.palette(), a = uu() / (uu() + dd()), c = RN.axes(ctx, w, h, { x: [0, T], y: [0, 1.08], xLabel: "시간 t (시간)", t: w < 420 ? 40 : 26 });
+    RN.line(ctx, c, up, C.accent, 2); RN.line(ctx, c, one, C.accent2, 2.2); RN.line(ctx, c, [[0, a], [T, a]], C.text, 1.5, [6, 4]);
+  }, { aspect: 0.4, minHeight: 200, maxHeight: 235 });
+  document.getElementById("rn-av-re").onclick = () => { seed = RN.next(seed); calc(); };
+  calc();
+})();
+</script>
+</body>
+</html>

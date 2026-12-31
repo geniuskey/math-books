@@ -195,6 +195,64 @@
       });
       return svg(s);
     },
+    // 합주: 객석에서 내려다본 오케스트라. 지휘자를 중심으로 부채꼴 세 줄(앞 현악기 · 가운데 목관 · 뒤 금관·타악기)이 앉아 있고,
+    // 지휘봉이 한 마디(2.4초)를 젓는 동안 박마다 한 줄씩 차례로 빛난다. 위로는 세 성부의 선율이 겹쳐 흐른다.
+    ensemble() {
+      const cx = 100, cy = 118, f = (v) => +v.toFixed(2);
+      const rows = [
+        { r: 34, n: 9, col: "#f4b6a6", cls: 0 }, // 현
+        { r: 56, n: 11, col: "#a9ecd2", cls: 1 }, // 목관
+        { r: 78, n: 13, col: "#ffe08a", cls: 2 }, // 금관·타악
+      ];
+      let s = `<path d="M18 ${cy} A82 82 0 0 1 182 ${cy}" fill="#000" fill-opacity=".12" stroke="${W}" stroke-opacity=".35" stroke-width="1"/>`;
+      rows.forEach((row) => {
+        let g = "";
+        range(row.n).forEach((i) => {
+          const a = Math.PI * (0.1 + (0.8 * i) / (row.n - 1));
+          const x = f(cx - row.r * Math.cos(a)), y = f(cy - row.r * Math.sin(a));
+          g += `<circle cx="${x}" cy="${y}" r="${row.cls === 2 ? 3.1 : 3.5}" fill="${row.col}"/>`;
+        });
+        s += `<path d="M${f(cx - row.r)} ${cy} A${row.r} ${row.r} 0 0 1 ${f(cx + row.r)} ${cy}" fill="none" stroke="${W}" stroke-opacity=".18" stroke-dasharray="2 3"/>`;
+        s += `<g class="en-row" style="animation-delay:${(row.cls * 0.6).toFixed(1)}s">${g}</g>`;
+      });
+      // 지휘대와 지휘봉
+      s += `<rect x="${cx - 7}" y="${cy - 6}" width="14" height="6" rx="1.5" fill="${W}" fill-opacity=".85"/>`;
+      s += `<g class="en-baton" style="transform-origin:${cx}px ${cy - 7}px"><path d="M${cx} ${cy - 7} L${cx + 15} ${cy - 24}" stroke="${W}" stroke-width="1.6" stroke-linecap="round"/><circle cx="${cx + 15.5}" cy="${cy - 24.5}" r="1.4" fill="${W}"/></g>`;
+      // 위로 흐르는 세 성부
+      const line = (d, col, delay) => `<path class="cv-bob" style="animation-delay:${delay}s" d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".9"/>`;
+      s += line("M14 22 C30 12 44 30 60 20 S90 12 104 22", "#ffe08a", 0);
+      s += line("M96 16 C112 6 126 24 142 14 S172 6 188 16", "#f4b6a6", 0.8);
+      s += line("M40 34 C58 26 74 40 92 32 S128 26 150 34", "#a9ecd2", 1.6);
+      const note = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="3.4" ry="2.5" transform="rotate(-20 ${x} ${y})" fill="${W}"/><path d="M${x + 3} ${y - 0.6}V${y - 11}" stroke="${W}" stroke-width="1.2"/>`;
+      s += `<g class="cv-bob" style="animation-delay:.4s" fill-opacity=".9">${note(172, 44)}${note(26, 50)}</g>`;
+      return svg(s);
+    },
+    // 생성 음악: 주사위 하나가 굴러 피아노 롤에 음표가 지어진다. 재생선이 2.4초에 한 번 지나가며 음표를 차례로 밝히고,
+    // 아래로는 그 음을 내는 사인파가 흐른다. 멈춘 첫 프레임도 완성된 그림(모든 음표가 켜진 상태)이다.
+    generative() {
+      const f = (v) => +v.toFixed(2), x0 = 34, x1 = 186, y0 = 26, rowH = 8;
+      let s = `<rect x="${x0 - 4}" y="${y0 - 4}" width="${x1 - x0 + 8}" height="${rowH * 9 + 8}" rx="6" fill="#000" fill-opacity=".14"/>`;
+      range(10).forEach((k) => { s += `<path d="M${x0} ${y0 + k * rowH}H${x1}" stroke="${W}" stroke-opacity="${k % 5 === 0 ? 0.28 : 0.12}" stroke-width=".7"/>`; });
+      range(5).forEach((k) => { const x = x0 + (k * (x1 - x0)) / 4; s += `<path d="M${f(x)} ${y0 - 2}V${y0 + rowH * 9 + 2}" stroke="${W}" stroke-opacity="${k % 4 === 0 ? 0.3 : 0.16}" stroke-width=".8"/>`; });
+      // 선율(분홍)·화음(청록)·베이스(금빛): [시작 칸(16분의 1 마디), 길이 칸, 줄(위 0 … 아래 8)]
+      const W16 = (x1 - x0) / 16;
+      const mel = [[0, 2, 2], [2, 1, 1], [3, 1, 2], [4, 3, 0], [8, 2, 3], [10, 1, 2], [11, 1, 1], [12, 4, 2]];
+      const har = [[0, 4, 5], [4, 4, 4], [8, 4, 5], [12, 4, 6]];
+      const bas = [[0, 3, 8], [4, 2, 8], [6, 2, 7], [8, 3, 8], [12, 4, 7]];
+      const note = (list, col, h) => list.forEach(([a, len, row]) => {
+        const x = x0 + a * W16 + 0.6, w = len * W16 - 1.2, y = y0 + row * rowH + (rowH - h) / 2;
+        s += `<rect class="gnc-note" style="animation-delay:${f((a / 16) * 2.16)}s" x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${h}" rx="1.6" fill="${col}"/>`;
+      });
+      note(har, "#7ee0e8", 5.2); note(bas, "#ffd27a", 5.2); note(mel, "#ff9fd3", 6);
+      s += `<path class="cv-sweep" style="--dx:${x1 - x0}px" d="M${x0} ${y0 - 6}V${y0 + rowH * 9 + 6}" stroke="${W}" stroke-width="1.6" stroke-linecap="round"/>`;
+      // 주사위(눈 셋)와 반짝임
+      s += `<g class="gnc-die"><rect x="8" y="12" width="20" height="20" rx="5" fill="${W}" fill-opacity=".95"/><g fill="#7a1f5a"><circle cx="13" cy="17" r="1.9"/><circle cx="18" cy="22" r="1.9"/><circle cx="23" cy="27" r="1.9"/></g></g>`;
+      s += `<path class="cv-blink" d="M20 46l1.3 3.4 3.4 1.3-3.4 1.3-1.3 3.4-1.3-3.4-3.4-1.3 3.4-1.3z" fill="${W}"/>`;
+      // 아래: 사인파
+      const wave = range(61).map((i) => { const x = 22 + i * 2.7; return `${f(x)} ${f(114 + 6 * Math.sin(i * 0.42))}`; }).join("L");
+      s += `<path class="cv-flow" d="M${wave}" fill="none" stroke="${W}" stroke-opacity=".75" stroke-width="1.4" stroke-dasharray="14 6"/>`;
+      return svg(s);
+    },
     // DRAM 셀 어레이: 워드라인·비트라인 위에서 비트가 깜박인다
     memory() {
       const r = rnd(7); let s = "";
@@ -219,17 +277,32 @@
       });
       return svg(s);
     },
-    // FinFET 단면: 기판·핀·게이트가 한 층씩 쌓인다
-    layers() {
-      let s = `<rect x="10" y="100" width="190" height="30" fill="${W}" fill-opacity=".22"/>`;
-      s += `<rect x="10" y="86" width="190" height="14" fill="${W}" fill-opacity=".12"/>`;
-      [44, 92, 140].forEach((x) => { s += `<rect x="${x}" y="46" width="16" height="54" rx="2" fill="${W}" fill-opacity=".7"/>`; });
-      s += `<path class="cv-grow" d="M30 86 V38 Q30 30 38 30 H164 Q172 30 172 38 V86 H162 V42 H150 V86 H134 V42 H118 V86 H102 V42 H86 V86 H70 V42 H58 V86 Z" fill="${W}" fill-opacity=".32" stroke="${W}" stroke-opacity=".7"/>`;
-      s += `<rect x="20" y="14" width="162" height="8" rx="2" fill="${W}" fill-opacity=".45"/>`;
-      range(6).forEach((i) => { s += `<rect x="${30 + i * 26}" y="22" width="6" height="8" fill="${W}" fill-opacity=".5"/>`; });
+    // 운영체제: CPU 하나를 세 프로세스가 퀀텀마다 번갈아 쓰는 라운드 로빈 간트 차트. 재생 막대가 시간을 훑고,
+    // 아래 물리 메모리 프레임은 프로세스마다 나뉘어 있으며 빈 프레임 하나에 페이지 폴트로 불려 온 페이지가 내려앉는다.
+    scheduler() {
+      const A = "#ffd08a", op = [0.92, 0.58, 0.3], x0 = 60, q = 16, lane = (k) => 20 + k * 20;
+      let s = `<rect x="12" y="33" width="34" height="34" rx="4" fill="${W}" fill-opacity=".9"/><rect x="20" y="41" width="18" height="18" rx="2" fill="#000" fill-opacity=".22"/>`;
+      range(4).forEach((i) => {
+        const v = 17 + i * 8;
+        s += `<path d="M${v} 29v4M${v} 67v4M8 ${v + 21}h4" stroke="${W}" stroke-opacity=".7" stroke-width="1.6"/>`;
+      });
+      range(3).forEach((k) => {
+        const y = lane(k) + 5;
+        s += `<path d="M46 50C53 50 52 ${y} ${x0 - 3} ${y}" fill="none" stroke="${W}" stroke-opacity=".4" stroke-width="1.2"/>`;
+        s += `<rect x="${x0}" y="${lane(k)}" width="${8 * q}" height="10" rx="2" fill="${W}" fill-opacity=".08"/>`;
+      });
+      [0, 1, 2, 0, 1, 2, 0, 1].forEach((p, t) => { s += `<rect x="${x0 + t * q + 0.6}" y="${lane(p)}" width="${q - 1.6}" height="10" rx="1.6" fill="${W}" fill-opacity="${op[p]}"/>`; });
+      s += `<path d="M${x0} 80H${x0 + 8 * q}${range(9).map((t) => `M${x0 + t * q} 78v4`).join("")}" stroke="${W}" stroke-opacity=".5"/>`;
+      s += `<g class="cv-sweep" style="--dx:${8 * q}px"><path d="M${x0} 15V84" stroke="${A}" stroke-width="1.6"/><path d="M${x0 - 4} 11h8l-4 5z" fill="${A}"/></g>`;
+      [0, 0, 1, 2, 0, 1, -1, 2, 1, 0, 2, 1].forEach((p, i) => {
+        const x = (12 + i * 14.8).toFixed(1);
+        s += p < 0
+          ? `<rect x="${x}" y="94" width="12" height="22" rx="1.6" fill="none" stroke="${W}" stroke-opacity=".6" stroke-dasharray="2 2"/><rect class="cv-drop" x="${x}" y="94" width="12" height="22" rx="1.6" fill="${A}"/>`
+          : `<rect x="${x}" y="94" width="12" height="22" rx="1.6" fill="${W}" fill-opacity="${op[p]}"/>`;
+      });
       return svg(s);
     },
-    // 이하 fab·process·etch·cmp·film·plasma·power는 SemiBooks에서 만들어 books 포털과 함께 쓰는 표지다. 움직임은 .fb-·.pr-·.et- 클래스가 맡고,
+    // 이하 fab·process·etch·cmp·film·plasma·power·gpu·led는 SemiBooks에서 만들어 books 포털과 함께 쓰는 표지다. 움직임은 .fb-·.pr-·.et- 클래스가 맡고,
     // 애니메이션이 없을 때(동작 줄이기)도 그 자체로 완성된 그림이 되도록 기본 도형을 첫 프레임과 같게 그린다.
     // 팹 인프라 단면: FFU가 내려보낸 공기는 바닥 구멍을 지나 양쪽 샤프트를 타고 천장으로 돌아가고,
     // 천장 레일의 OHT는 FOUP을 장비 앞 로드 포트에 내려놓는다. 바닥 아래 배관은 초순수와 가스를 장비로 올려 보낸다.
@@ -398,15 +471,38 @@
       s += `<path d="M150 82 l-8 12 h6 l-3 10 10 -14 h-6 z" fill="${W}" fill-opacity=".8"/>`;
       return svg(s);
     },
-    // 인과적 어텐션 히트맵
-    attention() {
-      const r = rnd(11); let s = ""; const n = 7, p = 15, x0 = 74, y0 = 14;
-      range(n).forEach((i) => range(n).forEach((j) => {
-        const x = x0 + j * p, y = y0 + i * p;
-        if (j > i) { s += `<rect x="${x}" y="${y}" width="13" height="13" rx="2" fill="none" stroke="${W}" stroke-opacity=".18"/>`; return; }
-        const a = j === i ? 0.9 : 0.15 + r() * 0.6;
-        s += `<rect class="cv-pulse" style="animation-delay:${((i + j) * 0.12).toFixed(2)}s" x="${x}" y="${y}" width="13" height="13" rx="2" fill="${W}" fill-opacity="${a.toFixed(2)}"/>`;
-      }));
+    // GPU 패키지 위에서 본 모습: 가운데 로직 다이의 SM 격자가 번갈아 켜지고, 양옆 HBM 스택 3개씩에서 데이터가 인터포저를 건너 다이로 들어간다.
+    gpu() {
+      let s = `<rect x="22" y="14" width="160" height="104" rx="4" fill="${W}" fill-opacity=".08" stroke="${W}" stroke-opacity=".45" stroke-width="1.2"/>`;
+      s += `<rect x="70" y="24" width="64" height="84" rx="2" fill="${W}" fill-opacity=".14" stroke="${W}" stroke-opacity=".8" stroke-width="1.3"/>`;
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) {
+        const k = (i * 5 + j * 3) % 11;
+        s += `<rect class="gp-sm" style="animation-delay:${(k * 0.13).toFixed(2)}s" x="${75 + i * 9.4}" y="${29 + j * 9.6}" width="7.4" height="7.6" rx="1" fill="${W}" fill-opacity=".3"/>`;
+      }
+      [32, 58, 84].forEach((y, k) => {
+        [30, 146].forEach((x, side) => {
+          s += `<rect x="${x}" y="${y}" width="28" height="20" rx="2" fill="${W}" fill-opacity=".22" stroke="${W}" stroke-opacity=".6"/>`;
+          s += `<path d="M${x + 4} ${y + 7} H${x + 24} M${x + 4} ${y + 13} H${x + 24}" stroke="${W}" stroke-opacity=".35"/>`;
+          const x0 = side ? x : x + 28, x1 = side ? 134 : 70;
+          s += `<path class="gp-bw" style="animation-delay:${((k + side * 3) * 0.17).toFixed(2)}s" d="M${x0} ${y + 10} H${x1}" stroke="#ffd8a8" stroke-width="2" stroke-dasharray="3 3"/>`;
+        });
+      });
+      return svg(s);
+    },
+    // LED 패키지 단면: 기판 위 칩의 양자 우물에서 나온 청색 광자가 형광체층과 돔 렌즈를 지나 사방으로 퍼진다.
+    // 왼쪽 위 밴드 그림에서는 전도대의 전자가 가전자대의 정공으로 떨어지며 광자 하나를 낸다.
+    led() {
+      let s = `<rect x="58" y="108" width="112" height="9" rx="2" fill="${W}" fill-opacity=".4"/>`;
+      s += `<path d="M66 108 A48 48 0 0 1 162 108 Z" fill="${W}" fill-opacity=".07" stroke="${W}" stroke-opacity=".55" stroke-width="1.2"/>`;
+      s += `<path d="M94 108 V92 Q114 84 134 92 V108 Z" fill="#fff3a3" fill-opacity=".32" stroke="#fff3a3" stroke-opacity=".6"/>`;
+      s += `<rect x="102" y="98" width="24" height="10" rx="1" fill="${W}" fill-opacity=".5"/><path d="M103 101.5 H125" stroke="#c5b8ff" stroke-width="1.6"/>`;
+      [-62, -38, -14, 10, 34, 58].forEach((a, k) => {
+        const r = (a * Math.PI) / 180, x0 = 114 + 14 * Math.sin(r), y0 = 96 - 10 * Math.cos(r), x1 = 114 + 58 * Math.sin(r), y1 = 100 - 62 * Math.cos(r);
+        s += `<path class="ld-ray" style="animation-delay:${(k * 0.18).toFixed(2)}s" d="M${x0.toFixed(1)} ${y0.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${k % 2 ? "#fff3a3" : "#c5b8ff"}" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 5"/>`;
+      });
+      s += `<path d="M16 22 H54 M16 54 H54" stroke="${W}" stroke-opacity=".7" stroke-width="1.4"/>`;
+      s += `<circle class="ld-e" cx="30" cy="22" r="3" fill="${W}"/><circle cx="30" cy="54" r="3" fill="none" stroke="${W}" stroke-width="1.2"/>`;
+      s += `<path class="ld-ph" d="M36 38 q3 -5 6 0 t6 0 t6 0" fill="none" stroke="#c5b8ff" stroke-width="1.6"/>`;
       return svg(s);
     },
     // 조리개 날개: 육각형 개구가 열리고 닫힌다
@@ -421,16 +517,6 @@
         blades += `<line x1="${(cx + 22 * Math.cos(a)).toFixed(1)}" y1="${(cy + 22 * Math.sin(a)).toFixed(1)}" x2="${(cx + 46 * Math.cos(b)).toFixed(1)}" y2="${(cy + 46 * Math.sin(b)).toFixed(1)}" stroke="${W}" stroke-opacity=".75" stroke-width="1.4"/>`;
       });
       s += `<g class="cv-iris" style="transform-origin:${cx}px ${cy}px"><polygon points="${hex}" fill="#000" fill-opacity=".35" stroke="${W}" stroke-width="1.4"/>${blades}</g>`;
-      return svg(s);
-    },
-    // 논리 게이트 회로: 신호가 선을 따라 흐른다
-    logic() {
-      const and = (x, y) => `<path d="M${x} ${y} h14 a14 14 0 0 1 0 28 h-14 z" fill="${W}" fill-opacity=".22" stroke="${W}" stroke-width="1.5"/>`;
-      const or = (x, y) => `<path d="M${x} ${y} q10 14 0 28 q24 2 34 -14 q-10 -16 -34 -14 z" fill="${W}" fill-opacity=".22" stroke="${W}" stroke-width="1.5"/>`;
-      let s = and(70, 18) + and(70, 84) + or(126, 51);
-      const wires = ["M20 24 H70", "M20 40 H70", "M20 90 H70", "M20 106 H70", "M98 32 H112 V58 H128", "M98 98 H112 V72 H128", "M160 65 H196"];
-      wires.forEach((d) => { s += `<path d="${d}" fill="none" stroke="${W}" stroke-opacity=".35" stroke-width="1.5"/><path class="cv-flow" d="${d}" fill="none" stroke="${W}" stroke-width="2" stroke-dasharray="6 14"/>`; });
-      [24, 40, 90, 106].forEach((y) => { s += `<circle cx="20" cy="${y}" r="3" fill="${W}"/>`; });
       return svg(s);
     },
     // 표준 셀 배치와 배선
@@ -786,22 +872,6 @@
       s += `<circle class="cv-pulse" cx="150" cy="22" r="13" fill="${W}" fill-opacity=".85"/><text x="150" y="26.5" text-anchor="middle" font-size="12" font-weight="700" fill="#000" fill-opacity=".55" font-family="sans-serif">AI</text>`;
       return svg(s);
     },
-    network() {
-      const N = [[28, 34], [30, 98], [74, 64], [116, 26], [118, 104], [160, 62], [186, 24], [184, 106]];
-      const L = [[0, 2], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5], [3, 4], [5, 6], [5, 7], [0, 3], [1, 4]];
-      let s = "";
-      L.forEach(([a, b], k) => {
-        const d = `M${N[a][0]} ${N[a][1]}L${N[b][0]} ${N[b][1]}`;
-        s += `<path d="${d}" stroke="${W}" stroke-opacity=".3" stroke-width="1.4"/>`;
-        if (k % 2 === 0) s += `<path class="cv-flow" style="animation-delay:-${(k * 0.15).toFixed(2)}s" d="${d}" fill="none" stroke="${W}" stroke-width="2.2" stroke-dasharray="4 12" stroke-linecap="round"/>`;
-      });
-      N.forEach(([x, y], k) => {
-        s += k === 2 || k === 5
-          ? `<rect x="${x - 9}" y="${y - 7}" width="18" height="14" rx="3" fill="${W}" fill-opacity=".85"/><path d="M${x - 5} ${y}H${x + 5}M${x} ${y - 4}V${y + 4}" stroke="#000" stroke-opacity=".35" stroke-width="1.4"/>`
-          : `<circle cx="${x}" cy="${y}" r="5.5" fill="${W}" fill-opacity=".3" stroke="${W}" stroke-width="1.4"/>`;
-      });
-      return svg(s);
-    },
     // 행렬 = 변환: 기저 벡터 î·ĵ가 기울면 격자 전체가 따라 휜다
     matrix() {
       const cx = 128, cy = 74, u = 22; let s = "", g = "";
@@ -1002,6 +1072,160 @@
       s += `<circle class="cv-pulse" cx="100" cy="84" r="4.5" fill="#ffc46b"/><line x1="100" x2="100" y1="88" y2="112" stroke="#ffc46b" stroke-dasharray="2 2"/>`;
       return svg(s);
     },
+    // 데이터베이스: B-트리 인덱스가 수백만 줄 가운데 한 줄을 찾는다. 루트에서 잎까지 세 번 내려가는 길이 빛나고,
+    // 잎의 포인터가 가리킨 표의 한 줄이 맥동한다. 잎끼리는 범위 검색에 쓰는 형제 포인터로 이어져 있다.
+    btree() {
+      const A = "#ffd08a";
+      const node = (cx, y, w, n, hot) => {
+        let g = `<rect x="${cx - w / 2}" y="${y}" width="${w}" height="11" rx="2.5" fill="${W}" fill-opacity="${hot ? 0.9 : 0.16}" stroke="${hot ? A : W}" stroke-opacity="${hot ? 1 : 0.55}" stroke-width="${hot ? 1.6 : 1}"/>`;
+        range(n - 1).forEach((i) => { const x = cx - w / 2 + ((i + 1) * w) / n; g += `<path d="M${x} ${y + 2}v7" stroke="${hot ? "#000" : W}" stroke-opacity="${hot ? 0.3 : 0.4}"/>`; });
+        return g;
+      };
+      const edge = (x1, y1, x2, y2, hot) => hot
+        ? `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${A}" stroke-width="1.8"/><path class="cv-flow" d="M${x1} ${y1}L${x2} ${y2}" stroke="#fff" stroke-width="1.8" stroke-dasharray="4 6"/>`
+        : `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${W}" stroke-opacity=".35" stroke-width="1.2"/>`;
+      const mids = [40, 100, 160], leaves = [25, 55, 85, 115, 145, 175];
+      let s = "";
+      mids.forEach((x, k) => { s += edge(86 + k * 14, 21, x, 36, k === 1); });
+      leaves.forEach((x, k) => { const p = mids[k >> 1]; s += edge(p + (k % 2 ? 8 : -8), 47, x, 60, k === 3); });
+      s += node(100, 10, 42, 3, true);
+      mids.forEach((x, k) => { s += node(x, 36, 34, 2, k === 1); });
+      leaves.forEach((x, k) => { s += node(x, 60, 24, 3, k === 3); });
+      range(5).forEach((k) => { s += `<path d="M${leaves[k] + 13} 65.5h4" stroke="${W}" stroke-opacity=".6"/><path d="M${leaves[k] + 16} 63.5l2 2-2 2" fill="none" stroke="${W}" stroke-opacity=".6"/>`; });
+      s += `<rect x="12" y="82" width="176" height="6" rx="1.5" fill="${W}" fill-opacity=".5"/>`;
+      range(5).forEach((i) => {
+        const y = 92 + i * 6.5, hot = i === 2;
+        [[12, 38], [53, 66], [122, 66]].forEach(([x, w]) => {
+          s += `<rect${hot ? ' class="cv-pulse"' : ""} x="${x}" y="${y}" width="${w}" height="4.5" rx="1" fill="${hot ? A : W}" fill-opacity="${hot ? 0.95 : (0.3 - i * 0.05).toFixed(2)}"/>`;
+        });
+      });
+      s += edge(115, 71, 115, 101, true) + `<path d="M111.5 98l3.5 4 3.5-4" fill="none" stroke="${A}" stroke-width="1.6"/>`;
+      return svg(s);
+    },
+    // 알고리즘: 왼쪽은 정렬 중인 막대 열(정렬이 끝난 오른쪽 끝, 지금 비교하며 맞바꾸는 두 막대와 그 위의 교환 화살표),
+    // 오른쪽은 작은 도로망에서 출발점부터 도착점까지 최단 경로가 밝게 이어진다. 간선의 숫자는 가중치이고 경로의 합 7이 가장 짧다.
+    algo() {
+      const A = "#ffd08a", h = [34, 18, 46, 26, 12, 40, 52, 60, 68], base = 112;
+      let s = `<path d="M8 ${base + 2}H102" stroke="${W}" stroke-opacity=".5"/>`;
+      h.forEach((v, i) => {
+        const x = 10 + i * 10, hot = i === 2 || i === 3, done = i >= 6;
+        s += `<rect${hot ? ' class="cv-pulse"' : ""} x="${x}" y="${base - v}" width="7.5" height="${v}" rx="1.5" fill="${hot ? A : W}" fill-opacity="${hot ? 0.95 : done ? 0.85 : 0.35}"/>`;
+      });
+      s += `<path d="M33.75 ${base - 52}C33.75 ${base - 62} 43.75 ${base - 62} 43.75 ${base - 52}" fill="none" stroke="${A}" stroke-width="1.5"/><path d="M41.2 ${base - 55}l2.55 3 2.55-3" fill="none" stroke="${A}" stroke-width="1.5"/>`;
+      const P = [[118, 30], [150, 18], [184, 34], [128, 70], [160, 60], [186, 92], [140, 104]];
+      const E = [[0, 1, 4, 0], [1, 2, 3, 0], [0, 3, 2, 1], [3, 4, 2, 1], [1, 4, 5, 0], [4, 2, 6, 0], [4, 5, 3, 1], [3, 6, 4, 0], [6, 5, 5, 0]];
+      E.forEach(([a, b, w, hot]) => {
+        const [x1, y1] = P[a], [x2, y2] = P[b];
+        s += hot ? `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${A}" stroke-width="2.4"/><path class="cv-flow" d="M${x1} ${y1}L${x2} ${y2}" stroke="#fff" stroke-width="2" stroke-dasharray="4 6"/>`
+          : `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${W}" stroke-opacity=".4" stroke-width="1.2"/>`;
+        s += `<text x="${(x1 + x2) / 2 + 3}" y="${(y1 + y2) / 2 - 2}" font-size="7" font-family="ui-monospace,monospace" fill="${hot ? A : W}" fill-opacity="${hot ? 1 : 0.6}">${w}</text>`;
+      });
+      P.forEach(([x, y], i) => { const end = i === 0 || i === 5, on = [0, 3, 4, 5].includes(i); s += `<circle cx="${x}" cy="${y}" r="${end ? 5 : 3.6}" fill="${on ? A : W}" fill-opacity="${on ? 1 : 0.55}" stroke="${end ? "#fff" : "none"}" stroke-width="1.4"/>`; });
+      return svg(s);
+    },
+    // 통계: 표본 하나하나가 점으로 쌓여 종 모양 분포가 되고(새 표본 하나가 막 떨어져 쌓인다), 그 위로 정규 곡선과 평균선이 겹친다.
+    // 오른쪽은 A/B 테스트: 두 집단의 평균과 95% 신뢰구간을 나란히 세우면 B의 구간이 A의 구간 위로 비켜 선다.
+    abtest() {
+      const A = "#ffd08a", n = [1, 2, 4, 7, 9, 11, 9, 7, 4, 2, 1], X = (i) => 16 + i * 10, base = 112, dy = 7.2, f = (v) => +v.toFixed(1);
+      let s = "";
+      n.forEach((c, i) => range(c).forEach((j) => {
+        const last = i === 6 && j === c - 1;
+        s += `<circle${last ? ' class="cv-drop"' : ""} cx="${X(i)}" cy="${f(base - j * dy)}" r="3" fill="${last ? A : W}" fill-opacity="${last ? 1 : 0.7}"/>`;
+      }));
+      const curve = range(57).map((k) => { const x = 10 + k * 2, z = (x - X(5)) / 21; return `${x} ${f(base + 1 - 11 * dy * Math.exp(-z * z / 2))}`; });
+      s += `<path d="M${curve.join("L")}" fill="none" stroke="${W}" stroke-width="1.6"/>`;
+      s += `<path d="M10 117H122" stroke="${W}" stroke-opacity=".6"/><path d="M${X(5)} 24V117" stroke="${A}" stroke-width="1.4" stroke-dasharray="3 3"/><path d="M${X(5) - 4} 124l4-5 4 5z" fill="${A}"/>`;
+      // A/B: 평균(점)과 신뢰구간(수염)
+      s += `<path d="M140 18V117H196" fill="none" stroke="${W}" stroke-opacity=".45"/>`;
+      [[156, 80, 14, W, "A"], [180, 44, 12, A, "B"]].forEach(([x, y, e, c, t], k) => {
+        s += `<path d="M${x} ${y - e}V${y + e}M${x - 5} ${y - e}h10M${x - 5} ${y + e}h10" stroke="${c}" stroke-width="1.8"/>`;
+        s += `<circle${k ? ' class="cv-pulse"' : ""} cx="${x}" cy="${y}" r="4.2" fill="${c}"/>`;
+        s += `<text x="${x}" y="127" text-anchor="middle" font-size="10" font-weight="700" fill="${c}" font-family="sans-serif">${t}</text>`;
+      });
+      s += `<path d="M150 66H190" stroke="${W}" stroke-opacity=".5" stroke-dasharray="2 3"/>`;
+      return svg(s);
+    },
+    // AI: 토큰마다 벡터(임베딩) 하나가 서고, 마지막 토큰이 앞 토큰들에 어텐션을 보낸다(곡선 굵기 = 가중치).
+    // 오른쪽 위 다음 토큰 확률 막대에서 가장 높은 후보가 골라져 새 토큰으로 줄 끝에 붙는다.
+    llm() {
+      const A = "#ffd08a", r = rnd(7), X = (i) => 24 + i * 28, wt = [0.3, 0.95, 0.2, 0.55], top = 56;
+      let s = "";
+      wt.forEach((w, i) => {
+        const h = 12 + (3 - i) * 9, d = `M${X(4)} ${top}C${X(4)} ${top - h} ${X(i)} ${top - h} ${X(i)} ${top}`;
+        s += `<path d="${d}" fill="none" stroke="${i === 1 ? A : W}" stroke-opacity="${(0.35 + 0.6 * w).toFixed(2)}" stroke-width="${(0.6 + 2.6 * w).toFixed(1)}" stroke-linecap="round"/>`;
+        if (i === 1) s += `<path class="cv-flow" d="${d}" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="4 8"/>`;
+      });
+      range(5).forEach((i) => {
+        const x = X(i);
+        range(6).forEach((k) => {
+          s += `<rect class="cv-pulse" style="animation-delay:${(i * 0.18 + k * 0.1).toFixed(2)}s" x="${x - 5}" y="${top + 3 + k * 6.4}" width="10" height="5" rx="1" fill="${W}" fill-opacity="${(0.25 + r() * 0.7).toFixed(2)}"/>`;
+        });
+        s += `<rect x="${x - 11}" y="100" width="22" height="13" rx="3" fill="${W}" fill-opacity=".22" stroke="${W}" stroke-opacity=".75"/><rect x="${x - 6}" y="105.5" width="${8 + (i % 3) * 2}" height="2" rx="1" fill="${W}" fill-opacity=".8"/>`;
+      });
+      // 다음 토큰 확률
+      [34, 20, 13, 7].forEach((w, k) => { s += `<rect x="152" y="${14 + k * 8.5}" width="${w}" height="6" rx="1.5" fill="${k ? W : A}" fill-opacity="${k ? 0.5 - k * 0.08 : 1}"/>`; });
+      s += `<path class="cv-flow" d="M164 52V94" stroke="${A}" stroke-width="1.6" stroke-dasharray="3 3"/><path d="M160.5 92l3.5 4 3.5-4" fill="none" stroke="${A}" stroke-width="1.6"/>`;
+      s += `<rect x="153" y="100" width="22" height="13" rx="3" fill="none" stroke="${A}" stroke-dasharray="2 2"/><g class="cv-drop"><rect x="153" y="100" width="22" height="13" rx="3" fill="${A}"/><rect x="158" y="105.5" width="10" height="2" rx="1" fill="#000" fill-opacity=".35"/></g>`;
+      return svg(s);
+    },
+    // 컴퓨터: 0과 1의 비트가 전선을 타고 칩으로 들어가 ALU에서 계산되고, 그 결과가 오른쪽 신경망으로 흘러 출력 하나를 밝힌다.
+    bits() {
+      const A = "#ffd08a", rows = ["101", "011", "110", "001", "111"], Y = (k) => 42 + k * 12;
+      let s = "";
+      rows.forEach((row, k) => {
+        [...row].forEach((b, c) => {
+          const x = 8 + c * 11, y = Y(k) - 4;
+          s += b === "1"
+            ? `<rect${(k + c) % 3 === 0 ? ` class="cv-blink" style="animation-delay:${((k + c) * 0.27).toFixed(2)}s"` : ""} x="${x}" y="${y}" width="8" height="8" rx="1.5" fill="${W}" fill-opacity=".9"/>`
+            : `<rect x="${x + 0.5}" y="${y + 0.5}" width="7" height="7" rx="1.5" fill="none" stroke="${W}" stroke-opacity=".5"/>`;
+        });
+        const d = `M42 ${Y(k)}H59`;
+        s += `<path d="${d}" stroke="${W}" stroke-opacity=".35" stroke-width="1.4"/><path class="cv-flow" style="animation-delay:-${(k * 0.2).toFixed(1)}s" d="${d}" stroke="${W}" stroke-width="1.8" stroke-dasharray="3 6"/>`;
+      });
+      // 칩: 핀, 다이, ALU
+      range(5).forEach((k) => {
+        const v = 71 + k * 11;
+        s += `<path d="M59 ${Y(k)}h5M122 ${Y(k)}h5M${v} 32v5M${v} 95v5" stroke="${W}" stroke-opacity=".75" stroke-width="1.6"/>`;
+      });
+      s += `<rect x="64" y="37" width="58" height="58" rx="4" fill="${W}" fill-opacity=".2" stroke="${W}" stroke-width="1.4"/><rect x="72" y="45" width="42" height="42" rx="2" fill="#000" fill-opacity=".2"/>`;
+      s += `<path d="M77 53H89L93 59L97 53H109L102 79H84Z" fill="${W}" fill-opacity=".9"/><path d="M83 47V53M103 47V53M93 79V85" stroke="${W}" stroke-opacity=".6" stroke-width="1.4"/>`;
+      // 신경망
+      const L = [[144, [46, 66, 86]], [166, [37, 55, 73, 91]], [188, [55, 77]]];
+      [54, 66, 78].forEach((y, k) => {
+        const d = `M127 ${y}C134 ${y} 133 ${L[0][1][k]} 139.5 ${L[0][1][k]}`;
+        s += `<path d="${d}" fill="none" stroke="${W}" stroke-opacity=".35" stroke-width="1.4"/><path class="cv-flow" d="${d}" fill="none" stroke="${W}" stroke-width="1.8" stroke-dasharray="3 6"/>`;
+      });
+      [0, 1].forEach((l) => L[l][1].forEach((a) => L[l + 1][1].forEach((b) => { s += `<path d="M${L[l][0]} ${a}L${L[l + 1][0]} ${b}" stroke="${W}" stroke-opacity=".28"/>`; })));
+      L.forEach(([x, ys], l) => ys.forEach((y, k) => {
+        const hot = l === 2 && k === 0;
+        s += `<circle${l === 1 || hot ? ` class="cv-pulse" style="animation-delay:${(k * 0.25 + l * 0.4).toFixed(2)}s"` : ""} cx="${x}" cy="${y}" r="${l === 1 ? 4 : 4.5}" fill="${hot ? A : W}" fill-opacity="${hot ? 1 : 0.4}" stroke="${hot ? A : W}" stroke-width="1.3"/>`;
+      }));
+      return svg(s);
+    },
+    // 네트워크: 노트북에서 떠난 패킷(헤더 두 겹 + 데이터)이 라우터를 한 홉씩 건너 지구 반대편 서버에 닿는다.
+    // 경로는 지구 위로 그은 항로이고, 서버는 도착을 알리듯 핑을 낸다.
+    packet() {
+      const A = "#ffd08a", cx = 100, cy = 76, R = 42, route = "M30 92C50 14 150 6 174 84", f = (v) => +v.toFixed(1);
+      const at = (t) => { const u = 1 - t; return [[30, 92], [50, 14], [150, 6], [174, 84]].reduce((p, [x, y], i) => { const c = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3][i]; return [p[0] + c * x, p[1] + c * y]; }, [0, 0]); };
+      let s = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${W}" fill-opacity=".1" stroke="${W}" stroke-opacity=".55" stroke-width="1.2"/>`;
+      [0.38, 0.78].forEach((k) => { s += `<ellipse cx="${cx}" cy="${cy}" rx="${f(R * k)}" ry="${R}" fill="none" stroke="${W}" stroke-opacity=".25"/>`; });
+      s += `<path d="M${cx} ${cy - R}V${cy + R}" stroke="${W}" stroke-opacity=".25"/>`;
+      [-30, -15, 0, 15, 30].forEach((d) => { const h = f(Math.sqrt(R * R - d * d)); s += `<path d="M${cx - h} ${cy + d}H${f(cx + h)}" stroke="${W}" stroke-opacity=".25"/>`; });
+      s += `<path d="${route}" fill="none" stroke="${W}" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="3 3"/>`;
+      // 출발지 노트북과 도착지 서버
+      s += `<rect x="16" y="94" width="26" height="16" rx="1.5" fill="${W}" fill-opacity=".25" stroke="${W}" stroke-width="1.3"/><path d="M11 112H47L44 117H14Z" fill="${W}" fill-opacity=".85"/>`;
+      s += `<circle class="cv-ping" style="transform-box:fill-box;transform-origin:center" cx="179" cy="104" r="15" fill="none" stroke="${A}" stroke-width="1.4"/>`;
+      s += `<rect x="166" y="88" width="26" height="32" rx="2" fill="${W}" fill-opacity=".22" stroke="${W}" stroke-width="1.3"/>`;
+      range(3).forEach((k) => { const y = 93 + k * 9.5; s += `<path d="M170 ${y + 3}H182" stroke="${W}" stroke-opacity=".6" stroke-width="1.4"/><circle class="cv-blink" style="animation-delay:${(k * 0.4).toFixed(1)}s" cx="187" cy="${y + 3}" r="1.6" fill="#9be7ff"/>`; });
+      // 라우터 홉
+      [0.22, 0.5, 0.78].forEach((t) => {
+        const [x, y] = at(t).map(f);
+        s += `<rect x="${f(x - 7)}" y="${f(y - 5)}" width="14" height="10" rx="2.5" fill="${W}" fill-opacity=".9"/><path d="M${f(x - 4)} ${y}H${f(x + 4)}M${x} ${f(y - 3)}V${f(y + 3)}" stroke="#000" stroke-opacity=".35" stroke-width="1.3"/>`;
+      });
+      // 패킷: 이더넷·IP 헤더 두 겹 + 데이터
+      s += `<g class="sc-fly" style="offset-path:path('${route}');animation-duration:3.2s"><rect x="-9" y="-5.5" width="18" height="11" rx="1.5" fill="${W}"/><rect x="-9" y="-5.5" width="4" height="11" rx="1" fill="${A}"/><rect x="-5" y="-5.5" width="4" height="11" fill="#ffb347"/></g>`;
+      return svg(s);
+    },
     grid() {
       let s = "";
       range(4).forEach((j) => range(8).forEach((i) => { s += `<rect x="${36 + i * 20}" y="${14 + j * 26}" width="16" height="22" rx="2" fill="${W}" fill-opacity=".2" stroke="${W}" stroke-opacity=".4"/>`; }));
@@ -1105,10 +1329,16 @@
       `<path d="M104 104h88" stroke="${W}" stroke-width="2" stroke-opacity=".7"/><rect x="146" y="48" width="7" height="56" fill="${W}" fill-opacity=".55"/>` +
       `<polyline points="${pts((x) => 82 - 26 * Math.exp(-((x - 124) ** 2) / 70) * Math.cos((x - 124) / 2.6), 104, 144, 1.5)}" fill="none" stroke="${W}" stroke-width="2.4"/>` +
       `<polyline class="sc-pulse" points="${pts((x) => 82 - 13 * Math.exp(-((x - 174) ** 2) / 60) * Math.cos((x - 174) / 2.6), 156, 194, 1.5)}" fill="none" stroke="${W}" stroke-width="2"/>`),
+    // 전원·저항·인덕터·커패시터를 잇는 고리를 따라 도는 전류(점들)
+    "circuit-theory": () => svg(
+      `<path d="M30 46V30h40l4-8 8 16 8-16 8 16 8-16 4 8h52v28M158 58h24M158 67h24M170 67v33h-36a6 6 0 0 0-12 0a6 6 0 0 0-12 0a6 6 0 0 0-12 0a6 6 0 0 0-12 0H30V82" fill="none" stroke="${W}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` +
+      `<circle cx="30" cy="64" r="17" fill="none" stroke="${W}" stroke-width="2.4"/><path d="M19 64q5.5-11 11 0t11 0" fill="none" stroke="${W}" stroke-width="2"/>` +
+      Array.from({ length: 8 }, (_, i) => `<circle class="sc-fly" style="offset-path:path('M30 30H170V100H30Z');animation-duration:4.8s;animation-timing-function:linear;animation-delay:-${(i * 0.6).toFixed(1)}s" r="3.4" fill="${W}" fill-opacity=".9"/>`).join("") +
+      `<text x="96" y="62" fill="${W}" fill-opacity=".8" font-size="15" font-style="italic" font-family="serif" text-anchor="middle">I</text><path d="M84 66h24M102 62l6 4-6 4" fill="none" stroke="${W}" stroke-width="1.6" stroke-opacity=".7"/>`),
   };
   Object.assign(M, SCI);
 
-  // MathBooks covers (math-books), MIT: linear, calculus, ode, numerical.
+  // MathBooks covers (math-books), MIT: linear, calculus, ode, numerical, random.
   const poly = (f, x0, x1, step = 2) => { const out = []; for (let x = x0; x <= x1 + 1e-9; x += step) out.push(`${+x.toFixed(1)},${+f(x).toFixed(1)}`); return out; };
   const MATH = {
     linear() {
@@ -1176,6 +1406,22 @@
       s += `<text x="${X(Math.SQRT2) - 10}" y="${Y(0) + 15}" fill="${W}" font-size="10" font-family="monospace">√2</text>`;
       s += `<text x="${X(xs[0]) - 8}" y="${Y(0) + 15}" fill="${W}" fill-opacity=".8" font-size="9" font-family="monospace">x₀</text>`;
       s += `<text x="${X(0.8) + 6}" y="20" fill="${W}" fill-opacity=".85" font-size="10" font-family="monospace">x−f/f′</text>`;
+      return svg(s);
+    },
+    random() {
+      // 브라운 운동의 부채꼴: 한 점에서 출발한 표본 경로들이 ±2√t 포물선 안에 퍼진다. 노란 경로 하나를 점이 따라간다.
+      const x0 = 22, y0 = 65, n = 84, dx = 2, k = 25;
+      const walk = (seed) => { let s = seed, b = 0; const u = () => (s = (s * 16807) % 2147483647) / 2147483647, out = [[x0, y0]]; for (let i = 1; i <= n; i++) { b += Math.sqrt(1 / n) * Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()); out.push([x0 + i * dx, y0 - k * b]); } return out; };
+      const d = (p) => "M" + p.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join("L");
+      const env = (sg) => d(range(43).map((i) => [x0 + i * 4, y0 - sg * 2 * k * Math.sqrt(i / 42)]));
+      let s = `<path d="M${x0} 12V118M${x0} ${y0}H194" stroke="${W}" stroke-opacity=".4"/>`;
+      s += `<path d="${env(1)}M${x0} ${y0}${env(-1).slice(1).replace(/^[^L]*/, "")}" fill="none" stroke="${W}" stroke-opacity=".6" stroke-dasharray="4 3"/>`;
+      [5, 23, 71, 104, 222, 317].forEach((q) => { s += `<path d="${d(walk(q * 7919))}" fill="none" stroke="${W}" stroke-opacity=".38" stroke-width="1.2" stroke-linejoin="round"/>`; });
+      const main = d(walk(221732));
+      s += `<path d="${main}" fill="none" stroke="#ffd43b" stroke-opacity=".3" stroke-width="1.6"/>`;
+      s += `<path class="mt-trace" style="animation-delay:-4.6s" pathLength="1" stroke-dasharray="1" d="${main}" fill="none" stroke="#ffd43b" stroke-width="2.2" stroke-linejoin="round"/>`;
+      s += `<circle cx="${x0}" cy="${y0}" r="2.6" fill="${W}"/><circle class="mt-ride" style="offset-path:path('${main}');animation-delay:-4.6s" r="3.4" fill="#ffd43b"/>`;
+      s += `<text x="30" y="24" fill="${W}" font-size="10" font-family="monospace">±2√t</text>`;
       return svg(s);
     },
   };

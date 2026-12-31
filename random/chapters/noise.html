@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>백색잡음·열잡음·1/f 잡음·협대역 잡음: 레일리·라이스 포락선과 잡음 지수 · RandomBook</title>
+<meta name="description" content="백색잡음의 정의와 표본화, 열잡음 4kTR과 −174 dBm/Hz, 산탄 잡음, 1/f와 갈색 잡음, 협대역 잡음의 I·Q 표현, 레일리·라이스 포락선, 잡음 지수와 프리스 공식, 양자화 잡음, 오경보 문턱까지 시뮬레이터로 배운다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .ns-cap { padding: 7px 12px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); }
+  .ns-cap b { color: var(--accent); font-weight: 700; }
+  .ns-cap i { color: var(--accent-2); font-style: normal; font-weight: 700; }
+  .ns-cap u { color: var(--text); text-decoration: none; font-weight: 700; }
+  .ns-row { border-top: 1px solid var(--border); }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="noise">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 09</div>
+    <h1 data-no-glossary>백색·유색·협대역 잡음</h1>
+    <p class="definition"><dfn>백색잡음</dfn><span class="en">(white noise)</span>이란 전력스펙트럼밀도가 모든 주파수에서 같은 랜덤 신호입니다. 밀도가 주파수에 따라 달라지면 유색 잡음, 반송파 둘레의 좁은 대역에만 있으면 협대역 잡음이라 부르며, 실제 회로와 수신기의 잡음은 이 세 모형으로 대부분 설명됩니다.</p>
+    <p class="lead"><a href="psd.html">6장</a>에서 PSD라는 자를 만들었고 <a href="lti-response.html">8장</a>에서 필터가 그 자를 어떻게 바꾸는지 보았습니다. 이제 실제로 만나는 잡음을 이 자로 잽니다. 잡음은 어디서 오고(열, 전자의 낱알, 반올림), 얼마나 크며, 수신기에 들어온 뒤에는 어떤 모양일까요? 계산기 하나로 답할 수 있을 만큼 공식은 짧지만, 2배와 3 dB를 어디에 붙이는지에서 틀리기 쉽습니다. 이 장은 그 자리를 하나씩 짚고, 마지막에 잡음만 있을 때 "신호가 있다"고 잘못 외칠 확률까지 계산합니다.</p>
+    <ul class="objectives">
+      <li>백색잡음을 정의하고, 전력이 무한한데도 쓸 수 있는 까닭과 대역 제한 뒤의 분산 \(N_0W\)를 설명한다.</li>
+      <li>저항의 열잡음 전압, 가용 전력 \(kTB\), 산탄 잡음 전류를 계산하고 −174 dBm/Hz의 뜻을 말한다.</li>
+      <li>log–log PSD의 기울기로 흰색·분홍·갈색 잡음을 구별하고, 꺾임 주파수가 있는 잡음의 전체 전력을 적분한다.</li>
+      <li>협대역 잡음을 \(N_I\cos-N_Q\sin\)으로 쓰고 \(N_I,N_Q\)의 PSD와 분산을 구한다.</li>
+      <li>포락선의 레일리·라이스 분포를 유도하고, 오경보 확률 \(e^{-\gamma^2/2\sigma^2}\)로 문턱을 정한다.</li>
+      <li>잡음 지수와 프리스 공식으로 수신 감도를, \(6.02b+1.76\) dB로 ADC의 비트 수를 정한다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>휴대전화 수신기</b></div>
+      <div class="o-body"><p>기지국에서 멀어지면 휴대전화가 받는 전력은 1조분의 1 와트보다도 작아집니다. 증폭기를 더 달면 되지 않을까요? 안 됩니다. 안테나에는 신호와 함께 절대온도에 비례하는 <b>열잡음</b>이 들어오고, 증폭기는 둘을 똑같이 키운 뒤 자기 잡음까지 얹기 때문입니다. 상온(290 K)에서 그 바닥은 1 Hz마다 −174 dBm입니다. 회로를 아무리 잘 만들어도 상온의 안테나를 쓰는 한 내려갈 수 없는 선입니다.</p>
+        <p>통신 규격의 수신 감도, 전파망원경의 냉각 장치, 수신기 맨 앞에 저잡음 증폭기를 두는 배치는 모두 이 숫자 하나에서 출발한 계산의 결과입니다.</p>
+        <div class="o-chain"><span>약한 신호</span><i>→</i><span>증폭해도 잡음이 함께 커짐</span><i>→</i><span class="tool">잡음 전력 = kTB × F</span><i>→</i><span>감도·대역폭·증폭기 순서 설계</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="white">
+    <h2>백색잡음: 모든 주파수에 고르게</h2>
+    <div class="problem"><strong>앞의 값이 뒤의 값에 아무 말도 하지 않는 신호</strong>
+      <p>라디오의 채널 사이에서 나는 "쏴" 소리를 확대해 보면, 확대할수록 더 빠른 떨림이 나타납니다. 아무리 가까운 두 순간이라도 서로 관계가 없는 신호가 있다면 그 자기상관은 어떤 모양이고, 그런 신호가 정말 존재할 수 있을까요?</p></div>
+    <div class="callout deep"><strong>정의 9.1 (백색잡음)</strong> 평균이 0이고 PSD가 상수인 과정을 <span class="term">백색잡음</span>이라 한다.
+      <div class="formula">$$S_N(f)=\frac{N_0}{2}\quad(\text{모든 }f)\ \longleftrightarrow\ R_N(\tau)=\frac{N_0}{2}\,\delta(\tau).$$</div>
+      표본들이 가우시안이기도 하면 백색 가우시안 잡음, 신호에 더해지면 AWGN<span class="en">(additive white Gaussian noise)</span>이라 한다. 이산 시간에서는 평균 0, 분산 \(\sigma^2\)인 무상관 수열이고 \(S(\nu)=\sigma^2\)이다.</div>
+    <p>이름은 여러 색의 빛이 고르게 섞인 흰빛에서 왔습니다. \(N_0/2\)로 쓰는 것은 양의 주파수만 세는 한쪽 밀도를 \(N_0\)라 부르기 위해서입니다(<a href="psd.html#units">6장</a>).</p>
+    <p>정의를 곧이곧대로 받아들이면 곤란해집니다. 전체 전력 \(\int_{-\infty}^{\infty}\frac{N_0}{2}df\)가 <b>무한대</b>이기 때문입니다. 한 점의 값 \(N(t)\)의 분산이 무한하므로 파형을 그릴 수도 없습니다. 그래서 연속 시간의 백색잡음은 실제 신호가 아니라 델타 함수와 같은 <b>계산용 이상화</b>입니다. 델타가 적분 안에서만 뜻을 갖듯이, 백색잡음은 필터를 지난 뒤에만 뜻을 갖습니다. 필터를 지나면 전력은 \(\frac{N_0}{2}\int\lvert H\rvert^2df\)로 유한합니다(<a href="lti-response.html#white-rc">8장</a>).</p>
+    <p>그래도 쓸모가 있는 까닭은 간단합니다. 우리가 관심 두는 대역 안에서 PSD가 평평하기만 하면, 대역 밖이 어떻든 출력이 같습니다. 실제 열잡음은 수 THz에 이르러서야 양자 효과로 줄어듭니다. 100 GHz에서도 평평한 값의 99.2%이니, 전자 회로에서는 백색으로 보아도 아무 문제가 없습니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 214" role="img" aria-label="로그 주파수 축에서 열잡음은 THz 근처까지 평평하고, 관심 대역은 그 안의 일부라는 그림">
+        <rect x="8" y="8" width="784" height="198" rx="10" class="f-surface"/>
+        <line x1="70" y1="160" x2="760" y2="160" class="s-axis"/><line x1="70" y1="170" x2="70" y2="36" class="s-axis"/>
+        <rect x="256" y="52" width="248" height="108" class="f-acc-soft"/><text x="380" y="126" text-anchor="middle" class="t">회로가 보는 띠: 백색과 같다</text><path d="M70.0 70.0 L72.5 70.0 L75.0 70.0 L77.4 70.0 L79.9 70.0 L82.4 70.0 L84.9 70.0 L87.4 70.0 L89.8 70.0 L92.3 70.0 L94.8 70.0 L97.3 70.0 L99.8 70.0 L102.2 70.0 L104.7 70.0 L107.2 70.0 L109.7 70.0 L112.2 70.0 L114.6 70.0 L117.1 70.0 L119.6 70.0 L122.1 70.0 L124.6 70.0 L127.0 70.0 L129.5 70.0 L132.0 70.0 L134.5 70.0 L137.0 70.0 L139.4 70.0 L141.9 70.0 L144.4 70.0 L146.9 70.0 L149.4 70.0 L151.8 70.0 L154.3 70.0 L156.8 70.0 L159.3 70.0 L161.8 70.0 L164.2 70.0 L166.7 70.0 L169.2 70.0 L171.7 70.0 L174.2 70.0 L176.6 70.0 L179.1 70.0 L181.6 70.0 L184.1 70.0 L186.6 70.0 L189.0 70.0 L191.5 70.0 L194.0 70.0 L196.5 70.0 L199.0 70.0 L201.4 70.0 L203.9 70.0 L206.4 70.0 L208.9 70.0 L211.4 70.0 L213.8 70.0 L216.3 70.0 L218.8 70.0 L221.3 70.0 L223.8 70.0 L226.2 70.0 L228.7 70.0 L231.2 70.0 L233.7 70.0 L236.2 70.0 L238.6 70.0 L241.1 70.0 L243.6 70.0 L246.1 70.0 L248.6 70.0 L251.0 70.0 L253.5 70.0 L256.0 70.0 L258.5 70.0 L261.0 70.0 L263.4 70.0 L265.9 70.0 L268.4 70.0 L270.9 70.0 L273.4 70.0 L275.8 70.0 L278.3 70.0 L280.8 70.0 L283.3 70.0 L285.8 70.0 L288.2 70.0 L290.7 70.0 L293.2 70.0 L295.7 70.0 L298.2 70.0 L300.6 70.0 L303.1 70.0 L305.6 70.0 L308.1 70.0 L310.6 70.0 L313.0 70.0 L315.5 70.0 L318.0 70.0 L320.5 70.0 L323.0 70.0 L325.4 70.0 L327.9 70.0 L330.4 70.0 L332.9 70.0 L335.4 70.0 L337.8 70.0 L340.3 70.0 L342.8 70.0 L345.3 70.0 L347.8 70.0 L350.2 70.0 L352.7 70.0 L355.2 70.0 L357.7 70.0 L360.2 70.0 L362.6 70.0 L365.1 70.0 L367.6 70.0 L370.1 70.0 L372.6 70.0 L375.0 70.0 L377.5 70.0 L380.0 70.0 L382.5 70.0 L385.0 70.0 L387.4 70.0 L389.9 70.0 L392.4 70.0 L394.9 70.0 L397.4 70.0 L399.8 70.0 L402.3 70.0 L404.8 70.0 L407.3 70.0 L409.8 70.0 L412.2 70.0 L414.7 70.0 L417.2 70.0 L419.7 70.0 L422.2 70.0 L424.6 70.0 L427.1 70.0 L429.6 70.0 L432.1 70.0 L434.6 70.0 L437.0 70.0 L439.5 70.0 L442.0 70.0 L444.5 70.0 L447.0 70.0 L449.4 70.0 L451.9 70.0 L454.4 70.0 L456.9 70.0 L459.4 70.0 L461.8 70.0 L464.3 70.0 L466.8 70.0 L469.3 70.0 L471.8 70.0 L474.2 70.0 L476.7 70.0 L479.2 70.0 L481.7 70.0 L484.2 70.0 L486.6 70.0 L489.1 70.0 L491.6 70.0 L494.1 70.0 L496.6 70.0 L499.0 70.0 L501.5 70.0 L504.0 70.0 L506.5 70.0 L509.0 70.0 L511.4 70.0 L513.9 70.0 L516.4 70.0 L518.9 70.0 L521.4 70.0 L523.8 70.0 L526.3 70.0 L528.8 70.0 L531.3 70.0 L533.8 70.0 L536.2 70.1 L538.7 70.1 L541.2 70.1 L543.7 70.1 L546.2 70.1 L548.6 70.1 L551.1 70.1 L553.6 70.1 L556.1 70.1 L558.6 70.1 L561.0 70.1 L563.5 70.1 L566.0 70.2 L568.5 70.2 L571.0 70.2 L573.4 70.2 L575.9 70.2 L578.4 70.2 L580.9 70.3 L583.4 70.3 L585.8 70.3 L588.3 70.3 L590.8 70.4 L593.3 70.4 L595.8 70.5 L598.2 70.5 L600.7 70.6 L603.2 70.6 L605.7 70.7 L608.2 70.7 L610.6 70.8 L613.1 70.9 L615.6 71.0 L618.1 71.1 L620.6 71.2 L623.0 71.3 L625.5 71.4 L628.0 71.5 L630.5 71.7 L633.0 71.8 L635.4 72.0 L637.9 72.2 L640.4 72.4 L642.9 72.7 L645.4 73.0 L647.8 73.2 L650.3 73.6 L652.8 73.9 L655.3 74.3 L657.8 74.7 L660.2 75.2 L662.7 75.8 L665.2 76.3 L667.7 77.0 L670.2 77.7 L672.6 78.5 L675.1 79.4 L677.6 80.3 L680.1 81.4 L682.6 82.6 L685.0 84.0 L687.5 85.5 L690.0 87.1 L692.5 89.0 L695.0 91.1 L697.4 93.4 L699.9 96.0 L702.4 98.9 L704.9 102.1 L707.4 105.8 L709.8 109.9 L712.3 114.4 L714.8 119.5 L717.3 125.3 L719.8 131.7 L722.2 138.9" fill="none" class="s-acc" style="stroke-width:2.8"/><line x1="70" y1="160" x2="70" y2="165" class="s-axis"/><text x="70" y="182" text-anchor="middle" class="t-mono">1 kHz</text><line x1="256" y1="160" x2="256" y2="165" class="s-axis"/><text x="256" y="182" text-anchor="middle" class="t-mono">1 MHz</text><line x1="442" y1="160" x2="442" y2="165" class="s-axis"/><text x="442" y="182" text-anchor="middle" class="t-mono">1 GHz</text><line x1="628" y1="160" x2="628" y2="165" class="s-axis"/><text x="628" y="182" text-anchor="middle" class="t-mono">1 THz</text><line x1="676.4242901945101" y1="160" x2="676.4242901945101" y2="60" style="stroke:var(--accent-2);stroke-dasharray:4 4"/><text x="682.4242901945101" y="58" class="t" style="fill:var(--accent-2)">hf = kT</text><text x="760" y="182" text-anchor="middle" class="t-mono">f</text>
+        <text x="78" y="40" class="t">PSD (로그 눈금)</text>
+      </svg>
+      <figcaption><b>그림 9-1.</b> 290 K 열잡음의 실제 모양. 양자 효과를 넣어도 hf ≪ kT(약 6 THz)인 범위에서는 평평하다. 회로가 보는 띠 안에서는 백색잡음과 구별할 수 없다.</figcaption>
+    </figure>
+    <div class="callout warn"><strong>백색 ≠ 가우시안 ≠ 독립.</strong> 백색은 <b>상관</b>에 관한 말이고 가우시안은 <b>분포</b>에 관한 말입니다. 동전 던지기 ±1 수열은 백색이지만 가우시안이 아닙니다. 무상관이라고 독립인 것도 아닙니다. 둘이 겹쳐 백색 가우시안이면 비로소 표본들이 서로 독립입니다. 자세한 예는 <a href="non-gaussian.html#white-not-independent">17장</a>에 있습니다.</div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="sampled">
+    <h2>표본화한 백색잡음</h2>
+    <p>백색잡음을 컴퓨터로 옮기려면 먼저 대역을 잘라야 합니다. \(\lvert f\rvert\le W\)만 남기는 이상적 저역 통과를 지나면 PSD가 폭 \(2W\), 높이 \(N_0/2\)인 네모가 되고, 네모의 역변환은 sinc입니다.</p>
+    <div class="callout deep"><strong>정리 9.2 (대역 제한 백색잡음과 표본)</strong> 백색잡음을 \(\lvert f\rvert\le W\)로 제한한 \(N_W(t)\)에 대해
+      <div class="formula">$$E[N_W^2]=N_0W,\qquad R(\tau)=N_0W\operatorname{sinc}(2W\tau).$$</div>
+      간격 \(T_s=\frac{1}{2W}\)로 뽑은 표본 \(N_W(nT_s)\)는 분산 \(\sigma^2=N_0W\)인 <b>무상관</b> 수열이다. 가우시안이면 독립이다.
+      <p style="margin:8px 0 0"><b>증명.</b> 넓이는 \(\frac{N_0}{2}\cdot2W\). \(R(\tau)=\int_{-W}^{W}\frac{N_0}{2}e^{j2\pi f\tau}df=N_0W\operatorname{sinc}(2W\tau)\). \(\tau=kT_s=\frac{k}{2W}\)에서 \(\operatorname{sinc}(k)=0\) (\(k\ne0\)). ∎</p></div>
+    <p>이 정리가 시뮬레이션의 레시피입니다. 표본화 주파수 \(f_s=2W\)로 양쪽 밀도 \(N_0/2\)인 백색잡음을 흉내 내려면 분산이 \(\sigma^2=\frac{N_0}{2}f_s\)인 독립 정규 난수를 뽑으면 됩니다. <b>\(f_s\)를 두 배로 하면 분산도 두 배로</b> 해야 같은 잡음입니다. 이것을 잊고 분산을 고정하면 표본화 주파수를 바꿀 때마다 잡음이 달라집니다.</p>
+    <div class="callout"><strong>예제 9.1 (표본 간격과 상관)</strong> \(N_0=2\times10^{-6}\) V²/Hz, \(W=50\) kHz.
+      <ol>
+        <li>분산 \(N_0W=0.1\) V², 표준편차 0.316 V.</li>
+        <li>간격 \(1/(2W)=10\) µs로 뽑으면 무상관이다.</li>
+        <li>두 배 빠르게 5 µs로 뽑으면 이웃 표본의 상관 계수는 \(\operatorname{sinc}(0.5)=0.637\). 표본 수는 두 배지만 새 정보는 늘지 않는다. 길이 \(T\)의 기록에는 독립 표본이 약 \(2WT\)개뿐이다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-ns-white">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>대역폭과 상관: 잡음을 얼마나 촘촘히 뽑을까</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ns-cap">대역 제한 잡음 (<b>청록</b>)과 간격 Δt의 표본 (<i>점</i>). 가로 ms</div>
+          <canvas id="ns-cv-wh-x"></canvas>
+          <div class="split ns-row">
+            <div><div class="ns-cap">자기상관: 이론 (<b>선</b>), 측정 (<i>점</i>). 가로 τ (ms)</div><canvas id="ns-cv-wh-r"></canvas></div>
+            <div><div class="ns-cap">이웃 표본의 짝 (x(t), x(t + Δt))</div><canvas id="ns-cv-wh-s"></canvas></div>
+          </div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>대역폭 W <output id="ns-wh-w-out"></output></span><input type="range" id="ns-wh-w" min="25" max="400" step="5" value="100"></label>
+          <label class="ctrl"><span>표본 간격 Δt <output id="ns-wh-d-out"></output></span><input type="range" id="ns-wh-d" min="0.5" max="20" step="0.5" value="2"></label>
+          <div class="btn-row"><button class="btn" id="ns-wh-ny">Δt = 1/(2W)</button><button class="btn primary" id="ns-wh-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">분산: 이론 N₀W / 측정</span><span class="v" id="ns-wh-o1">—</span></div>
+        <div class="stat"><span class="k">상관 계수: 이론 / 측정</span><span class="v" id="ns-wh-o2">—</span></div>
+        <div class="stat"><span class="k">1/(2W)</span><span class="v" id="ns-wh-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① W를 두 배로 하면 분산이 두 배가 되고 파형이 더 빨라집니다. 대역을 넓힐수록 전력이 끝없이 커집니다. ② 'Δt = 1/(2W)'를 누르면 산점도가 둥근 구름이 됩니다(무상관). 간격을 더 줄이면 대각선으로 길쭉해집니다. ③ 간격을 1/(2W)의 1.5배쯤으로 두면 상관이 음수가 되어 구름이 반대로 기웁니다. 모델: N₀ = 0.01 V²/Hz, 백색 가우시안 수열(f<sub>s</sub> = 2 kHz, 8.2초)을 이상적 필터로 제한.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="thermal">
+    <h2>열잡음과 산탄 잡음</h2>
+    <div class="problem"><strong>아무것도 연결하지 않은 저항</strong>
+      <p>전원도 신호도 없는 저항 양 끝에 감도 높은 전압계를 대면 0이 아니라 가늘게 떨리는 전압이 보입니다. 저항 속 전자들이 열로 쉴 새 없이 움직이기 때문입니다. 1928년 벨 연구소의 존슨<span class="en">(John B. Johnson)</span>이 재고 나이퀴스트<span class="en">(Harry Nyquist)</span>가 이론으로 설명했습니다. 놀랍게도 그 크기는 저항의 재료나 모양과 무관하고 저항값과 온도에만 달려 있습니다.</p></div>
+    <div class="callout deep"><strong>정리 9.3 (열잡음과 산탄 잡음)</strong> 볼츠만 상수 \(k=1.381\times10^{-23}\) J/K, 기본 전하 \(q=1.602\times10^{-19}\) C일 때
+      <ol>
+        <li><b>열잡음 전압:</b> 온도 \(T\)의 저항 \(R\)의 개방 전압은 한쪽 PSD \(4kTR\)(양쪽 \(2kTR\))인 백색잡음이다. 대역 \(B\)의 실효값은 \(V_n=\sqrt{4kTRB}\).</li>
+        <li><b>가용 잡음 전력:</b> 같은 크기의 부하에 넘겨줄 수 있는 전력은 \(P=\dfrac{V_n^2}{4R}=kTB\). <b>저항값과 무관하다.</b></li>
+        <li><b>산탄 잡음 전류:</b> 전하가 장벽을 하나씩 제각각 넘는 평균 전류 \(I\)에는 한쪽 PSD \(2qI\)인 백색잡음이 실린다. 대역 \(B\)의 실효값은 \(I_n=\sqrt{2qIB}\).</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>이유.</b> 2: 내부 저항 \(R\), 전압 \(V_n\)인 전원에 부하 \(R\)을 달면 부하 전압이 \(V_n/2\)이므로 \((V_n/2)^2/R\). 1의 \(4kTR\)은 두 저항을 이었을 때 온도가 같으면 에너지가 어느 쪽으로도 흐르지 않아야 한다는 열평형에서 나온다. 3은 포아송 과정에서 유도하며 <a href="poisson.html#shot-noise">12장</a>에서 증명한다. ∎</p></div>
+    <p>2번에 \(T=290\) K를 넣으면 무선 통신에서 가장 자주 쓰는 숫자가 나옵니다.</p>
+    <div class="formula">$$kT=1.381\times10^{-23}\times290=4.00\times10^{-21}\ \text{W/Hz}=-174\ \text{dBm/Hz},\qquad P=-174+10\log_{10}B\ \text{[dBm]}.$$
+      <div class="where">\(kT\)는 양의 주파수만 센 <b>한쪽</b> 밀도, 곧 \(N_0\)다. 양쪽 밀도 \(N_0/2=kT/2\)는 −177 dBm/Hz다.</div></div>
+    <div class="callout"><strong>예제 9.2 (자주 쓰는 값)</strong> \(T=290\) K.
+      <ol>
+        <li>1 kΩ: \(\sqrt{4kTR}=4.00\) nV/√Hz. 외워 두면 편하다. 저항이 100배면 10배다. 50 Ω은 0.895 nV/√Hz.</li>
+        <li>10 kΩ 센서의 20 kHz 대역 잡음: \(\sqrt{4kT\cdot10^4\cdot2\times10^4}=1.79\) µV rms.</li>
+        <li>대역 20 MHz 수신기 입력의 열잡음 전력: \(-174+73.0=-101\) dBm.</li>
+        <li>1 mA 다이오드 전류의 산탄 잡음: \(\sqrt{2qI}=17.9\) pA/√Hz. 1 MHz 대역에서 17.9 nA rms로 평균의 5만분의 1쯤이다.</li>
+      </ol></div>
+    <p>둘 중 무엇이 이기는지도 알아 둡시다. 저항 \(R\)에 산탄 잡음을 지닌 전류 \(I\)가 흐를 때 두 전류 잡음 \(4kT/R\)와 \(2qI\)가 같아지는 것은 \(IR=2kT/q\approx50\) mV일 때입니다. 저항에 걸린 전압이 50 mV보다 크면 산탄 잡음이 큽니다. 빛을 전류로 바꾸는 포토다이오드 회로에서 부하 저항을 키우는 까닭입니다.</p>
+
+    <div class="sim" id="sim-ns-thermal">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>열잡음·산탄 잡음 계산기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ns-cap">대역폭 B에 따른 열잡음 전압 √(4kTRB): 고른 저항 (<b>굵은 선</b>), 50 Ω·1 kΩ·1 MΩ (회색). 로그 눈금, 세로 µV</div>
+          <canvas id="ns-cv-th-v"></canvas>
+          <div class="ns-cap ns-row">전류 I에 따른 전류 잡음: 산탄 √(2qI) (<i>주황</i>), 이 저항의 열잡음 √(4kT/R) (<b>청록</b>). 세로 pA/√Hz</div>
+          <canvas id="ns-cv-th-i"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>저항 R <output id="ns-th-r-out"></output></span><input type="range" id="ns-th-r" min="1" max="7" step="0.05" value="3"></label>
+          <label class="ctrl"><span>온도 T <output id="ns-th-t-out"></output></span><input type="range" id="ns-th-t" min="4" max="400" step="1" value="290"></label>
+          <label class="ctrl"><span>대역폭 B <output id="ns-th-b-out"></output></span><input type="range" id="ns-th-b" min="0" max="9" step="0.05" value="4.3"></label>
+          <label class="ctrl"><span>전류 I <output id="ns-th-i-out"></output></span><input type="range" id="ns-th-i" min="-9" max="-2" step="0.05" value="-4"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">전압 밀도 √(4kTR)</span><span class="v" id="ns-th-o1">—</span></div>
+        <div class="stat"><span class="k">대역 B의 전압 (rms)</span><span class="v" id="ns-th-o2">—</span></div>
+        <div class="stat"><span class="k">가용 전력 kTB</span><span class="v" id="ns-th-o3">—</span></div>
+        <div class="stat"><span class="k">IR과 2kT/q</span><span class="v" id="ns-th-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① R을 1 kΩ에서 100 kΩ으로 바꾸면 전압은 10배가 되지만 가용 전력 kTB는 꿈쩍하지 않습니다. ② 온도를 290 K에서 4 K로 내리면 전압은 약 8.5분의 1, 전력은 18.6 dB 줄어듭니다. 전파망원경의 앞단을 냉각하는 까닭입니다. ③ I를 올려 IR이 2kT/q를 넘으면 아래 그래프에서 주황 점이 청록 선 위로 올라갑니다. 모델: 저항은 이상적, 양자 효과 무시, 산탄 잡음은 포토다이오드처럼 전하가 독립으로 넘어가는 소자에만 적용됩니다(금속 저항의 전류에는 2qI가 나타나지 않습니다).</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="colored">
+    <h2>유색 잡음: 기울기로 부르는 이름</h2>
+    <p>PSD가 평평하지 않은 잡음을 <span class="term">유색 잡음</span><span class="en">(colored noise)</span>이라 합니다. 많은 경우 \(S(f)\propto1/f^{\beta}\) 꼴이라 양축을 로그로 그리면 직선이 되고, 직선의 기울기로 이름을 붙입니다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>이름</th><th>\(S(f)\)</th><th>기울기</th><th>어디서</th></tr></thead>
+      <tbody>
+        <tr><td>백색</td><td>상수</td><td>0 dB/dec</td><td>열잡음, 산탄 잡음</td></tr>
+        <tr><td>분홍<span class="en">(pink, 1/f)</span></td><td>\(\propto1/f\)</td><td>−10 dB/dec</td><td>트랜지스터의 저주파 잡음, 박막 저항, 음향 시험 신호</td></tr>
+        <tr><td>갈색<span class="en">(brown, 1/f²)</span></td><td>\(\propto1/f^2\)</td><td>−20 dB/dec</td><td>백색잡음의 적분, 브라운 운동, 발진기 위상의 표류</td></tr>
+      </tbody></table></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 224" role="img" aria-label="로그 로그 축에서 백색, 분홍, 갈색 잡음의 기울기와 1/f 잡음의 꺾임 주파수">
+        <rect x="8" y="8" width="784" height="208" rx="10" class="f-surface"/><line x1="410" y1="22" x2="410" y2="202" style="stroke:var(--border)"/>
+        <line x1="60" y1="176" x2="386" y2="176" class="s-axis"/><line x1="60" y1="184" x2="60" y2="40" class="s-axis"/>
+        <g style="stroke:var(--grid)"><path d="M140 176 V44 M220 176 V44 M300 176 V44"/></g>
+        <path d="M60 110 H370" fill="none" style="stroke:var(--text);stroke-width:2.4"/><path d="M60 80 L370 141" fill="none" style="stroke:var(--accent-2);stroke-width:2.4"/><path d="M60 48 L370 170" fill="none" class="s-acc" style="stroke-width:2.4"/>
+        <text x="375" y="114" class="t">백색</text><text x="375" y="146" class="t" style="fill:var(--accent-2)">분홍</text><text x="375" y="172" class="t-acc">갈색</text>
+        <text x="140" y="194" text-anchor="middle" class="t-mono">10</text><text x="220" y="194" text-anchor="middle" class="t-mono">100</text><text x="300" y="194" text-anchor="middle" class="t-mono">1k</text><text x="376" y="194" text-anchor="middle" class="t-mono">Hz</text><text x="70" y="36" class="t-dim">PSD (dB)</text>
+        <line x1="440" y1="176" x2="766" y2="176" class="s-axis"/><line x1="440" y1="184" x2="440" y2="40" class="s-axis"/>
+        <path d="M440 52 L750 176" style="stroke:var(--accent-2);stroke-dasharray:4 4" fill="none"/><path d="M440 132 H750" style="stroke:var(--text-faint);stroke-dasharray:4 4" fill="none"/>
+        <path d="M440.0 52.0 L445.0 53.9 L450.0 55.9 L455.0 57.9 L460.0 59.9 L465.0 61.9 L470.0 63.9 L475.0 65.9 L480.0 67.9 L485.0 69.8 L490.0 71.8 L495.0 73.8 L500.0 75.8 L505.0 77.7 L510.0 79.7 L515.0 81.6 L520.0 83.6 L525.0 85.5 L530.0 87.4 L535.0 89.3 L540.0 91.2 L545.0 93.1 L550.0 95.0 L555.0 96.8 L560.0 98.7 L565.0 100.5 L570.0 102.3 L575.0 104.0 L580.0 105.7 L585.0 107.4 L590.0 109.0 L595.0 110.6 L600.0 112.2 L605.0 113.7 L610.0 115.1 L615.0 116.5 L620.0 117.8 L625.0 119.0 L630.0 120.2 L635.0 121.3 L640.0 122.4 L645.0 123.3 L650.0 124.2 L655.0 125.0 L660.0 125.8 L665.0 126.5 L670.0 127.1 L675.0 127.7 L680.0 128.2 L685.0 128.6 L690.0 129.0 L695.0 129.4 L700.0 129.7 L705.0 130.0 L710.0 130.3 L715.0 130.5 L720.0 130.7 L725.0 130.8 L730.0 131.0 L735.0 131.1 L740.0 131.2 L745.0 131.3 L750.0 131.4" fill="none" class="s-acc" style="stroke-width:2.8"/><circle cx="640" cy="122.4" r="4" class="f-acc"/>
+        <line x1="640" y1="176" x2="640" y2="112" style="stroke:var(--text-faint);stroke-dasharray:2 3"/><text x="640" y="194" text-anchor="middle" class="t">꺾임 주파수 f<tspan dy="4" style="font-size:10px">c</tspan></text>
+        <text x="520" y="66" class="t-acc">S₀(1 + f<tspan dy="4" style="font-size:10px">c</tspan><tspan dy="-4">/f)</tspan></text><text x="668" y="122" class="t-dim">바닥 S₀</text><text x="450" y="36" class="t-dim">증폭기의 잡음</text>
+      </svg>
+      <figcaption><b>그림 9-2.</b> 왼쪽: 색깔별 기울기(백색 0, 분홍 −10, 갈색 −20 dB/dec). 오른쪽: 실제 증폭기의 잡음은 낮은 쪽의 1/f와 높은 쪽의 백색 바닥을 더한 모양이고, 둘이 같아지는 곳이 꺾임 주파수다.</figcaption>
+    </figure>
+    <p>1/f 잡음의 전력은 \(\int_{f_1}^{f_2}\frac{K}{f}df=K\ln\frac{f_2}{f_1}\)입니다. 0.1–1 Hz와 1–10 kHz의 전력이 <b>같습니다</b>. 주파수의 비가 같으면 전력도 같기 때문입니다. 낮은 쪽으로 가도 끝없이 쌓이므로 더 오래 평균해도 잡음이 잘 줄지 않습니다. 백색잡음이라면 평균 시간을 100배로 늘려 표준편차를 1/10로 줄일 수 있지만, 1/f 잡음에서는 거의 줄지 않습니다.</p>
+    <div class="callout"><strong>예제 9.3 (1/f가 있는 증폭기)</strong> 한쪽 밀도의 바닥 10 nV/√Hz, 꺾임 1 kHz. 1 Hz–10 kHz의 잡음 전압은?
+      <ol>
+        <li>\(\int_1^{10^4}10^{-16}\big(1+\frac{1000}{f}\big)df=10^{-16}\big[9999+1000\ln10^4\big]=10^{-16}(9999+9210)\).</li>
+        <li>합은 \(1.92\times10^{-12}\) V², 실효값 1.39 µV. 1/f가 없으면 1.00 µV였다. 1/f 몫이 전력을 거의 두 배로 만들었고, 그 몫의 75%는 1 kHz 아래에서 나온다.</li>
+      </ol></div>
+    <p>밀도가 주파수에 따라 다른 잡음을 만드는 방법은 8장에서 본 <a href="lti-response.html#shaping">색 입히기</a>입니다. 백색잡음을 \(\lvert H(f)\rvert^2\)이 원하는 모양인 필터에 넣으면 됩니다. 아래에서는 주파수 영역에서 바로 곱해 만들었습니다. 귀로 들어 보면 이름의 느낌이 옵니다.</p>
+
+    <div class="sim" id="sim-ns-color">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>잡음의 색: 보고, 재고, 듣기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ns-cap">파형 0.1초 (같은 난수로 색만 바꿈, 표준편차 1로 맞춤)</div>
+          <canvas id="ns-cv-co-x"></canvas>
+          <div class="ns-cap ns-row">웰치로 잰 PSD (<b>청록</b>)와 기울기 β의 직선 (<i>주황</i>). 가로 Hz(로그), 세로 dB</div>
+          <canvas id="ns-cv-co-s"></canvas>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>색</span><div class="seg" id="ns-co-k"><button data-value="0">백색</button><button data-value="1" class="on">분홍</button><button data-value="2">갈색</button><button data-value="-1">파랑</button></div></div>
+          <label class="ctrl"><span><span>지수 β (S ∝ 1/f<sup>β</sup>)</span> <output id="ns-co-b-out"></output></span><input type="range" id="ns-co-b" min="-2" max="2.5" step="0.1" value="1"></label>
+          <div class="btn-row"><button class="btn primary" id="ns-co-play">🔈 소리 듣기</button><button class="btn" id="ns-co-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">기울기: 이론 −10β</span><span class="v" id="ns-co-o1">—</span></div>
+        <div class="stat"><span class="k">기울기: 측정 (0.1–10 kHz)</span><span class="v" id="ns-co-o2">—</span></div>
+        <div class="stat"><span class="k">100 Hz 아래의 전력 몫</span><span class="v" id="ns-co-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 백색은 "쏴", 분홍은 폭포 소리, 갈색은 먼 천둥처럼 낮게 들립니다. ② β를 0에서 2로 천천히 올리면 같은 난수인데도 파형이 점점 느리게 떠돌고, 100 Hz 아래의 몫이 1% 미만에서 80% 넘게 커집니다. ③ β를 음수로 하면 높은 소리만 남아 "치-" 하고 파형이 더 날카로워집니다. 모델: 표본화 32 kHz, 65,536점(약 2초). 20 Hz 아래는 평평하게 막았습니다. 소리는 작게 틀고 들어 보세요.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="narrowband">
+    <h2>협대역 잡음: 동위상과 직교 성분</h2>
+    <div class="problem"><strong>흔들리는 사인파처럼 보이는 잡음</strong>
+      <p>수신기 앞단의 대역 통과 필터를 지난 잡음을 오실로스코프로 보면 "쏴" 하는 잡음이 아니라, 크기와 위상이 천천히 떠도는 사인파처럼 보입니다. 이 떠도는 크기와 위상만 따로 떼어 다룰 수 있다면, 수 GHz의 반송파를 잊고 느린 신호 둘만 계산하면 됩니다.</p></div>
+    <p>중심 \(f_c\), 폭 \(B\ll f_c\)인 대역에만 있는 정상 과정을 <span class="term">협대역 잡음</span><span class="en">(narrowband noise)</span>이라 합니다. 두 개의 느린 신호로 이렇게 씁니다.</p>
+    <div class="formula">$$N(t)=N_I(t)\cos2\pi f_ct-N_Q(t)\sin2\pi f_ct=\operatorname{Re}\{(N_I+jN_Q)\,e^{j2\pi f_ct}\}.$$
+      <div class="where">\(N_I\): <b>동위상 성분</b><span class="en">(in-phase)</span>, \(N_Q\): <b>직교 성분</b><span class="en">(quadrature)</span>. \(N_I+jN_Q\)를 복소 포락선이라 한다.</div></div>
+    <p>어떻게 꺼낼까요? \(2\cos2\pi f_ct\)를 곱하면 \(2N\cos=N_I+N_I\cos4\pi f_ct-N_Q\sin4\pi f_ct\)이므로 저역 통과로 \(2f_c\) 근처를 버리면 \(N_I\)만 남습니다. \(-2\sin2\pi f_ct\)를 곱하면 \(N_Q\)입니다. 모든 디지털 수신기의 입구에서 하는 일입니다.</p>
+    <div class="callout deep"><strong>정리 9.4 (I·Q 성분의 PSD)</strong> 평균 0인 정상 협대역 잡음의 두 성분은 함께 정상이고, \(\lvert f\rvert\le B/2\)에서
+      <div class="formula">$$S_{I}(f)=S_{Q}(f)=S_N(f-f_c)+S_N(f+f_c),\qquad S_{IQ}(f)=j\,[S_N(f+f_c)-S_N(f-f_c)].$$</div>
+      (\(S_{IQ}\)는 \(R_{IQ}(\tau)=E[N_I(t+\tau)N_Q(t)]\)의 변환.) 따라서 \(E[N_I^2]=E[N_Q^2]=E[N^2]\)이고 같은 시각의 \(N_I(t),N_Q(t)\)는 언제나 무상관이다. \(S_N\)이 \(f_c\)를 중심으로 대칭이면 모든 시간차에서 무상관이다.
+      <p style="margin:8px 0 0"><b>증명의 뼈대.</b> \(2N(t)\cos2\pi f_ct\)의 (주기로 평균한) 자기상관은 \(4R_N(\tau)\cdot\frac12\cos2\pi f_c\tau=2R_N(\tau)\cos2\pi f_c\tau\)이고, 변환하면 \(S_N(f-f_c)+S_N(f+f_c)\)다. 저역 통과가 \(2f_c\) 근처의 조각과 주기적인 부분을 지우므로 남는 것이 \(S_I\)다. 사인도 마찬가지다. 넓이를 재면 양쪽 띠의 전력을 합친 것이므로 \(E[N^2]\)과 같다. \(S_{IQ}\)는 홀함수라 적분이 0, 곧 \(R_{IQ}(0)=0\)이다. ∎</p></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 206" role="img" aria-label="대역 통과 잡음의 양쪽 스펙트럼 두 개가 0으로 옮겨져 더해지는 그림">
+        <rect x="8" y="8" width="784" height="190" rx="10" class="f-surface"/>
+        <line x1="30" y1="150" x2="420" y2="150" class="s-axis"/><line x1="225" y1="156" x2="225" y2="50" class="s-axis"/>
+        <rect x="75" y="108" width="60" height="42" class="f-acc-soft" style="stroke:var(--accent);stroke-width:2"/><rect x="315" y="108" width="60" height="42" style="fill:var(--accent-2);fill-opacity:.25;stroke:var(--accent-2);stroke-width:2"/>
+        <text x="105" y="170" text-anchor="middle" class="t-mono">−f<tspan dy="4" style="font-size:10px">c</tspan></text><text x="345" y="170" text-anchor="middle" class="t-mono">f<tspan dy="4" style="font-size:10px">c</tspan></text><text x="225" y="170" text-anchor="middle" class="t-mono">0</text>
+        <text x="345" y="98" text-anchor="middle" class="t">폭 B, 높이 N₀/2</text><text x="40" y="36" class="t" style="font-weight:700">대역 통과 잡음 S<tspan dy="4" style="font-size:10px">N</tspan><tspan dy="-4">(f)</tspan></text>
+        <path d="M112 100 Q165 58 212 92" fill="none" style="stroke:var(--accent)" stroke-dasharray="4 3"/><path d="M212 92 l-9 -1 l5 -7 z" class="f-acc"/>
+        <path d="M322 82 Q285 58 240 90" fill="none" style="stroke:var(--accent-2)" stroke-dasharray="4 3"/><path d="M240 90 l4 -8 l5 7 z" style="fill:var(--accent-2)"/>
+        <path d="M438 110 H474" style="stroke:var(--text-dim);stroke-width:2"/><path d="M482 110 l-10 -5 v10 z" style="fill:var(--text-dim)"/>
+        <line x1="505" y1="150" x2="765" y2="150" class="s-axis"/><line x1="635" y1="156" x2="635" y2="50" class="s-axis"/>
+        <rect x="605" y="108" width="60" height="42" class="f-acc-soft" style="stroke:var(--accent);stroke-width:2"/><rect x="605" y="66" width="60" height="42" style="fill:var(--accent-2);fill-opacity:.25;stroke:var(--accent-2);stroke-width:2"/>
+        <text x="600" y="170" text-anchor="middle" class="t-mono">−B/2</text><text x="670" y="170" text-anchor="middle" class="t-mono">B/2</text><text x="678" y="72" class="t">높이 N₀</text><text x="505" y="36" class="t" style="font-weight:700">S<tspan dy="4" style="font-size:10px">I</tspan><tspan dy="-4">(f) = S</tspan><tspan dy="4" style="font-size:10px">Q</tspan><tspan dy="-4">(f)</tspan></text><text x="678" y="92" class="t-dim">넓이 N₀B</text>
+      </svg>
+      <figcaption><b>그림 9-3.</b> 두 띠가 0으로 옮겨 와 겹친다. 폭은 그대로 B, 높이는 두 배인 N₀. 그래서 I와 Q 각각의 분산이 원래 잡음의 분산 N₀B와 같다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 9.4 (전력이 세 곳에서 같은 까닭)</strong> \(N_0=kT\)인 백색잡음을 \(f_c=900\) MHz, \(B=200\) kHz 필터에 통과시켰다.
+      <ol>
+        <li>\(E[N^2]=\frac{N_0}{2}\cdot2B=N_0B\): \(-174+53=-121\) dBm.</li>
+        <li>\(S_I=N_0\) (\(\lvert f\rvert\le100\) kHz)이므로 \(E[N_I^2]=N_0B\), 역시 −121 dBm.</li>
+        <li>확인: \(E[N^2]=E[N_I^2]\cos^2+E[N_Q^2]\sin^2=N_0B\). cos²의 평균 ½을 붙여 "절반씩"이라고 하면 틀린다. 분산이 각각 전체와 같고 ½이 두 번 더해진다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-ns-iq">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>떠도는 화살표: I·Q 궤적과 포락선</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ns-cap">협대역 잡음 N(t) (<b>청록</b>)과 포락선 ±R(t) (<i>주황</i>). 가로 초</div>
+          <canvas id="ns-cv-iq-t"></canvas>
+          <div class="split ns-row">
+            <div><div class="ns-cap">(N<sub>I</sub>, N<sub>Q</sub>)의 최근 궤적</div><canvas id="ns-cv-iq-p"></canvas></div>
+            <div><div class="ns-cap">N<sub>I</sub>(t) (<b>청록</b>), N<sub>Q</sub>(t) (<i>주황</i>)</div><canvas id="ns-cv-iq-c"></canvas></div>
+          </div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>대역폭 B <output id="ns-iq-b-out"></output></span><input type="range" id="ns-iq-b" min="2" max="40" step="1" value="12"></label>
+          <label class="ctrl"><span>시각 t <output id="ns-iq-t-out"></output></span><input type="range" id="ns-iq-t" min="1" max="15" step="0.01" value="3"></label>
+          <div class="btn-row"><button class="btn primary" id="ns-iq-play">▶ 흐르게</button><button class="btn" id="ns-iq-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">N₀B / E[N²]</span><span class="v" id="ns-iq-o1">—</span></div>
+        <div class="stat"><span class="k">E[N<sub>I</sub>²] / E[N<sub>Q</sub>²]</span><span class="v" id="ns-iq-o2">—</span></div>
+        <div class="stat"><span class="k">I와 Q의 상관 계수</span><span class="v" id="ns-iq-o3">—</span></div>
+        <div class="stat"><span class="k">지금 R, 위상</span><span class="v" id="ns-iq-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 흐르게 하면 화살표 끝이 원점 둘레를 떠돕니다. 화살표의 길이가 포락선 R입니다. ② B를 2 Hz로 줄이면 포락선이 아주 느리게 변해 거의 사인파처럼 보이고, 40 Hz로 키우면 빠르게 출렁입니다. 변하는 데 걸리는 시간은 대략 1/B입니다. ③ 궤적이 원점 가까이를 지날 때 포락선이 거의 0이 되고 위상이 휙 돌아갑니다. 16초 안의 독립 표본은 약 16B개뿐이라 B가 좁으면 측정한 분산이 이론에서 10–20% 벗어나기도 합니다. 모델: f<sub>c</sub> = 100 Hz, N₀ = 0.05, 표본화 1024 Hz로 만든 백색 가우시안 16초를 이상적 대역 통과. I와 Q는 그 잡음을 실제로 내려 변환해 얻었습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="envelope">
+    <h2>포락선: 레일리와 라이스</h2>
+    <p>가우시안 잡음이면 같은 시각의 \(N_I,N_Q\)는 무상관인 결합 가우시안, 곧 <b>독립</b>인 \(\mathcal N(0,\sigma^2)\) 둘입니다. 점 \((N_I,N_Q)\)까지의 거리 \(R\)과 방향 \(\Theta\)는 어떤 분포일까요?</p>
+    <div class="callout deep"><strong>정리 9.5 (레일리·라이스 포락선)</strong> \(\sigma^2=E[N^2]\)일 때 \(R=\sqrt{N_I^2+N_Q^2}\)와 위상 \(\Theta\)는 독립이고
+      <div class="formula">$$f_R(r)=\frac{r}{\sigma^2}e^{-r^2/2\sigma^2}\ (r\ge0),\qquad \Theta\sim U(0,2\pi).$$</div>
+      여기에 진폭 \(A\)인 사인파 \(A\cos2\pi f_ct\)가 더해지면 \(R=\sqrt{(A+N_I)^2+N_Q^2}\)의 분포는
+      <div class="formula">$$f_R(r)=\frac{r}{\sigma^2}\exp\!\Big(-\frac{r^2+A^2}{2\sigma^2}\Big)I_0\!\Big(\frac{Ar}{\sigma^2}\Big),\qquad K=\frac{A^2/2}{\sigma^2}=\frac{\text{신호 전력}}{\text{잡음 전력}}.$$</div>
+      앞은 <span class="term">레일리 분포</span>, 뒤는 <span class="term">라이스 분포</span>다. \(I_0\)는 0차 변형 베셀 함수, \(I_0(0)=1\).
+      <p style="margin:8px 0 0"><b>증명.</b> 결합 밀도 \(\frac{1}{2\pi\sigma^2}e^{-(x^2+y^2)/2\sigma^2}\)에 \(x=r\cos\theta,\ y=r\sin\theta\), 넓이 조각 \(dx\,dy=r\,dr\,d\theta\)를 넣으면 \(\frac{r}{2\pi\sigma^2}e^{-r^2/2\sigma^2}\). \(\theta\)가 없으므로 균등하고 독립이며, \(\theta\)로 적분하면 레일리다. 신호가 있으면 지수가 \(-\frac{(x-A)^2+y^2}{2\sigma^2}=-\frac{r^2+A^2-2Ar\cos\theta}{2\sigma^2}\)가 되고, \(\frac{1}{2\pi}\int_0^{2\pi}e^{(Ar/\sigma^2)\cos\theta}d\theta=I_0(Ar/\sigma^2)\)이다. ∎</p></div>
+    <p>확률이 가장 높은 <b>점</b>은 원점인데 \(R=0\)일 확률 밀도는 0입니다. 반지름 \(r\)인 고리의 둘레가 \(r\)에 비례하기 때문입니다. 레일리의 봉우리는 \(r=\sigma\), 평균은 \(\sigma\sqrt{\pi/2}=1.253\sigma\), 평균제곱은 \(2\sigma^2\)입니다. 신호가 강해 \(A\gg\sigma\)이면 라이스는 평균이 \(A\) 근처, 표준편차가 \(\sigma\)인 가우시안에 가까워집니다. 신호와 직각인 흔들림은 거리를 거의 바꾸지 못하고 나란한 성분만 남기 때문입니다.</p>
+    <p>이 두 분포는 무선 통신에서 더 유명합니다. 건물에 반사된 수많은 전파가 제각각의 위상으로 더해지면 중심극한정리로 I와 Q가 가우시안이 되고, 수신 세기가 레일리로 요동합니다. 곧장 오는 전파가 있으면 라이스입니다.</p>
+    <div class="callout"><strong>예제 9.5 (깊은 페이딩)</strong> 순간 전력이 평균보다 20 dB 넘게 떨어질 확률은?
+      <ol>
+        <li>레일리: \(P(R^2\lt0.01\cdot2\sigma^2)=1-e^{-0.01}=0.00995\). 시간의 1%다. 30 dB 아래는 0.1%, 10 dB 깊어질 때마다 약 10분의 1이다.</li>
+        <li>라이스 \(K=10\)(10 dB): 수치 적분하면 \(7.8\times10^{-6}\). 직접 오는 전파 하나가 깊은 페이딩을 천 배 넘게 드물게 만든다.</li>
+        <li>안테나가 두 개이고 서로 독립인 레일리라면 둘 다 20 dB 떨어질 확률은 \(0.00995^2\approx10^{-4}\). 휴대전화에 안테나를 여러 개 두는 까닭의 하나다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-ns-rice">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>레일리에서 라이스로: 신호를 키우기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="split">
+            <div><div class="ns-cap">점 (A + N<sub>I</sub>, N<sub>Q</sub>)의 구름과 신호 (<i>주황</i>)</div><canvas id="ns-cv-ri-p"></canvas></div>
+            <div><div class="ns-cap">위상의 밀도 (가로 도, 세로 10⁻³/도)</div><canvas id="ns-cv-ri-a"></canvas></div>
+          </div>
+          <div class="ns-cap ns-row">포락선 R/σ: 히스토그램, 라이스 이론 (<b>청록</b>), 가우시안 근사 (<i>점선</i>)</div>
+          <canvas id="ns-cv-ri-r"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>신호 진폭 A/σ <output id="ns-ri-a-out"></output></span><input type="range" id="ns-ri-a" min="0" max="7" step="0.1" value="0"></label>
+          <label class="check"><input type="checkbox" id="ns-ri-g"> <span>가우시안 근사 겹치기</span></label>
+          <div class="btn-row"><button class="btn primary" id="ns-ri-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">K = A²/2σ²</span><span class="v" id="ns-ri-o1">—</span></div>
+        <div class="stat"><span class="k">E[R]/σ: 이론 / 측정</span><span class="v" id="ns-ri-o2">—</span></div>
+        <div class="stat"><span class="k">E[R²]/σ²: 이론 / 측정</span><span class="v" id="ns-ri-o3">—</span></div>
+        <div class="stat"><span class="k">평균보다 10 dB 아래일 확률: 이론 / 측정</span><span class="v" id="ns-ri-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① A = 0에서 구름의 중심은 원점인데도 R의 히스토그램은 0에서 0입니다. ② A를 3σ쯤으로 올리면 봉우리가 오른쪽으로 옮겨 가고 좌우 대칭에 가까워집니다. '가우시안 근사'와 비교해 보세요. ③ A를 키우면 위상이 0° 둘레로 모이고, 평균보다 10 dB 아래로 떨어질 확률이 10%쯤에서 거의 0으로 줄어듭니다. 모델: 독립 정규 난수 30,000쌍, 신호의 위상은 0.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="snr">
+    <h2>신호 대 잡음비, 잡음 지수, 프리스 공식</h2>
+    <p>신호가 얼마나 큰지보다 잡음에 견주어 얼마나 큰지가 중요합니다. \(\text{SNR}=P_s/P_n\), dB로는 \(10\log_{10}(P_s/P_n)\)입니다. 증폭기는 신호와 입력 잡음을 똑같이 키우므로 SNR을 좋게 할 수 없고, 자기 잡음을 더해 나쁘게만 합니다. 얼마나 나쁘게 하는지를 재는 수가 <span class="term">잡음 지수</span>입니다.</p>
+    <div class="callout deep"><strong>정의 9.6 (잡음 지수)</strong> 입력 잡음이 \(T_0=290\) K의 열잡음 \(kT_0B\)일 때
+      <div class="formula">$$F=\frac{\text{SNR}_{in}}{\text{SNR}_{out}}=1+\frac{N_a}{G\,kT_0B}\ge1,\qquad \text{NF}=10\log_{10}F,\qquad T_e=(F-1)T_0.$$</div>
+      \(G\)는 이득, \(N_a\)는 증폭기가 스스로 만든 출력 잡음, \(T_e\)는 그 잡음을 입력 쪽의 온도로 환산한 <b>잡음 온도</b>다. 온도가 \(T_0\)이고 손실이 \(L\)배인 케이블·수동 필터는 \(F=L\)이다.</div>
+    <p>손실이 왜 그대로 잡음 지수가 될까요? 정합된 케이블의 출력 잡음은 케이블이 있든 없든 \(kT_0B\)입니다. 신호만 \(L\)분의 1이 되므로 SNR이 \(L\)배 나빠집니다.</p>
+    <div class="callout deep"><strong>정리 9.7 (프리스 공식)</strong> 정합된 단들을 이으면
+      <div class="formula">$$F=F_1+\frac{F_2-1}{G_1}+\frac{F_3-1}{G_1G_2}+\cdots$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 두 단의 출력 잡음은 \(G_1G_2kT_0B+G_2N_{a1}+N_{a2}\)이고 \(N_{ai}=(F_i-1)G_ikT_0B\)다. \(G_1G_2kT_0B\)로 나누면 \(1+(F_1-1)+\frac{F_2-1}{G_1}\). 단을 하나씩 더하면 일반식이다. ∎</p></div>
+    <p>뒷단의 잡음은 앞단의 이득으로 나뉩니다. 그래서 <b>맨 앞단이 거의 모든 것을 정합니다.</b> 저잡음 증폭기<span class="en">(LNA)</span>를 안테나 바로 뒤에 두고, 손실이 있는 케이블은 그 뒤로 미룹니다. 프리스<span class="en">(Harald Friis)</span>가 1944년에 발표했습니다.</p>
+    <p>식에 넣는 \(F\)와 \(G\)는 dB가 아니라 <b>배수</b>입니다. 전체 바닥과 감도는 이렇게 한 줄이 됩니다.</p>
+    <div class="formula">$$P_{\min}[\text{dBm}]=-174+10\log_{10}B+\text{NF}+\text{SNR}_{\text{필요}}.$$</div>
+    <div class="callout"><strong>예제 9.6 (순서가 바꾸는 감도)</strong> LNA(NF 1 dB, 이득 20 dB), 케이블(손실 3 dB), 수신기(NF 10 dB). \(B=20\) MHz, 필요한 SNR 10 dB.
+      <ol>
+        <li><b>LNA 먼저:</b> \(F=1.259+\frac{1.995-1}{100}+\frac{10-1}{100/1.995}=1.259+0.010+0.180=1.448\) → NF 1.61 dB.</li>
+        <li>바닥 \(-174+73.0+1.6=-99.4\) dBm, 감도 −89.4 dBm.</li>
+        <li><b>케이블 먼저:</b> \(F=1.995+\frac{1.259-1}{1/1.995}+\frac{9}{100/1.995}=1.995+0.517+0.180=2.691\) → NF 4.30 dB. 감도 −86.7 dBm.</li>
+        <li>같은 부품인데 순서만으로 2.7 dB를 잃었다. 송신 전력을 1.86배로 올려야 메울 수 있다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-ns-chain">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>수신기의 잡음 사슬</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ns-cap">각 지점의 신호 (<b>청록</b>)와 잡음 (<i>주황</i>) 전력. 세로 dBm, 숫자는 SNR (dB)</div>
+          <canvas id="ns-cv-ch-l"></canvas>
+          <div class="ns-cap ns-row">전체 F에서 각 단이 차지하는 몫 (맨 위의 1은 안테나에서 들어온 열잡음)</div>
+          <canvas id="ns-cv-ch-f"></canvas>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>순서</span><div class="seg" id="ns-ch-o"><button data-value="lna" class="on">LNA 먼저</button><button data-value="cab">케이블 먼저</button></div></div>
+          <label class="ctrl"><span>LNA 잡음 지수 <output id="ns-ch-n-out"></output></span><input type="range" id="ns-ch-n" min="0.3" max="8" step="0.1" value="1"></label>
+          <label class="ctrl"><span>LNA 이득 <output id="ns-ch-g-out"></output></span><input type="range" id="ns-ch-g" min="0" max="35" step="1" value="20"></label>
+          <label class="ctrl"><span>케이블 손실 <output id="ns-ch-l-out"></output></span><input type="range" id="ns-ch-l" min="0" max="12" step="0.5" value="3"></label>
+          <label class="ctrl"><span>대역폭 B <output id="ns-ch-b-out"></output></span><input type="range" id="ns-ch-b" min="3" max="9" step="0.05" value="7.3"></label>
+          <label class="ctrl"><span>입력 신호 <output id="ns-ch-p-out"></output></span><input type="range" id="ns-ch-p" min="-130" max="-50" step="1" value="-85"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">전체 NF (F)</span><span class="v" id="ns-ch-o1">—</span></div>
+        <div class="stat"><span class="k">잡음 온도 T<sub>e</sub></span><span class="v" id="ns-ch-o2">—</span></div>
+        <div class="stat"><span class="k">입력 환산 잡음 바닥</span><span class="v" id="ns-ch-o3">—</span></div>
+        <div class="stat"><span class="k">감도 (SNR 10 dB 필요)</span><span class="v" id="ns-ch-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 순서를 '케이블 먼저'로 바꾸면 전체 NF가 1.6 dB에서 4.3 dB로 나빠집니다. ② LNA 이득을 0 dB로 내리면 수신기의 잡음이 막대의 대부분을 차지합니다. 25 dB 위에서는 더 올려도 거의 이득이 없습니다. ③ 대역폭을 10배로 넓히면 바닥이 10 dB 올라가 SNR이 10 dB 줄어듭니다. 모델: 수신기는 NF 10 dB, 이득 10 dB. 모든 단이 정합되어 있고 케이블 온도는 290 K, 안테나도 290 K로 봅니다. 차가운 하늘을 향한 위성 안테나는 이보다 잡음이 작아 −174 dBm/Hz 아래로 내려갈 수 있습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="quantization">
+    <h2>양자화 잡음</h2>
+    <p>신호를 숫자로 바꿀 때도 잡음이 생깁니다. ADC는 연속인 전압을 간격 \(\Delta\)의 눈금 가운데 가장 가까운 것으로 반올림합니다. 반올림 오차는 난수가 아니라 신호로 정해지는 값이지만, 신호가 여러 눈금을 바쁘게 오가면 오차가 \(\pm\Delta/2\) 안에 고르게 흩어지고 이웃끼리 상관도 없어 보입니다. 그래서 백색잡음처럼 다룹니다. 1948년 베넷<span class="en">(W. R. Bennett)</span>이 이 근사가 언제 맞는지 분석했습니다.</p>
+    <div class="callout deep"><strong>정리 9.8 (양자화 잡음 모형)</strong> 오차가 \([-\Delta/2,\Delta/2]\)에서 균등하고 표본끼리 무상관이라 보면
+      <div class="formula">$$\sigma_e^2=\frac1\Delta\int_{-\Delta/2}^{\Delta/2}e^2de=\frac{\Delta^2}{12},\qquad S_e(f)=\frac{\Delta^2}{12f_s}\ (\lvert f\rvert\le f_s/2).$$</div>
+      범위를 가득 채운 사인파를 \(b\)비트로 양자화하면
+      <div class="formula">$$\text{SQNR}=\frac{A^2/2}{\Delta^2/12}=\frac32\,4^{\,b}\ \Longrightarrow\ 6.02\,b+1.76\ \text{dB}.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 범위 \(2A\)를 \(2^b\)칸으로 나누므로 \(\Delta=2A/2^b\), \(\frac{\Delta^2}{12}=\frac{A^2}{3\cdot4^b}\). 나누면 \(\frac{3\cdot4^b}{2}\). ∎</p></div>
+    <p>한 비트에 6 dB. 비트를 하나 늘리면 눈금이 반으로 줄어 오차 전압이 반이 되기 때문입니다. 신호가 범위를 가득 채우지 못하면 모자란 만큼 dB로 그대로 잃습니다.</p>
+    <p>잡음의 총량 \(\Delta^2/12\)는 표본화 주파수와 무관하지만 \(f_s\)를 올리면 더 넓은 대역에 얇게 퍼집니다. 필요한 대역만 남기고 거르면 남는 잡음이 줄어, <b>\(f_s\)가 두 배일 때마다 3 dB, 네 배에 1비트</b>를 법니다. 이 과표본화를 더 밀어붙인 것이 <a href="https://semi.euiyun.com/analog/chapters/sigmadelta.html#shaping" target="_blank" rel="noopener">시그마–델타 ADC</a>입니다.</p>
+    <div class="callout"><strong>예제 9.7 (12비트가 정말 12비트일까)</strong> 범위 ±1 V, 12비트. 회로의 열잡음이 200 µV rms.
+      <ol>
+        <li>\(\Delta=2/4096=488\) µV, 양자화 잡음 \(488/\sqrt{12}=141\) µV rms. 이것만 있으면 74.0 dB.</li>
+        <li>서로 무관한 잡음은 전력으로 더한다. \(\sqrt{141^2+200^2}=245\) µV rms.</li>
+        <li>SNR \(=20\log_{10}\frac{0.7071}{245\times10^{-6}}=69.2\) dB. 거꾸로 푼 유효 비트 수는 \((69.2-1.76)/6.02=11.2\)비트. 비트를 더 늘려도 200 µV 아래로는 내려가지 않는다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-ns-quant">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>양자화 오차는 언제 잡음처럼 보이는가</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ns-cap">입력 (<b>청록</b>)과 양자화한 값 (<i>주황</i>). 가로 표본 번호</div>
+          <canvas id="ns-cv-qu-x"></canvas>
+          <div class="ns-cap ns-row">양자화한 신호의 PSD (<b>청록</b>)와 모형의 바닥 Δ²/12 (<i>점선</i>). 가로 주기/표본, 세로 dB</div>
+          <canvas id="ns-cv-qu-s"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>비트 수 b <output id="ns-qu-b-out"></output></span><input type="range" id="ns-qu-b" min="1" max="14" step="1" value="3"></label>
+          <label class="ctrl"><span>신호 크기 (최대 대비) <output id="ns-qu-a-out"></output></span><input type="range" id="ns-qu-a" min="-40" max="0" step="1" value="0"></label>
+          <div class="ctrl"><span>과표본화 (대역 밖 버리기)</span><div class="seg" id="ns-qu-o"><button data-value="1" class="on">1배</button><button data-value="4">4배</button><button data-value="16">16배</button></div></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">눈금 Δ</span><span class="v" id="ns-qu-o1">—</span></div>
+        <div class="stat"><span class="k">오차 rms / Δ (모형 0.289)</span><span class="v" id="ns-qu-o2">—</span></div>
+        <div class="stat"><span class="k">SQNR: 모형 / 측정 (dB)</span><span class="v" id="ns-qu-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 비트를 하나 올릴 때마다 SQNR이 약 6 dB 늘어납니다. ② 2–3비트에서는 PSD에 뾰족한 고조파가 솟습니다. 오차가 신호를 따라 반복되므로 백색이 아닙니다. 10비트가 넘으면 바닥이 고르게 됩니다. ③ 10비트에서 과표본화를 4배, 16배로 하면 측정값이 약 6 dB, 12 dB 오릅니다. ④ 4비트에서 신호를 −30 dB로 줄이면 오차 rms가 0.289Δ를 벗어나고 모형이 틀립니다. 모델: 범위 ±1, 눈금 사이 가운데 값으로 반올림, 사인파 16,384표본.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="threshold">
+    <h2>오경보와 문턱</h2>
+    <div class="problem"><strong>잡음이 넘은 것인가, 신호가 온 것인가</strong>
+      <p>레이더는 포락선이 문턱 \(\gamma\)를 넘으면 "표적 있음"이라고 외칩니다. 문턱이 낮으면 잡음만으로도 자꾸 울리고, 높으면 진짜 표적을 놓칩니다. 어디에 두어야 할까요?</p></div>
+    <p>표적이 없을 때 포락선은 레일리입니다. 문턱을 넘을 확률은 적분이 바로 됩니다.</p>
+    <div class="callout deep"><strong>정리 9.9 (오경보 확률)</strong> 분산 \(\sigma^2\)인 협대역 가우시안 잡음의 포락선이 문턱 \(\gamma\)를 넘을 확률과, 원하는 오경보 확률에 맞는 문턱은
+      <div class="formula">$$P_{FA}=\int_\gamma^\infty\frac{r}{\sigma^2}e^{-r^2/2\sigma^2}dr=e^{-\gamma^2/2\sigma^2},\qquad \gamma=\sigma\sqrt{2\ln(1/P_{FA})}.$$</div>
+      표적이 있을 때의 검출 확률 \(P_D\)는 라이스 밀도를 \(\gamma\)부터 적분한 값이다.</div>
+    <p>지수 안에 \(\gamma^2\)이 있어 문턱에 매우 민감합니다. \(P_{FA}=10^{-6}\)인 문턱 \(5.257\sigma\)를 1 dB 낮추면 오경보가 17배, 1 dB 높이면 36분의 1이 됩니다. 그래서 실제 레이더는 잡음의 세기 \(\sigma\)를 주변 구간에서 계속 재면서 문턱을 따라 움직입니다. 문턱을 고정해 두면 앞단의 온도가 변하는 것만으로도 오경보율이 몇 배씩 달라집니다.</p>
+    <div class="callout"><strong>예제 9.8 (1시간에 한 번만 울리게)</strong> 잡음 대역폭 \(B=1\) MHz.
+      <ol>
+        <li>포락선은 약 \(1/B=1\) µs마다 새 값이 되므로 1초에 독립인 판정이 약 \(10^6\)번이다.</li>
+        <li>\(P_{FA}=10^{-6}\)은 작아 보이지만 1초에 한 번꼴로 거짓 경보가 울린다.</li>
+        <li>1시간에 한 번이면 \(P_{FA}=\frac{1}{3600\times10^6}=2.8\times10^{-10}\), \(\gamma=\sigma\sqrt{2\ln(3.6\times10^9)}=6.63\sigma\).</li>
+        <li>문턱은 \(20\log_{10}\frac{6.63}{5.26}=2.0\) dB만 올리면 된다. 놓치는 표적은 그만큼 는다.</li>
+      </ol></div>
+    <p>둘 다 만족하려면 SNR을 키우는 수밖에 없습니다. \(P_{FA}=10^{-6}\)에서 한 번 보고 90% 확률로 찾으려면 \(A^2/2\sigma^2\)이 약 13.2 dB여야 합니다. 같은 에너지로 SNR을 가장 크게 만드는 필터가 <a href="filters.html#matched">16장의 정합 필터</a>입니다. 잡음에 가끔 큰 값이 섞여 꼬리가 두꺼우면 여기의 식은 오경보를 크게 과소평가하며, 그 이야기는 <a href="non-gaussian.html#robust">17장</a>에서 합니다.</p>
+
+    <div class="sim" id="sim-ns-threshold">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>문턱 정하기: 오경보와 놓침</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ns-cap">포락선 R/σ. <i>주황 점</i>은 표적이 있는 자리 6곳, <u>빨간 테두리</u>는 오경보. 위아래로 끌어 문턱 옮기기</div>
+          <canvas id="ns-cv-td-t" style="touch-action:none;cursor:ns-resize"></canvas>
+          <div class="ns-cap ns-row">밀도: 잡음만 (<b>청록</b>), 표적 있음 (<i>주황</i>). 칠한 곳이 오경보와 검출</div>
+          <canvas id="ns-cv-td-p"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>문턱 γ/σ <output id="ns-td-g-out"></output></span><input type="range" id="ns-td-g" min="1" max="6.5" step="0.05" value="3"></label>
+          <label class="ctrl"><span>SNR A²/2σ² <output id="ns-td-s-out"></output></span><input type="range" id="ns-td-s" min="0" max="16" step="0.2" value="10"></label>
+          <div class="btn-row"><button class="btn primary" id="ns-td-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">P<sub>FA</sub>: 이론</span><span class="v" id="ns-td-o1">—</span></div>
+        <div class="stat"><span class="k">P<sub>FA</sub>: 20만 번 중 측정</span><span class="v" id="ns-td-o2">—</span></div>
+        <div class="stat"><span class="k">P<sub>D</sub>: 이론 / 측정</span><span class="v" id="ns-td-o3">—</span></div>
+        <div class="stat"><span class="k">B = 1 MHz일 때 오경보</span><span class="v" id="ns-td-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 문턱을 3σ에서 4σ로 올리면 오경보가 1.1%에서 0.034%로 약 33분의 1이 됩니다. ② SNR 10 dB에서 문턱을 5.25σ로 두면 표적의 4분의 3을 놓칩니다. SNR을 13.2 dB로 올리면 90%를 찾습니다. ③ 문턱이 5σ를 넘으면 20만 번 가운데 오경보가 한 번 나올까 말까 합니다. 드문 사건은 모의실험만으로 재기 어렵고 이론이 필요합니다. 모델: 서로 독립인 판정, 표적의 크기는 일정.</div>
+    </div>
+  </section>
+
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <p>잡음의 바닥을 계산하는 일은 회로, 통신, 센서 어디서나 설계의 첫 줄입니다.</p>
+    <div class="uses">
+      <a href="filters.html#matched"><small>16장 · 정합·위너·칼만 필터</small>최대 SNR = 2E/N₀<br><span>백색잡음 속 펄스를 찾는 최적의 방법.</span></a>
+      <a href="poisson.html#shot-noise"><small>12장 · 포아송 과정</small>산탄 잡음 2qI의 유도<br><span>제각각 도착하는 전하의 합.</span></a>
+      <a href="brownian.html"><small>11장 · 브라운 운동</small>백색잡음을 적분하면<br><span>−20 dB/dec인 갈색 잡음의 정체.</span></a>
+      <a href="https://semi.euiyun.com/analog/chapters/noise.html" target="_blank" rel="noopener"><small>반도체 · 아날로그</small>증폭기의 잡음 설계<br><span>트랜지스터의 열잡음과 1/f, 입력 환산.</span></a>
+      <a href="https://computing.euiyun.com/network/chapters/radio.html" target="_blank" rel="noopener"><small>컴퓨팅 · 네트워크</small>무선 채널<br><span>링크 버짓과 페이딩.</span></a>
+      <a href="../../foundations/chapters/sampling.html#quantization"><small>MATHBOOK</small>양자화<br><span>소리와 그림을 숫자로 바꿀 때의 오차.</span></a>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>백색잡음: \(S=N_0/2\), \(R=\frac{N_0}{2}\delta(\tau)\). 전력이 무한한 이상화이고, 관심 대역에서 평평하면 충분하다. 백색과 가우시안은 다른 말이다.</li>
+      <li>대역 \(W\)로 제한하면 분산 \(N_0W\), \(R(\tau)=N_0W\operatorname{sinc}(2W\tau)\), 간격 \(1/(2W)\)의 표본은 무상관.</li>
+      <li>열잡음 \(4kTR\) (한쪽 전압 밀도), 가용 전력 \(kTB\), 상온에서 −174 dBm/Hz. 산탄 잡음 \(2qI\) (한쪽 전류 밀도).</li>
+      <li>\(1/f\)는 −10, 적분된 백색은 −20 dB/dec. \(1/f\)의 전력은 주파수의 비 \(\ln(f_2/f_1)\)로 정해진다.</li>
+      <li>\(N=N_I\cos-N_Q\sin\), \(S_I=S_Q=S_N(f-f_c)+S_N(f+f_c)\). 세 신호의 분산이 모두 같다.</li>
+      <li>잡음의 포락선은 레일리, 신호가 더해지면 라이스. 위상은 잡음만 있을 때 균등.</li>
+      <li>\(F=F_1+\frac{F_2-1}{G_1}+\cdots\). 맨 앞단이 결정한다. 감도 \(=-174+10\log B+\text{NF}+\text{SNR}\).</li>
+      <li>양자화 잡음 \(\Delta^2/12\), SQNR \(6.02b+1.76\) dB. 오경보 \(P_{FA}=e^{-\gamma^2/2\sigma^2}\).</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. 양쪽 밀도 \(N_0/2=10^{-8}\) V²/Hz인 백색잡음을 차단 주파수 50 kHz의 이상적 저역 통과에 넣었다. 출력의 분산은?</p><div class="opts">
+        <button class="opt">\(5\times10^{-4}\) V²</button>
+        <button class="opt" data-correct>\(10^{-3}\) V²</button>
+        <button class="opt">\(2\times10^{-3}\) V²</button>
+        <button class="opt">무한대</button>
+      </div><div class="quiz-exp">\(\frac{N_0}{2}\cdot2W=10^{-8}\times10^5=10^{-3}\). 음의 주파수를 빠뜨리면 절반이 나온다.</div></div>
+
+      <div class="quiz-q"><p>Q2. 저항을 1 kΩ에서 4 kΩ으로 바꿨다. 온도와 대역은 같다. 옳은 것은?</p><div class="opts">
+        <button class="opt">잡음 전압이 4배, 가용 전력도 4배</button>
+        <button class="opt" data-correct>잡음 전압이 2배, 가용 전력은 그대로</button>
+        <button class="opt">잡음 전압이 2배, 가용 전력은 4배</button>
+        <button class="opt">둘 다 그대로</button>
+      </div><div class="quiz-exp">\(V_n=\sqrt{4kTRB}\)는 \(\sqrt4=2\)배, \(kTB\)에는 \(R\)이 없다.</div></div>
+
+      <div class="quiz-q"><p>Q3. 대역폭 10 MHz, 잡음 지수 4 dB인 수신기의 입력 환산 잡음 바닥은? (\(T=290\) K)</p><div class="opts">
+        <button class="opt">−108 dBm</button>
+        <button class="opt">−104 dBm</button>
+        <button class="opt" data-correct>−100 dBm</button>
+        <button class="opt">−97 dBm</button>
+      </div><div class="quiz-exp">\(-174+70+4=-100\) dBm. 잡음 지수를 빼면 −108이 된다.</div></div>
+
+      <div class="quiz-q"><p>Q4. \(f_s\)를 1 MHz에서 4 MHz로 올려 같은 \(N_0/2\)의 백색잡음을 흉내 내려고 한다. 난수의 표준편차는 어떻게 해야 하는가?</p><div class="opts">
+        <button class="opt">그대로 둔다</button>
+        <button class="opt" data-correct>2배로 한다</button>
+        <button class="opt">4배로 한다</button>
+        <button class="opt">절반으로 한다</button>
+      </div><div class="quiz-exp">\(\sigma^2=\frac{N_0}{2}f_s\)이므로 분산이 4배, 표준편차가 2배다. 그대로 두면 같은 전력이 네 배 넓은 대역에 퍼져 밀도가 4분의 1이 된다.</div></div>
+
+      <div class="quiz-q"><p>Q5. 협대역 잡음의 분산이 \(\sigma^2\)이다. \(N_I(t)\)의 분산은?</p><div class="opts">
+        <button class="opt">\(\sigma^2/2\)</button>
+        <button class="opt" data-correct>\(\sigma^2\)</button>
+        <button class="opt">\(2\sigma^2\)</button>
+        <button class="opt">\(f_c\)에 따라 다르다</button>
+      </div><div class="quiz-exp">\(S_I\)는 양쪽 띠를 0으로 옮겨 더한 것이라 넓이가 그대로다. \(E[N^2]=\sigma^2\cos^2+\sigma^2\sin^2=\sigma^2\)와도 맞는다. \(2\sigma^2\)은 \(E[R^2]\)이다.</div></div>
+
+      <div class="quiz-q"><p>Q6. 1/f 잡음에서 1–10 Hz의 전력이 \(P\)였다. 100 Hz–10 kHz의 전력은?</p><div class="opts">
+        <button class="opt">\(P\)</button>
+        <button class="opt" data-correct>\(2P\)</button>
+        <button class="opt">\(100P\)</button>
+        <button class="opt">\(P/100\)</button>
+      </div><div class="quiz-exp">\(K\ln(f_2/f_1)\)이므로 10배마다 같은 전력이다. 100 Hz에서 10 kHz는 10배가 두 번이다.</div></div>
+
+      <div class="quiz-q"><p>Q7. NF 2 dB, 이득 30 dB인 증폭기 뒤에 NF 15 dB인 장비를 달았다. 전체 NF에 가장 가까운 것은?</p><div class="opts">
+        <button class="opt" data-correct>2.1 dB</button>
+        <button class="opt">8.5 dB</button>
+        <button class="opt">15 dB</button>
+        <button class="opt">17 dB</button>
+      </div><div class="quiz-exp">\(F=1.585+\frac{31.6-1}{1000}=1.616\) → 2.08 dB. 앞단의 이득 1000배가 뒷단의 잡음을 덮는다.</div></div>
+
+      <div class="quiz-q"><p>Q8. 레일리 포락선의 오경보 확률이 \(10^{-2}\)였다. 문턱을 \(\sqrt2\)배로 올리면?</p><div class="opts">
+        <button class="opt">\(5\times10^{-3}\)</button>
+        <button class="opt">\(10^{-3}\)</button>
+        <button class="opt" data-correct>\(10^{-4}\)</button>
+        <button class="opt">\(10^{-8}\)</button>
+      </div><div class="quiz-exp">\(\gamma^2\)이 2배이므로 지수가 2배, \((10^{-2})^2=10^{-4}\).</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================================================================ 이 장의 도우미 */
+const NS = {
+  kB: 1.380649e-23, q: 1.602176634e-19,
+  num(v, d = 3) { if (!isFinite(v)) return "—"; const s = v.toFixed(d); return (Number(s) === 0 ? (0).toFixed(d) : s).replace("-", "−"); },
+  sci(v, d = 2) { if (v === 0) return "0"; let e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e); if (Math.abs(m).toFixed(d) === (10).toFixed(d)) { m /= 10; e++; } return `${m.toFixed(d)}×10<sup>${String(e).replace("-", "−")}</sup>`.replace("-", "−"); },
+  prob: (p) => (p >= 0.001 ? NS.num(p, 4) : NS.sci(p, 1)),
+  si(v, unit, d = 3, keep = 0) { const nf = (y) => (keep ? y.toPrecision(d) : Number(y.toPrecision(d))); const P = [[1e9, "G"], [1e6, "M"], [1e3, "k"], [1, ""], [1e-3, "m"], [1e-6, "µ"], [1e-9, "n"], [1e-12, "p"], [1e-15, "f"]]; for (const [s, p] of P) if (v >= s * 0.9995) return nf(v / s) + " " + p + unit; return nf(v / 1e-15) + " f" + unit; },
+  db: (v) => 10 * Math.log10(Math.max(v, 1e-30)),
+  box: (w, h, xl) => ({ x: 48, y: 8, w: w - 48 - 20, h: h - 8 - (xl ? 44 : 22) }),
+  chart(id, make, o = {}) {
+    const st = { map: null, o: null };
+    st.cv = MB.canvas("#" + id, (ctx, w, h) => { const op = make(w); st.o = op; st.map = MB.chart(ctx, NS.box(w, h, op.xLabel), op); if (op.after) op.after(ctx, st.map, w); }, { aspect: 0.34, minHeight: 150, maxHeight: 210, ...o });
+    st.redraw = () => st.cv.redraw(); return st;
+  },
+  curve(fn, a, b, n = 500) { const o = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; o.push([x, fn(x)]); } return o; },
+  logs(fn, a, b, n = 300) { const o = []; for (let i = 0; i <= n; i++) { const x = Math.pow(10, a + ((b - a) * i) / n); o.push([x, fn(x)]); } return o; },
+  clip(ctx, m, f) { ctx.save(); ctx.beginPath(); ctx.rect(m.box.x, m.box.y, m.box.w, m.box.h); ctx.clip(); f(); ctx.restore(); },
+  area(ctx, m, data, color, alpha) { ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = alpha; ctx.beginPath(); ctx.moveTo(m.X(data[0][0]), m.Y(0)); data.forEach(([x, y]) => ctx.lineTo(m.X(x), m.Y(y))); ctx.lineTo(m.X(data[data.length - 1][0]), m.Y(0)); ctx.fill(); ctx.restore(); },
+  dots(ctx, m, pts, color, r, alpha) { ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = alpha; for (const [x, y] of pts) ctx.fillRect(m.X(x) - r, m.Y(y) - r, 2 * r, 2 * r); ctx.restore(); },
+  /** e^{−|x|} I0(x) */
+  i0e(x) { const a = Math.abs(x); if (a < 14) { let s = 1, t = 1; for (let i = 1; i < 70; i++) { t *= (a * a) / 4 / (i * i); s += t; if (t < 1e-14 * s) break; } return s * Math.exp(-a); } return (1 + 1 / (8 * a) + 9 / (128 * a * a) + 225 / (3072 * a ** 3)) / Math.sqrt(2 * Math.PI * a); },
+  rice: (r, A) => (r <= 0 ? 0 : r * Math.exp(-((r - A) ** 2) / 2) * NS.i0e(A * r)),
+  simp(fn, a, b, n = 1200) { if (b <= a) return 0; const h = (b - a) / n; let s = fn(a) + fn(b); for (let i = 1; i < n; i++) s += fn(a + i * h) * (i % 2 ? 4 : 2); return (s * h) / 3; },
+  seed: (() => { let s = 900; return () => ++s; })(),
+};
+
+/* ================================================================ 1. 대역 제한 백색잡음 */
+(function () {
+  const fs = 2000, N = 16384, N0 = 0.01; let W = 100, dms = 2, Zr, Zi, x;
+  const gen = () => { const w = RP.rng(NS.seed()).white(N, Math.sqrt((N0 / 2) * fs)); Zr = new Float64Array(w); Zi = new Float64Array(N); RP.fft(Zr, Zi); };
+  const filt = () => { const a = new Float64Array(Zr), b = new Float64Array(Zi); for (let i = 0; i < N; i++) if ((Math.min(i, N - i) * fs) / N > W) a[i] = b[i] = 0; RP.fft(a, b, true); x = a; };
+  gen(); filt();
+  const lag = (k) => { let s = 0; for (let i = 0; i + k < N; i++) s += x[i] * x[i + k]; return s / (N - k); }, D = () => Math.round((dms / 1000) * fs), th = (t) => N0 * W * RP.sinc((2 * W * t) / 1000);
+  const cx = NS.chart("ns-cv-wh-x", () => { const C = MB.palette(), T = 100, k = D(), pts = []; for (let i = 0; i <= T * 2; i += k) pts.push({ x: i / 2, y: x[i + 200], r: 3.4, color: C.accent2 }); return { x: [0, T], y: [-6.5, 6.5], series: [{ data: Array.from({ length: T * 2 + 1 }, (_, i) => [i / 2, x[i + 200]]), color: C.accent, width: 1.7 }], points: pts }; }, { aspect: 0.28, minHeight: 140, maxHeight: 170 });
+  const cr = NS.chart("ns-cv-wh-r", () => { const C = MB.palette(), v = N0 * W, p = []; for (let k = 0; k <= 40; k++) p.push({ x: k / 2, y: lag(k), r: 2.6, color: C.accent2 }); return { x: [0, 20], y: [-0.4 * v, 1.2 * v], xLabel: "τ (ms)", series: [{ data: NS.curve(th, 0, 20), color: C.accent, width: 2.2 }], points: p, vlines: [{ x: dms, color: C.text }] }; }, { height: 200 });
+  const cs = NS.chart("ns-cv-wh-s", (w) => { const C = MB.palette(), k = D(), L = 3.6 * Math.sqrt(N0 * W); return { x: [-L, L], y: [-L, L], after(ctx, m) { const p = []; for (let i = 0; i < 1500; i++) { const j = i * 10; if (j + k < N) p.push([x[j], x[j + k]]); } NS.clip(ctx, m, () => NS.dots(ctx, m, p, C.accent, 1, 0.55)); } }; }, { height: 200 });
+  const upd = () => { [cx, cr, cs].forEach((c) => c.redraw()); const v = lag(0); MB.stat("ns-wh-o1", `${NS.num(N0 * W, 2)} / ${NS.num(v, 2)}`); MB.stat("ns-wh-o2", `${NS.num(th(dms) / th(0), 2)} / ${NS.num(lag(D()) / v, 2)}`); MB.stat("ns-wh-o3", NS.num(500 / W, 2) + " <small>ms</small>"); };
+  const gw = MB.range("ns-wh-w", (v) => v + " Hz", (v) => { W = v; filt(); upd(); }), gd = MB.range("ns-wh-d", (v) => v.toFixed(1) + " ms", (v) => { dms = v; upd(); });
+  document.getElementById("ns-wh-ny").addEventListener("click", () => { const d = Math.max(0.5, Math.round(1000 / W) / 2); gd.set(d); });
+  document.getElementById("ns-wh-re").addEventListener("click", () => { gen(); filt(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 2. 열잡음·산탄 잡음 */
+(function () {
+  let R = 1e3, T = 290, B = Math.pow(10, 4.3), I = 1e-4; const k4 = 4 * NS.kB, fB = (v) => NS.si(v, "Hz"), sup = (v, u) => NS.si(v, u, 3, 1);
+  const cv = NS.chart("ns-cv-th-v", () => { const C = MB.palette(), f = (r) => (b) => Math.sqrt(k4 * T * r * b) * 1e6; return { x: [1, 1e9], logX: true, y: [1e-3, 1e4], logY: true, yFmt: (v) => String(v), xLabel: "B (Hz)", xFmt: (v) => NS.si(v, "", 1).replace(" ", ""), series: [50, 1e3, 1e6].map((r) => ({ data: NS.logs(f(r), 0, 9, 60), color: C.faint, width: 1.2 })).concat([{ data: NS.logs(f(R), 0, 9, 60), color: C.accent, width: 3 }]), points: [{ x: B, y: f(R)(B), r: 6, color: C.accent2 }] }; }, { aspect: 0.4, maxHeight: 235 });
+  const ci = NS.chart("ns-cv-th-i", () => { const C = MB.palette(), t = Math.sqrt((k4 * T) / R) * 1e12, s = (i) => Math.sqrt(2 * NS.q * i) * 1e12; return { x: [1e-9, 1e-2], logX: true, y: [1e-2, 1e3], logY: true, xLabel: "I (A)", xFmt: (v) => NS.si(v, "", 1).replace(" ", ""), series: [{ data: NS.logs(s, -9, -2, 60), color: C.accent2, width: 2.4 }, { data: [[1e-9, t], [1e-2, t]], color: C.accent, width: 2.4 }], points: [{ x: I, y: s(I), r: 6, color: C.accent2 }] }; }, { aspect: 0.34, maxHeight: 205 });
+  const upd = () => { cv.redraw(); ci.redraw(); const d = Math.sqrt(k4 * T * R); MB.stat("ns-th-o1", sup(d, "V/√Hz")); MB.stat("ns-th-o2", sup(d * Math.sqrt(B), "V")); MB.stat("ns-th-o3", NS.num(NS.db(NS.kB * T * B * 1000), 1) + " <small>dBm</small>"); const V = I * R, c = (2 * NS.kB * T) / NS.q; MB.stat("ns-th-o4", `${sup(V, "V")} <small>${V > c ? ">" : "≤"} ${NS.num(c * 1000, 1)} mV → ${V > c ? "산탄 잡음" : "열잡음"} 우세</small>`); };
+  MB.range("ns-th-r", (v) => NS.si(Math.pow(10, v), "Ω"), (v) => { R = Math.pow(10, v); upd(); }); MB.range("ns-th-t", (v) => v + " K", (v) => { T = v; upd(); }); MB.range("ns-th-b", (v) => fB(Math.pow(10, v)), (v) => { B = Math.pow(10, v); upd(); }); MB.range("ns-th-i", (v) => NS.si(Math.pow(10, v), "A"), (v) => { I = Math.pow(10, v); upd(); });
+  upd();
+})();
+
+/* ================================================================ 3. 잡음의 색 */
+(function () {
+  const fs = 32000, N = 65536; let be = 1, Zr, Zi, x = null, P = null, low = 0, voice = null, on = false, timer = 0, slope = 0;
+  const gen = () => { Zr = new Float64Array(RP.rng(NS.seed()).white(N)); Zi = new Float64Array(N); RP.fft(Zr, Zi); };
+  const make = () => { const a = new Float64Array(N), b = new Float64Array(N); let tot = 0, lo = 0; for (let i = 1; i < N; i++) { const k = Math.min(i, N - i), f = (k * fs) / N, g = Math.pow(Math.max(f, 20) / 1000, -be / 2); a[i] = Zr[i] * g; b[i] = Zi[i] * g; const p = a[i] * a[i] + b[i] * b[i]; tot += p; if (f < 100) lo += p; } low = lo / tot; RP.fft(a, b, true); const s = Math.sqrt(tot) / N; for (let i = 0; i < N; i++) a[i] /= s; x = a; P = RP.welch(x, fs, { nper: 4096 }); let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0; for (let j = 0; j < 40; j++) { const f1 = 100 * Math.pow(10, j / 20), f2 = 100 * Math.pow(10, (j + 1) / 20); let q = 0, c = 0, u = 0; for (let i = 1; i < P.f.length; i++) if (P.f[i] >= f1 && P.f[i] < f2) { q += P.S[i]; u += Math.log10(P.f[i]); c++; } if (!c) continue; const X = u / c, Y = NS.db(q / c); n++; sx += X; sy += Y; sxx += X * X; sxy += X * Y; } slope = (n * sxy - sx * sy) / (n * sxx - sx * sx); };
+  gen(); make();
+  const cx = NS.chart("ns-cv-co-x", () => { const C = MB.palette(); return { x: [0, 0.1], y: [-4.2, 4.2], xLabel: "t (s)", series: [{ data: RP.xy(x.slice(8000, 11200), 0, 1 / fs, 1600), color: C.accent, width: 1.3 }] }; }, { aspect: 0.32, maxHeight: 190 });
+  const cs = NS.chart("ns-cv-co-s", () => { const C = MB.palette(), d = []; for (let i = 1; i < P.f.length; i++) if (P.f[i] >= 20) d.push([P.f[i], NS.db(P.S[i])]); let k = 0; for (let i = 0; i < P.f.length; i++) if (P.f[i] > 900 && P.f[i] < 1100) { if (!k) k = [0, 0]; k[0] += P.S[i]; k[1]++; } const y0 = NS.db(k[0] / k[1]), l = (f) => y0 - 10 * be * Math.log10(f / 1000), v = [l(20), l(16000), y0]; const lo = Math.min(...v), hi = Math.max(...v); return { x: [20, 16000], logX: true, y: [lo - 12, hi + 10], xLabel: "f (Hz)", series: [{ data: d, color: C.accent, width: 1.4 }, { data: [[20, l(20)], [16000, l(16000)]], color: C.accent2, width: 2.2, dash: [7, 4] }] }; }, { aspect: 0.4, maxHeight: 235 });
+  const upd = () => { make(); cx.redraw(); cs.redraw(); MB.stat("ns-co-o1", NS.num(-10 * be, 0) + " <small>dB/dec</small>"); MB.stat("ns-co-o2", NS.num(slope, 1) + " <small>dB/dec</small>"); MB.stat("ns-co-o3", NS.num(100 * low, 1) + "%"); if (on) { clearTimeout(timer); timer = setTimeout(play, 120); } };
+  const stop = () => { if (voice) voice.release(); voice = null; }, play = () => { stop(); const y = new Float32Array(N), M = 1600, L = N - M; for (let i = 0; i < L; i++) y[i] = x[i]; for (let i = 0; i < M; i++) { const c = i / M; y[i] = x[i] * Math.sqrt(c) + x[L + i] * Math.sqrt(1 - c); } voice = MB.playBuffer(y.slice(0, L).map((v) => MB.clamp(v * 0.22, -1, 1)), fs, { loop: true, gain: 0.35 }); };
+  MB.playButton("ns-co-play", () => { on = true; play(); }, () => { on = false; stop(); }, ["▶ 소리 듣기", "■ 소리 멈춤"]);
+  const sk = MB.seg("ns-co-k", (v) => gb.set(Number(v)));
+  const gb = MB.range("ns-co-b", (v) => NS.num(v, 1), (v) => { be = v; sk.set(String(Math.round(v * 10) / 10), false); upd(); });
+  document.getElementById("ns-co-re").addEventListener("click", () => { gen(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 4. I/Q 궤적 */
+(function () {
+  const fs = 1024, N = 16384, fc = 100, N0 = 0.05; let B = 12, t = 3, Zr, Zi, x, I, Q, playing = false;
+  const gen = () => { Zr = new Float64Array(RP.rng(NS.seed()).white(N, Math.sqrt((N0 / 2) * fs))); Zi = new Float64Array(N); RP.fft(Zr, Zi); };
+  const make = () => {
+    const a = new Float64Array(N), b = new Float64Array(N); for (let i = 0; i < N; i++) { const f = (Math.min(i, N - i) * fs) / N; if (Math.abs(f - fc) <= B / 2) { a[i] = Zr[i]; b[i] = Zi[i]; } } RP.fft(a, b, true); x = a;
+    /* 내려 변환: 2N cos, −2N sin → 저역 통과 */
+    const lp = (g) => { const r = new Float64Array(N), m = new Float64Array(N); for (let i = 0; i < N; i++) r[i] = 2 * x[i] * g((2 * Math.PI * fc * i) / fs); RP.fft(r, m); for (let i = 0; i < N; i++) if ((Math.min(i, N - i) * fs) / N > fc) r[i] = m[i] = 0; RP.fft(r, m, true); return r; };
+    I = lp(Math.cos); Q = lp((w) => -Math.sin(w));
+  };
+  gen(); make();
+  const Rm = () => 3.6 * Math.sqrt(N0 * B), seg = (a, i0, i1, s = 1, st = 1) => { const o = []; for (let i = i0; i <= i1; i += st) o.push([i / fs, a[i] * s]); return o; };
+  const ct = NS.chart("ns-cv-iq-t", () => { const C = MB.palette(), i1 = Math.round(t * fs), i0 = i1 - 512, L = Rm(), e = x.map((_, i) => (i >= i0 && i <= i1 ? Math.hypot(I[i], Q[i]) : 0)); return { x: [i0 / fs, i1 / fs], y: [-L, L], series: [{ data: seg(x, i0, i1), color: C.accent, width: 1.3 }, { data: seg(e, i0, i1), color: C.accent2, width: 2.2 }, { data: seg(e, i0, i1, -1), color: C.accent2, width: 1.2, dash: [4, 4] }] }; }, { aspect: 0.32, maxHeight: 190 });
+  const cp = MB.canvas("#ns-cv-iq-p", (ctx, w, h) => { const C = MB.palette(), L = Rm(), s = (Math.min(w, h) - 16) / 2, cx = w / 2, cy = h / 2, X = (v) => cx + (v / L) * s, Y = (v) => cy - (v / L) * s, i1 = Math.round(t * fs), n = 512; ctx.strokeStyle = C.axis; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx - s, cy); ctx.lineTo(cx + s, cy); ctx.moveTo(cx, cy - s); ctx.lineTo(cx, cy + s); ctx.stroke(); ctx.strokeStyle = C.border; ctx.beginPath(); ctx.arc(cx, cy, (s * Math.sqrt(N0 * B)) / L, 0, 7); ctx.stroke(); ctx.strokeStyle = C.accent; ctx.lineWidth = 1.8; for (let g = 0; g < 16; g++) { ctx.globalAlpha = 0.12 + (0.88 * (g + 1)) / 16; ctx.beginPath(); for (let i = (g * n) / 16; i <= ((g + 1) * n) / 16; i += 2) { const j = i1 - n + i; i === (g * n) / 16 ? ctx.moveTo(X(I[j]), Y(Q[j])) : ctx.lineTo(X(I[j]), Y(Q[j])); } ctx.stroke(); } ctx.globalAlpha = 1; ctx.strokeStyle = ctx.fillStyle = C.accent2; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(X(I[i1]), Y(Q[i1])); ctx.stroke(); ctx.beginPath(); ctx.arc(X(I[i1]), Y(Q[i1]), 5, 0, 7); ctx.fill(); ctx.fillStyle = C.dim; ctx.font = "12px " + MB.color("font"); ctx.textAlign = "right"; ctx.textBaseline = "bottom"; ctx.fillText("I", cx + s, cy - 3); ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText("Q", cx + 5, cy - s); }, { height: 200 });
+  const cc = NS.chart("ns-cv-iq-c", () => { const C = MB.palette(), i1 = Math.round(t * fs), i0 = i1 - 512, L = Rm(); return { x: [i0 / fs, i1 / fs], y: [-L, L], series: [{ data: seg(I, i0, i1, 1, 2), color: C.accent, width: 2 }, { data: seg(Q, i0, i1, 1, 2), color: C.accent2, width: 2 }] }; }, { height: 200 });
+  const now = () => { ct.redraw(); cp.redraw(); cc.redraw(); const i = Math.round(t * fs); MB.stat("ns-iq-o4", `${NS.num(Math.hypot(I[i], Q[i]), 2)}, ${NS.num((Math.atan2(Q[i], I[i]) * 180) / Math.PI, 0)}°`); };
+  const upd = () => { let a = 0, b = 0, c = 0, d = 0; for (let i = 0; i < N; i++) { a += x[i] ** 2; b += I[i] ** 2; c += Q[i] ** 2; d += I[i] * Q[i]; } MB.stat("ns-iq-o1", `${NS.num(N0 * B, 2)} / ${NS.num(a / N, 2)}`); MB.stat("ns-iq-o2", `${NS.num(b / N, 2)} / ${NS.num(c / N, 2)}`); MB.stat("ns-iq-o3", NS.num(d / Math.sqrt(b * c), 2)); now(); };
+  MB.range("ns-iq-b", (v) => v + " Hz", (v) => { B = v; make(); upd(); }); const gt = MB.range("ns-iq-t", (v) => v.toFixed(2) + " s", (v) => { t = v; now(); });
+  document.getElementById("ns-iq-re").addEventListener("click", () => { gen(); make(); upd(); });
+  const btn = document.getElementById("ns-iq-play"), setP = (v) => { playing = v; btn.textContent = v ? "■ 멈춤" : "▶ 흐르게"; };
+  btn.addEventListener("click", () => { setP(!playing); if (playing) loop.start(); });
+  const loop = MB.loop(document.getElementById("sim-ns-iq"), (dt) => { if (!playing) return; t += dt * 0.25; if (t > 15) t = 1; gt.set(t.toFixed(2)); });
+  upd();
+})();
+
+/* ================================================================ 5. 레일리·라이스 */
+(function () {
+  const M = 30000; let A = 0, U, V, gs = false; const gen = () => { const r = RP.rng(NS.seed()); U = r.white(M); V = r.white(M); }; gen();
+  const hist = (f, a, b, n) => { const c = new Float64Array(n); for (let i = 0; i < M; i++) { const k = Math.floor(((f(i) - a) / (b - a)) * n); if (k >= 0 && k < n) c[k]++; } return Array.from(c, (v) => (v * n) / (M * (b - a))); };
+  const bars = (ctx, m, h, a, b, col) => { ctx.fillStyle = col; ctx.globalAlpha = 0.3; h.forEach((v, i) => { const x0 = m.X(a + ((b - a) * i) / h.length), x1 = m.X(a + ((b - a) * (i + 1)) / h.length); ctx.fillRect(x0, m.Y(v), Math.max(1, x1 - x0 - 0.6), m.Y(0) - m.Y(v)); }); ctx.globalAlpha = 1; };
+  const R = (i) => Math.hypot(A + U[i], V[i]);
+  const cp = MB.canvas("#ns-cv-ri-p", (ctx, w, h) => { const C = MB.palette(), x0 = -4, x1 = 11, s = Math.min((w - 16) / (x1 - x0), (h - 16) / 9), cy = h / 2, ox = (w - s * (x1 - x0)) / 2 - x0 * s, X = (v) => ox + v * s, Y = (v) => cy - v * s; ctx.strokeStyle = C.axis; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(x0), cy); ctx.lineTo(X(x1), cy); ctx.moveTo(X(0), 8); ctx.lineTo(X(0), h - 8); ctx.stroke(); ctx.fillStyle = C.accent; ctx.globalAlpha = 0.5; for (let i = 0; i < 1800; i++) ctx.fillRect(X(A + U[i]) - 0.9, Y(V[i]) - 0.9, 1.8, 1.8); ctx.globalAlpha = 1; ctx.strokeStyle = ctx.fillStyle = C.accent2; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(0), cy); ctx.lineTo(X(A), cy); ctx.stroke(); ctx.beginPath(); ctx.arc(X(A), cy, 5, 0, 7); ctx.fill(); }, { height: 200 });
+  const ca = NS.chart("ns-cv-ri-a", () => { const C = MB.palette(), h = hist((i) => (Math.atan2(V[i], A + U[i]) * 180) / Math.PI, -180, 180, 60); return { x: [-180, 180], xTicks: [-180, -90, 0, 90, 180], y: [0, Math.max(0.0055, ...h) * 1.12], yFmt: (v) => NS.num(v * 1000, 0), series: [{ data: [[-180, 1 / 360], [180, 1 / 360]], color: C.dim, width: 1.4, dash: [5, 4] }], after: (ctx, m) => bars(ctx, m, h, -180, 180, C.accent) }; }, { height: 200 });
+  const cr = NS.chart("ns-cv-ri-r", () => { const C = MB.palette(), h = hist(R, 0, 11, 88), s = [{ data: NS.curve((r) => NS.rice(r, A), 0, 11), color: C.accent, width: 2.6 }]; if (gs) s.push({ data: NS.curve((r) => Math.exp(-((r - A) ** 2) / 2) / Math.sqrt(2 * Math.PI), 0, 11), color: C.accent2, width: 2, dash: [6, 4] }); return { x: [0, 11], y: [0, 0.72], xLabel: "R/σ", series: s, after: (ctx, m) => bars(ctx, m, h, 0, 11, C.accent) }; }, { aspect: 0.36, maxHeight: 215 });
+  const upd = () => { cp.redraw(); ca.redraw(); cr.redraw(); let a = 0, b = 0, c = 0; const E2 = 2 + A * A, L = Math.sqrt(E2 / 10); for (let i = 0; i < M; i++) { const r = R(i); a += r; b += r * r; if (r < L) c++; } const mean = NS.simp((r) => r * NS.rice(r, A), Math.max(0, A - 9), A + 9), p = NS.simp((r) => NS.rice(r, A), 0, L), K = (A * A) / 2; MB.stat("ns-ri-o1", `${NS.num(K, 2)} <small>${K > 0 ? "(" + NS.num(NS.db(K), 1) + " dB)" : "(레일리)"}</small>`); MB.stat("ns-ri-o2", `${NS.num(mean, 3)} / ${NS.num(a / M, 3)}`); MB.stat("ns-ri-o3", `${NS.num(E2, 2)} / ${NS.num(b / M, 2)}`); MB.stat("ns-ri-o4", `${NS.prob(p)} / ${NS.num(c / M, 4)}`); };
+  MB.range("ns-ri-a", (v) => v.toFixed(1), (v) => { A = v; upd(); }); MB.check("ns-ri-g", (v) => { gs = v; upd(); }); document.getElementById("ns-ri-re").addEventListener("click", () => { gen(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 6. 수신기 사슬 */
+(function () {
+  let ord = "lna", nf = 1, g = 20, l = 3, B = Math.pow(10, 7.3), P = -85; const p10 = (v) => Math.pow(10, v / 10), kT = NS.kB * 290;
+  const calc = () => { const lna = { n: "LNA", F: p10(nf), G: p10(g) }, cab = { n: "케이블", F: p10(l), G: 1 / p10(l) }, rx = { n: "수신기", F: 10, G: 10 }, S = ord === "lna" ? [lna, cab, rx] : [cab, lna, rx]; let F = 1, G = 1; const parts = [1], pt = [{ s: P, n: NS.db(kT * B * 1000) }]; S.forEach((q) => { parts.push((q.F - 1) / G); F += (q.F - 1) / G; G *= q.G; pt.push({ s: P + NS.db(G), n: NS.db(kT * B * 1000 * F * G) }); }); return { S, F, parts, pt }; };
+  const cl = NS.chart("ns-cv-ch-l", (w) => { const C = MB.palette(), r = calc(), v = r.pt.flatMap((p) => [p.s, p.n]), lab = ["안테나", ...r.S.map((q) => q.n + " 뒤")]; return { x: [-0.4, 3.4], y: [Math.min(...v) - 10, Math.max(...v) + 16], xTicks: [0, 1, 2, 3], xFmt: (i) => lab[i] || "", series: [{ data: r.pt.map((p, i) => [i, p.s]), color: C.accent, width: 2.6 }, { data: r.pt.map((p, i) => [i, p.n]), color: C.accent2, width: 2.6 }], points: r.pt.flatMap((p, i) => [{ x: i, y: p.s, r: 5, color: C.accent }, { x: i, y: p.n, r: 5, color: C.accent2 }]), after(ctx, m) { ctx.font = "700 12px " + MB.color("font"); ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillStyle = C.text; r.pt.forEach((p, i) => ctx.fillText(NS.num(p.s - p.n, 1) + " dB", m.X(i), m.Y(Math.max(p.s, p.n)) - 8)); } }; }, { aspect: 0.42, maxHeight: 240 });
+  const cf = MB.canvas("#ns-cv-ch-f", (ctx, w, h) => { const C = MB.palette(), r = calc(), n = ["안테나 열잡음", ...r.S.map((q) => q.n)], cols = [C.faint, C.accent, C.accent2, C.text], x0 = 104, W = w - x0 - 92; ctx.font = "12.5px " + MB.color("font"); ctx.textBaseline = "middle"; r.parts.forEach((v, i) => { const y = 16 + i * ((h - 10) / 4), bw = (W * v) / r.F; ctx.fillStyle = C.surface; ctx.fillRect(x0, y - 9, W, 18); ctx.fillStyle = cols[i]; ctx.fillRect(x0, y - 9, Math.max(1.5, bw), 18); ctx.fillStyle = C.text; ctx.textAlign = "right"; ctx.fillText(n[i], x0 - 8, y); ctx.textAlign = "left"; ctx.fillText(`${NS.num(v, 3)} (${NS.num((100 * v) / r.F, 0)}%)`, x0 + W + 7, y); }); }, { height: 132 });
+  const upd = () => { cl.redraw(); cf.redraw(); const F = calc().F, fl = NS.db(kT * B * F * 1000); MB.stat("ns-ch-o1", `${NS.num(NS.db(F), 2)} dB <small>(${NS.num(F, 3)})</small>`); MB.stat("ns-ch-o2", NS.num((F - 1) * 290, 0) + " <small>K</small>"); MB.stat("ns-ch-o3", NS.num(fl, 1) + " <small>dBm</small>"); MB.stat("ns-ch-o4", NS.num(fl + 10, 1) + " <small>dBm</small>"); };
+  MB.seg("ns-ch-o", (v) => { ord = v; upd(); }); MB.range("ns-ch-n", (v) => v.toFixed(1) + " dB", (v) => { nf = v; upd(); }); MB.range("ns-ch-g", (v) => v + " dB", (v) => { g = v; upd(); }); MB.range("ns-ch-l", (v) => v.toFixed(1) + " dB", (v) => { l = v; upd(); }); MB.range("ns-ch-b", (v) => NS.si(Math.pow(10, v), "Hz"), (v) => { B = Math.pow(10, v); upd(); }); MB.range("ns-ch-p", (v) => NS.num(v, 0) + " dBm", (v) => { P = v; upd(); });
+  upd();
+})();
+
+/* ================================================================ 7. 양자화 */
+(function () {
+  const N = 16384, nu = 61 / N; let b = 3, a = 0, os = 1, r = null;
+  const run = () => { const D = 2 / 2 ** b, A = Math.pow(10, a / 20), top = 2 ** (b - 1), x = new Float64Array(N), y = new Float64Array(N), e = new Float64Array(N); let s = 0; for (let i = 0; i < N; i++) { x[i] = A * Math.sin(2 * Math.PI * nu * i + 0.3); y[i] = (MB.clamp(Math.floor(x[i] / D), -top, top - 1) + 0.5) * D; e[i] = y[i] - x[i]; s += e[i] * e[i]; } const er = new Float64Array(e), ei = new Float64Array(N); RP.fft(er, ei); let q = 0; for (let i = 0; i < N; i++) if (Math.min(i, N - i) / N <= 0.5 / os) q += er[i] ** 2 + ei[i] ** 2; r = { D, A, x, y, rms: Math.sqrt(s / N), inb: q / N / N }; };
+  run();
+  const cx = NS.chart("ns-cv-qu-x", () => { const C = MB.palette(), d = [], z = []; for (let i = 0; i <= 540; i++) { d.push([i, r.x[i]]); if (i) z.push([i, r.y[i - 1]]); z.push([i, r.y[i]]); } const L = Math.max(r.A, r.D / 2) * 1.2; return { x: [0, 540], y: [-L, L], xLabel: "n", series: [{ data: d, color: C.accent, width: 1.8 }, { data: z, color: C.accent2, width: 2 }] }; }, { aspect: 0.34, maxHeight: 205 });
+  const cs = NS.chart("ns-cv-qu-s", () => { const C = MB.palette(), P = RP.welch(r.y, 1, { nper: 4096, win: "blackman" }), fl = NS.db((r.D * r.D) / 12), d = []; for (let i = 0; i < P.f.length; i++) d.push([P.f[i], NS.db(P.S[i])]); const hi = NS.db((r.A * r.A) / 4) + 36; return { x: [0, 0.5], y: [fl - 25, hi], xLabel: "ν (주기/표본)", series: [{ data: d, color: C.accent, width: 1.2 }, { data: [[0, fl], [0.5, fl]], color: C.accent2, width: 2, dash: [7, 4] }], vlines: os > 1 ? [{ x: 0.5 / os, color: C.text }] : [], after(ctx, m) { if (os > 1) { ctx.fillStyle = C.faint; ctx.globalAlpha = 0.16; ctx.fillRect(m.X(0.5 / os), m.box.y, m.box.x + m.box.w - m.X(0.5 / os), m.box.h); ctx.globalAlpha = 1; } } }; }, { aspect: 0.38, maxHeight: 225 });
+  const upd = () => { run(); cx.redraw(); cs.redraw(); const S = (r.A * r.A) / 2; MB.stat("ns-qu-o1", NS.sci(r.D, 2)); MB.stat("ns-qu-o2", NS.num(r.rms / r.D, 3)); MB.stat("ns-qu-o3", `${NS.num(NS.db((S * 12 * os) / (r.D * r.D)), 1)} / ${NS.num(NS.db(S / r.inb), 1)}`); };
+  MB.range("ns-qu-b", (v) => v + "비트", (v) => { b = v; upd(); }); MB.range("ns-qu-a", (v) => NS.num(v, 0) + " dB", (v) => { a = v; upd(); }); MB.seg("ns-qu-o", (v) => { os = Number(v); upd(); });
+  upd();
+})();
+
+/* ================================================================ 8. 문턱 */
+(function () {
+  const M = 200000, TG = [35, 80, 130, 175, 225, 270]; let g = 3, snr = 10, R0, U, V, W = 20000; const gen = () => { const r = RP.rng(NS.seed()), a = r.white(M), b = r.white(M); R0 = new Float64Array(M); for (let i = 0; i < M; i++) R0[i] = Math.hypot(a[i], b[i]); R0.sort(); U = r.white(W); V = r.white(W); tr = Array.from({ length: 300 }, (_, i) => Math.hypot(a[i], b[i])); }; let tr; gen();
+  const A = () => Math.sqrt(2 * Math.pow(10, snr / 10));
+  const ct = NS.chart("ns-cv-td-t", () => { const C = MB.palette(), a = A(), y = tr.map((v, i) => (TG.includes(i) ? Math.hypot(a + U[i], V[i]) : v)), top = Math.max(7, a + 3); return { x: [0, 300], y: [0, top], series: [{ data: y.map((v, i) => [i, v]), color: C.accent, width: 1.2 }], hlines: [{ y: g, color: C.text }], after(ctx, m) { TG.forEach((i) => { ctx.fillStyle = C.accent2; ctx.beginPath(); ctx.arc(m.X(i), m.Y(y[i]), 5, 0, 7); ctx.fill(); }); ctx.strokeStyle = MB.color("bad"); ctx.lineWidth = 2; y.forEach((v, i) => { if (v > g && !TG.includes(i)) { ctx.beginPath(); ctx.arc(m.X(i), m.Y(v), 5, 0, 7); ctx.stroke(); } }); ctx.fillStyle = C.text; ctx.font = "700 12px " + MB.color("font"); ctx.textAlign = "right"; ctx.textBaseline = "bottom"; const tx = m.box.x + m.box.w - 4, ty = m.Y(g) - 4; ctx.fillStyle = MB.color("bg-elev"); ctx.fillRect(tx - 42, ty - 15, 44, 16); ctx.fillStyle = C.text; ctx.fillText("문턱 γ", tx, ty); } }; }, { aspect: 0.38, maxHeight: 225 });
+  const cp = NS.chart("ns-cv-td-p", () => { const C = MB.palette(), a = A(), X = Math.max(7, a + 3), f0 = (r) => r * Math.exp((-r * r) / 2), f1 = (r) => NS.rice(r, a); return { x: [0, X], y: [0, 0.68], xLabel: "R/σ", series: [{ data: NS.curve(f0, 0, X), color: C.accent, width: 2.4 }, { data: NS.curve(f1, 0, X), color: C.accent2, width: 2.4 }], vlines: [{ x: g, color: C.text }], after(ctx, m) { NS.area(ctx, m, NS.curve(f1, g, X, 200), C.accent2, 0.25); NS.area(ctx, m, NS.curve(f0, g, X, 200), C.accent, 0.5); } }; }, { aspect: 0.34, maxHeight: 200 });
+  const upd = () => { ct.redraw(); cp.redraw(); const a = A(), p = Math.exp((-g * g) / 2); let lo = 0, hi = M; while (lo < hi) { const m = (lo + hi) >> 1; if (R0[m] > g) hi = m; else lo = m + 1; } let d = 0; for (let i = 0; i < W; i++) if (Math.hypot(a + U[i], V[i]) > g) d++; const f = p * 1e6; MB.stat("ns-td-o1", NS.prob(p)); MB.stat("ns-td-o2", `${NS.prob((M - lo) / M)} <small>(${M - lo}번)</small>`); MB.stat("ns-td-o3", `${NS.num(1 - NS.simp((r) => NS.rice(r, a), 0, g), 3)} / ${NS.num(d / W, 3)}`); MB.stat("ns-td-o4", f >= 1 ? `초당 ${f >= 1e4 ? NS.num(f / 1e4, 1) + "만" : NS.num(f, f < 10 ? 1 : 0)} 번` : `${NS.num(1 / f, 0)}초에 한 번`); };
+  const gg = MB.range("ns-td-g", (v) => v.toFixed(2), (v) => { g = v; upd(); }); MB.range("ns-td-s", (v) => v.toFixed(1) + " dB", (v) => { snr = v; upd(); }); document.getElementById("ns-td-re").addEventListener("click", () => { gen(); upd(); });
+  const c = ct.cv.canvas; let on = false; const mv = (e) => { const r = c.getBoundingClientRect(), b = ct.map.box; gg.set(MB.clamp(((b.y + b.h - (e.clientY - r.top)) / b.h) * ct.o.y[1], 1, 6.5).toFixed(2)); };
+  c.addEventListener("pointerdown", (e) => { on = true; c.setPointerCapture(e.pointerId); mv(e); }); c.addEventListener("pointermove", (e) => { if (on) mv(e); }); ["pointerup", "pointercancel"].forEach((t) => c.addEventListener(t, () => { on = false; }));
+  upd();
+})();
+</script>
+</body>
+</html>

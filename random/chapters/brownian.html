@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>브라운 운동(위너 과정): 랜덤 워크의 극한·공분산 min(s,t)·반사 원리·최초 도달 시간 · RandomBook</title>
+<meta name="description" content="랜덤 워크를 잘게 쪼개 브라운 운동을 만들고, 공분산 min(s,t), √t 법칙, 자기 닮음, 미분 불가능, 이차 변동, 반사 원리와 최초 도달 시간, 확산 방정식, 기하 브라운 운동, 백색잡음과의 관계를 시뮬레이터로 익힌다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .bm-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); line-height: 1.65; overflow-wrap: anywhere; }
+  .bm-msg b { color: var(--text); }
+  .bm-lg { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin: 0 5px 0 2px; }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="brownian">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 11</div>
+    <h1 data-no-glossary>브라운 운동</h1>
+    <p class="definition"><dfn>브라운 운동</dfn><span class="en">(Brownian motion, 위너 과정 Wiener process)</span>이란 0에서 출발해 연속으로 움직이면서, 겹치지 않는 시간 동안의 변화가 서로 독립이고 각 변화가 평균 0, 분산이 걸린 시간과 같은 정규분포를 따르는 랜덤 프로세스입니다. 랜덤 워크의 걸음을 한없이 잘게 쪼갠 극한이며, 확산·주가·센서 드리프트의 기본 모형입니다.</p>
+    <p class="lead">브라운 운동이 어렵게 느껴지는 까닭은 대개 두 가지입니다. 첫째, 연속인데 어디서도 미분할 수 없다는 말이 그림으로 떠오르지 않습니다. 둘째, 문제를 풀 때 무엇부터 손대야 할지 모릅니다. 이 장은 동전 던지기에서 출발해 한 걸음씩 갑니다. 먼저 걸음을 쪼개며 "왜 하필 \(\sqrt{\Delta t}\)인가"를 손으로 확인하고, 계산은 거의 모두 <b>"겹치지 않는 증분으로 쪼갠다"</b>는 한 가지 요령으로 풀 수 있음을 보입니다.</p>
+    <ul class="objectives">
+      <li>랜덤 워크의 걸음 크기를 \(\sqrt{\Delta t}\)로 잡아야 극한이 살아남는 까닭을 분산 계산으로 설명한다.</li>
+      <li>브라운 운동의 네 가지 정의 조건을 말하고, \(\operatorname{Cov}(B(s),B(t)) = \min(s,t)\)를 증분으로 쪼개 유도한다.</li>
+      <li>\(\sqrt t\) 법칙과 자기 닮음을 써서 시간과 거리의 단위를 바꾸고, 경로를 미분할 수 없는 까닭을 말한다.</li>
+      <li>이차 변동 \(\sum(\Delta B)^2 \to t\)를 증명하고, 이토 보정 \(-\sigma^2/2\)가 어디서 나오는지 설명한다.</li>
+      <li>반사 원리로 최댓값과 최초 도달 시간의 분포를 구하고, "언젠가 반드시 닿지만 평균 시간은 무한"을 해석한다.</li>
+      <li>드리프트가 있는 브라운 운동, 확산 방정식, 백색잡음의 적분, 브라운 다리를 서로 잇는다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>원자를 '세는' 일</b></div>
+      <div class="o-body"><p>1827년 식물학자 로버트 브라운<span class="en">(Robert Brown)</span>은 물에 띄운 꽃가루에서 나온 작은 입자들이 쉬지 않고 떠는 것을 현미경으로 보았습니다. 살아 있어서가 아니었습니다. 무기물 가루도 똑같이 떨었습니다. 입자의 속도를 재려고 하면 곤란한 일이 생깁니다. 더 짧은 간격으로 잴수록 속도가 더 크게 나와, 하나의 값으로 정해지지 않습니다.</p>
+        <p>1905년 아인슈타인은 질문을 바꾸었습니다. 속도 대신 <b>제곱 변위의 평균</b>을 재면 그것은 시간에 정비례하고, 비례 상수에서 분자의 수를 셀 수 있다는 것입니다. 페랭<span class="en">(Jean Perrin)</span>이 실험으로 이를 확인하면서 원자의 존재가 널리 받아들여졌습니다. 1923년 위너<span class="en">(Norbert Wiener)</span>는 이 경로를 엄밀한 수학적 대상으로 구성했습니다. 이 장의 이야기는 모두 "속도는 없지만 제곱 변위는 있다"는 이 발견의 변주입니다.</p>
+        <div class="o-chain"><span>떨리는 입자</span><i>→</i><span>속도를 잴 수 없다</span><i>→</i><span class="tool">E[변위²] = σ²t</span><i>→</i><span>확산 계수, 분자 수, 드리프트 규격</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="limit">
+    <h2>랜덤 워크를 잘게 쪼개기: 왜 √Δt인가</h2>
+    <div class="problem"><strong>걸음을 쪼개면 무엇이 남는가</strong>
+      <p><a href="ensemble.html#random-walk">3장</a>의 랜덤 워크는 1초에 한 번 동전을 던져 \(\pm 1\)만큼 움직였습니다. 실제 입자는 1초에 셀 수 없이 많이 부딪힙니다. 그래서 1초를 \(n\)등분하고 \(\Delta t = 1/n\)초마다 동전을 던지기로 합니다. 걸음 수가 늘었으니 한 걸음의 크기 \(\delta\)도 줄여야 합니다. <b>얼마나</b> 줄여야 할까요?</p></div>
+    <p>1초 뒤의 위치는 \(S = \delta(\xi_1 + \xi_2 + \dots + \xi_n)\)이고 \(\xi_i = \pm1\)은 독립입니다. 평균은 0이고, 독립이므로 분산은 더해집니다.</p>
+    <div class="formula">$$\operatorname{Var}(S) = \delta^2\,(1 + 1 + \dots + 1) = n\,\delta^2 = \frac{\delta^2}{\Delta t}.$$
+      <div class="where">\(n\)을 키울 때 이 값이 0도 무한대도 아닌 수로 남아야 "극한"이라 부를 만한 것이 생긴다.</div></div>
+    <p>세 가지 선택을 비교해 봅시다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>걸음 크기 \(\delta\)</th><th>1초 뒤 분산 \(n\delta^2\)</th><th>\(n\to\infty\)일 때</th></tr></thead>
+      <tbody>
+        <tr><td>\(\Delta t = 1/n\) (걸음 수에 맞춰 똑같이 줄임)</td><td>\(n\cdot\frac1{n^2} = \frac1n\)</td><td>0. 좌우가 상쇄되어 꼼짝하지 않는다</td></tr>
+        <tr><td>\((\Delta t)^{1/4}\) (덜 줄임)</td><td>\(n\cdot n^{-1/2} = \sqrt n\)</td><td>무한대. 순식간에 화면 밖으로 나간다</td></tr>
+        <tr><td><b>\(\sqrt{\Delta t} = 1/\sqrt n\)</b></td><td>\(n\cdot\frac1n = 1\)</td><td><b>1. 유일하게 살아남는다</b></td></tr>
+      </tbody></table></div>
+    <p>한 방향으로만 걷는 사람은 걸음 수에 비례해 나아가므로 걸음을 \(1/n\)로 줄이면 됩니다. 좌우로 비틀거리는 사람은 \(n\)걸음에 \(\sqrt n\)만큼만 나아가므로, 걸음을 \(1/\sqrt n\)까지만 줄여야 같은 거리를 유지합니다. 브라운 운동의 모든 낯선 성질은 이 \(\sqrt{\Delta t}\)에서 나옵니다. \(\Delta t = 0.0001\)이면 \(\sqrt{\Delta t} = 0.01\), 시간보다 100배 큰 걸음입니다.</p>
+
+    <div class="sim" id="sim-bm-split">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>걸음 쪼개기: 세 가지 걸음 크기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="bm-cv-sp-path"></canvas><span class="cap">동전 랜덤 워크 (1초, 25개)</span></div>
+          <div><canvas id="bm-cv-sp-hist"></canvas><span class="cap">1초 뒤 위치 4000개와 정규 곡선</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>1초를 몇 등분? n <output id="bm-sp-n-out"></output></span><input type="range" id="bm-sp-n"></label>
+          <div class="ctrl"><span>걸음 크기 δ</span><div class="seg" id="bm-sp-rule"><button data-value="0.5" class="on">√Δt</button><button data-value="1">Δt</button><button data-value="0.25">Δt<sup>1/4</sup></button></div></div>
+          <div class="btn-row"><button class="btn" id="bm-sp-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">한 걸음 δ</span><span class="v" id="bm-sp-d">—</span></div>
+        <div class="stat"><span class="k">표준편차: 측정 / 이론</span><span class="v" id="bm-sp-sd">—</span></div>
+        <div class="stat"><span class="k">한 걸음의 속력 δ/Δt</span><span class="v" id="bm-sp-v">—</span></div>
+        <div class="stat"><span class="k">걸어간 총길이 nδ</span><span class="v" id="bm-sp-len">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① √Δt에서 n을 4 → 4096으로 키우세요. 경로는 점점 촘촘해지지만 퍼진 폭은 그대로이고, 히스토그램은 막대 몇 개에서 정규 곡선으로 바뀝니다. ② Δt로 바꾸면 n을 키울수록 경로가 0에 달라붙고, Δt<sup>1/4</sup>에서는 화면 밖으로 튀어 나갑니다. ③ √Δt에서 퍼짐은 그대로인데 속력 δ/Δt와 총길이 nδ는 √n으로 커집니다. "속도가 없고 길이가 무한"이라는 뒤의 결론이 벌써 보입니다. 모델: ±δ 동전 걸음, 끝점은 4000개 독립 표본.</div>
+    </div>
+
+    <p>걸음을 \(\sqrt{\Delta t}\)로 두면 1초 뒤의 위치는 \(\frac{1}{\sqrt n}\sum\xi_i\), 바로 <a href="gaussian-vectors.html#clt">중심극한정리</a>의 꼴입니다. 그래서 한 걸음이 동전이든 주사위든 상관없이(평균 0, 분산 \(\Delta t\)이기만 하면) 극한은 정규분포입니다. 한 시각만이 아니라 경로 전체가 하나의 극한으로 갑니다.</p>
+    <div class="callout deep"><strong>정리 11.1 (랜덤 워크의 극한, 돈스커 정리)</strong> \(\xi_1,\xi_2,\dots\)가 iid이고 평균 0, 분산 1이면, 걸음 간격 \(1/n\), 걸음 크기 \(1/\sqrt n\)인 랜덤 워크를 직선으로 이은 경로
+      <div class="formula">$$B_n(t) = \frac{1}{\sqrt n}\sum_{i \le nt}\xi_i \quad(\text{격자 사이는 선형 보간})$$</div>
+      는 \(n\to\infty\)에서 브라운 운동 \(B(t)\)로 분포 수렴한다.
+      <p style="margin:8px 0 0"><b>아이디어.</b> 시각 \(t_1 \lt t_2 \lt \dots \lt t_k\)를 고정하면 각 구간의 증분은 서로 다른 \(\xi_i\)들의 합이라 독립이고, 구간마다 중심극한정리를 쓰면 \(N(0, t_{j}-t_{j-1})\)로 간다. 유한 개 시각의 결합 분포는 이것으로 끝난다. 경로 전체의 수렴은 경로가 구간 안에서 지나치게 출렁이지 않는다는 조건(긴밀성)이 더 필요하며, 여기서는 생략한다.</p></div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="definition">
+    <h2>정의: 네 가지 조건</h2>
+    <p>극한에서 살아남은 성질만 모아 적으면 그것이 정의가 됩니다. 동전도 격자도 사라지고, 증분에 관한 말만 남습니다. <span class="term">증분</span><span class="en">(increment)</span>은 두 시각 사이의 변화 \(B(t) - B(s)\)입니다.</p>
+    <div class="callout deep"><strong>정의 11.2 (표준 브라운 운동)</strong> 다음을 만족하는 랜덤 프로세스 \(\{B(t), t\ge0\}\)를 <span class="term">표준 브라운 운동</span> 또는 <span class="term">위너 과정</span>이라 한다.
+      <ol>
+        <li><b>출발점</b>: \(B(0) = 0\).</li>
+        <li><b>독립 증분</b>: \(0 \le t_0 \lt t_1 \lt \dots \lt t_k\)이면 \(B(t_1)-B(t_0),\ \dots,\ B(t_k)-B(t_{k-1})\)은 서로 독립이다.</li>
+        <li><b>정상 가우시안 증분</b>: \(s \lt t\)이면 \(B(t) - B(s) \sim N(0,\,t-s)\). 분포가 구간의 위치가 아니라 <b>길이</b>에만 달려 있다.</li>
+        <li><b>연속 경로</b>: 확률 1로 \(t \mapsto B(t)\)는 연속 함수다.</li>
+      </ol>
+      일반적으로 \(X(t) = x_0 + \mu t + \sigma B(t)\)를 드리프트 \(\mu\), 크기 \(\sigma\)인 브라운 운동이라 한다.</div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 270" role="img" aria-label="브라운 경로 위의 겹치지 않는 두 구간과 그 증분">
+        <rect x="10" y="10" width="740" height="250" rx="10" class="f-surface"/>
+        <rect x="168.5" y="24" width="118.5" height="190" class="f-acc-soft" style="stroke:none"/>
+        <rect x="436.5" y="24" width="185.5" height="190" class="f-acc2-soft" style="stroke:none"/>
+        <line x1="40" y1="143.8" x2="730" y2="143.8" class="s-axis"/><line x1="50" y1="24" x2="50" y2="214" class="s-axis"/>
+        <path d="M50 143.8L52.6 138.2L55.2 141.4L57.7 139.9L60.3 144.3L62.9 150.8L65.5 148.6L68 140.1L70.6 135.2L73.2 121L75.8 121.3L78.3 119.8L80.9 118.2L83.5 123.9L86.1 119L88.7 112.8L91.2 115.9L93.8 112.9L96.4 120.9L99 119.8L101.5 118.2L104.1 120.7L106.7 127.8L109.3 134L111.8 133.3L114.4 138L117 130.8L119.6 138.4L122.2 139.2L124.7 152.7L127.3 153.8L129.9 141.3L132.5 135L135 129.1L137.6 121.3L140.2 113.8L142.8 104.3L145.3 108.2L147.9 107.8L150.5 112.8L153.1 118L155.7 116L158.2 112.9L160.8 106.8L163.4 110.3L166 108L168.5 117L171.1 113.8L173.7 110.2L176.3 106.2L178.8 110L181.4 104.5L184 103.9L186.6 104.7L189.2 108.9L191.7 107.2L194.3 112.3L196.9 116.9L199.5 113.1L202 112.9L204.6 121.3L207.2 129.9L209.8 122.6L212.3 113.7L214.9 110.3L217.5 112.9L220.1 111.9L222.7 108.1L225.2 102.3L227.8 104.7L230.4 103.4L233 100.8L235.5 102L238.1 95.4L240.7 84.6L243.3 76.1L245.8 76.9L248.4 78.5L251 79.1L253.6 73.1L256.2 53.3L258.7 53.8L261.3 62L263.9 60.3L266.5 62.5L269 64L271.6 61.2L274.2 63.8L276.8 54.4L279.3 53.4L281.9 54.1L284.5 53.4L287.1 58L289.7 63.4L292.2 60L294.8 60.5L297.4 51.2L300 54.4L302.5 50.1L305.1 46.3L307.7 45.6L310.3 41.2L312.8 45.4L315.4 49L318 49.1L320.6 46.5L323.2 53.2L325.7 55.7L328.3 55.4L330.9 56L333.5 46.5L336 36L338.6 44.3L341.2 47.7L343.8 55.3L346.3 60.1L348.9 61.5L351.5 66.6L354.1 59.5L356.7 66.9L359.2 71L361.8 73.8L364.4 80.1L367 80.8L369.5 89.5L372.1 90.9L374.7 91.9L377.3 81.1L379.8 78.7L382.4 75.1L385 84.6L387.6 87.6L390.2 93.6L392.7 92L395.3 96.6L397.9 111.1L400.5 113L403 121.6L405.6 121.7L408.2 121.9L410.8 109.3L413.3 101.1L415.9 106.6L418.5 104.2L421.1 107.5L423.7 106L426.2 98.6L428.8 96.1L431.4 103.4L434 102.7L436.5 100.7L439.1 109.9L441.7 109.5L444.3 110.7L446.8 119.1L449.4 117.7L452 115.3L454.6 111.1L457.2 104.5L459.7 101.7L462.3 103L464.9 101L467.5 104.7L470 98.7L472.6 94.2L475.2 92L477.8 94.5L480.3 97L482.9 91.5L485.5 101.6L488.1 103.2L490.7 113L493.2 113.5L495.8 121.5L498.4 123.2L501 117.7L503.5 115.8L506.1 128.9L508.7 132.1L511.3 138.8L513.8 137.9L516.4 145.2L519 143.7L521.6 142.7L524.2 139.5L526.7 135.4L529.3 139.8L531.9 132.9L534.5 135.6L537 130.1L539.6 128.3L542.2 134L544.8 125.7L547.3 129.2L549.9 133.5L552.5 132L555.1 128.6L557.7 124.1L560.2 125.4L562.8 126.8L565.4 124L568 126.2L570.5 123.9L573.1 132.5L575.7 138.8L578.3 137.5L580.8 140.8L583.4 141.5L586 134.8L588.6 139.4L591.2 138.8L593.7 143.3L596.3 140.5L598.9 141.1L601.5 152.9L604 152.4L606.6 157.5L609.2 154.7L611.8 155.3L614.3 151.8L616.9 153.5L619.5 158.2L622.1 157.2L624.7 158.2L627.2 165.6L629.8 159L632.4 153.6L635 162.2L637.5 158.2L640.1 163.8L642.7 174L645.3 166.8L647.8 161.5L650.4 166.6L653 165.4L655.6 160.2L658.2 160.3L660.7 172.7L663.3 172.5L665.9 178.9L668.5 187.8L671 193.4L673.6 196.6L676.2 193.3L678.8 189.6L681.3 196.1L683.9 199.6L686.5 201L689.1 199L691.7 194.4L694.2 200.9L696.8 192.3L699.4 197.3L702 193.4L704.5 189.3L707.1 189.3L709.7 187.3L712.3 192.2L714.8 183.8L717.4 176.8L720 182.9" fill="none" style="stroke:var(--text-dim);stroke-width:1.3"/>
+        <defs><marker id="bm-ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><marker id="bm-ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent-2)"/></marker></defs>
+        <line x1="168.5" y1="117" x2="287.1" y2="117" style="stroke:var(--accent);stroke-dasharray:4 3"/>
+        <line x1="287.1" y1="117" x2="287.1" y2="58" class="s-acc" style="stroke-width:2.6" marker-end="url(#bm-ar1)"/>
+        <line x1="436.5" y1="100.7" x2="622.1" y2="100.7" style="stroke:var(--accent-2);stroke-dasharray:4 3"/>
+        <line x1="622.1" y1="100.7" x2="622.1" y2="157.2" style="stroke:var(--accent-2);stroke-width:2.6" marker-end="url(#bm-ar2)"/>
+        <text x="168.5" y="230" text-anchor="middle" class="t-mono">s₁</text><text x="287.1" y="230" text-anchor="middle" class="t-mono">t₁</text>
+        <text x="436.5" y="230" text-anchor="middle" class="t-mono">s₂</text><text x="622.1" y="230" text-anchor="middle" class="t-mono">t₂</text>
+        <text x="227.8" y="250" text-anchor="middle" class="t-acc">ΔB₁ ~ N(0, t₁ − s₁)</text>
+        <text x="529.3" y="250" text-anchor="middle" class="t-acc" style="fill:var(--accent-2)">ΔB₂ ~ N(0, t₂ − s₂)</text>
+        <text x="361.8" y="232" text-anchor="middle" class="t">겹치지 않으므로 독립</text>
+      </svg>
+      <figcaption><b>그림 11-1.</b> 증분은 구간 끝 값에서 구간 시작 값을 뺀 것이다. 두 구간이 겹치지 않으면 두 증분은 서로 아무 정보도 주지 않는다. 반면 위치 B(t₁)과 B(t₂) 자체는 앞부분 경로를 공유하므로 독립이 아니다.</figcaption>
+    </figure>
+    <p>네 조건은 저마다 하는 일이 있습니다. 둘째 조건을 빼면 부드럽게 휘어지는 경로도 들어오고, 셋째 조건을 "포아송 증분"으로 바꾸면 <a href="poisson.html#definition">12장의 포아송 과정</a>이 됩니다. 넷째 조건은 그 둘을 가릅니다. 포아송 과정은 계단처럼 뛰지만 브라운 운동은 뛰지 않습니다. 이런 과정이 정말 존재하는지는 당연하지 않으며, 그것을 증명한 사람이 위너입니다.</p>
+    <div class="callout"><strong>예제 11.1 (증분으로 바꿔 읽기)</strong> 표준 브라운 운동에서 다음을 구하라.
+      <ol>
+        <li>\(P(B(4) \gt 3)\). \(B(4) = B(4) - B(0) \sim N(0,4)\)이므로 표준편차는 4가 아니라 2다. \(P = Q(3/2) = 0.0668\).</li>
+        <li>\(P(|B(9) - B(5)| \le 2)\). 길이 4짜리 증분이므로 역시 \(N(0,4)\). \(P = 1 - 2Q(1) = 0.683\). 5초부터 재든 0초부터 재든 같다.</li>
+        <li>\(B(4) = 2\)를 보았을 때 \(P(B(9) \gt 4)\). \(B(9) = 2 + [B(9)-B(4)]\)이고 대괄호는 과거와 독립인 \(N(0,5)\)다. \(P = Q\big((4-2)/\sqrt5\big) = Q(0.894) = 0.186\).</li>
+      </ol></div>
+    <div class="callout tip"><strong>자주 하는 실수</strong> \(N(0,t)\)의 둘째 칸은 <b>분산</b>입니다. 표준화할 때는 \(t\)가 아니라 \(\sqrt t\)로 나눕니다. 또 \(B(9) - B(4)\)는 \(B(5)\)와 <b>분포가 같을</b> 뿐 같은 확률 변수가 아닙니다. 앞의 것은 \(B(4)\)와 독립이지만 뒤의 것은 그렇지 않습니다.</div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="covariance">
+    <h2>공분산 min(s, t): 함께 걸은 길만큼 닮는다</h2>
+    <p>두 시각의 위치 \(B(s)\)와 \(B(t)\)(\(s \lt t\))는 얼마나 닮았을까요? 시각 \(s\)까지의 길은 두 값이 <b>함께</b> 걸은 길이고, \(s\)부터 \(t\)까지는 \(B(t)\) 혼자 걸은 길입니다. 식으로 쓰면 이렇습니다.</p>
+    <div class="formula">$$B(t) = \underbrace{B(s)}_{\text{함께 걸은 길}} + \underbrace{[\,B(t) - B(s)\,]}_{\text{혼자 걸은 길, } B(s)\text{와 독립}}$$</div>
+    <p>양변에 \(B(s)\)를 곱해 기댓값을 취합니다. 둘째 항은 독립이고 평균이 0이라 사라집니다.</p>
+    <div class="formula">$$E[B(s)B(t)] = E[B(s)^2] + E[B(s)]\,E[B(t)-B(s)] = s + 0 = s.$$</div>
+    <div class="callout deep"><strong>정리 11.3 (평균과 공분산)</strong> 표준 브라운 운동은 \(m_B(t) = 0\)이고
+      <div class="formula">$$R_B(s,t) = C_B(s,t) = \min(s,t),\qquad \rho(B(s),B(t)) = \sqrt{\frac{\min(s,t)}{\max(s,t)}}.$$</div>
+      \(R_B(s,t)\)가 \(t - s\)만의 함수가 아니고 분산 \(t\)가 계속 자라므로 브라운 운동은 <b>정상 과정이 아니다</b>. 증분이 정상일 뿐이다.</div>
+    <div class="callout deep"><strong>정리 11.4 (가우시안 과정으로 보기)</strong> 브라운 운동은 <a href="gaussian-process.html#definition">가우시안 과정</a>이다. 거꾸로 평균 0, 공분산 \(\min(s,t)\)이고 경로가 연속인 가우시안 과정은 브라운 운동이다.
+      <p style="margin:8px 0 0"><b>증명.</b> \((B(t_1),\dots,B(t_k))\)는 독립 가우시안 증분들의 누적 합, 즉 선형 변환이므로 결합 가우시안이다. 거꾸로 \(u \le v \le s \le t\)이면 \(\operatorname{Cov}(B(v)-B(u),\,B(t)-B(s)) = v - v - u + u = 0\). 결합 가우시안에서는 무상관이 독립이므로 독립 증분이고, \(\operatorname{Var}(B(t)-B(s)) = t + s - 2s = t-s\)다. ∎</p></div>
+    <p>이 두 정리로 유한 개 시각에 관한 문제는 모두 <a href="gaussian-vectors.html#conditional">2장</a>의 다변량 가우시안 문제가 됩니다. 아래 순서를 몸에 붙여 두세요.</p>
+    <div class="callout"><strong>브라운 운동 계산의 네 단계</strong>
+      <ol>
+        <li>문제에 나온 시각을 <b>작은 순서로</b> 늘어놓는다.</li>
+        <li>모든 \(B(t_i)\)를 겹치지 않는 증분 \(\Delta_1, \Delta_2, \dots\)의 합으로 쓴다.</li>
+        <li>증분은 독립이고 분산은 구간의 길이다. 계수를 제곱해 분산을 더한다.</li>
+        <li>평균과 분산이 나왔으면 정규분포이므로 표준화해 \(Q\)로 읽는다.</li>
+      </ol></div>
+    <div class="callout"><strong>예제 11.2 (네 단계 써 보기)</strong>
+      <ol>
+        <li>\(\operatorname{Var}(B(1)+B(4))\)는? \(\Delta_1 = B(1)\), \(\Delta_2 = B(4)-B(1)\)로 쓰면 \(B(1)+B(4) = 2\Delta_1 + \Delta_2\)이고 분산은 \(4\cdot1 + 1\cdot3 = 7\)이다. 공식으로도 \(1 + 4 + 2\min(1,4) = 7\). 따라서 \(P(B(1)+B(4) \gt 3) = Q(3/\sqrt7) = 0.128\).</li>
+        <li>\(P(B(1) \gt 0,\ B(4) \gt 0)\)은? 상관 계수가 \(\rho = \sqrt{1/4} = 1/2\)인 두 가우시안이 모두 양일 확률은 \(\frac14 + \frac{1}{2\pi}\arcsin\rho = \frac14+\frac1{12} = \frac13\). 독립이라면 \(\frac14\)이었을 것이다.</li>
+        <li><b>거꾸로</b> \(B(4) = 2\)를 알 때 \(B(1)\)은? 결합 가우시안의 조건부 공식에서 평균 \(\frac{\min(1,4)}{4}\cdot2 = \frac12\), 분산 \(1 - \frac{1^2}{4} = \frac34\). 끝점 쪽으로 똑바로 간 길의 4분의 1 지점이 평균이다. \(P(B(1) \gt 1 \mid B(4)=2) = Q(0.5/\sqrt{0.75}) = 0.282\).</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="sqrt-t">
+    <h2>√t 법칙과 부채꼴</h2>
+    <p>\(\operatorname{Var}(B(t)) = t\)이므로 전형적인 거리는 \(\sqrt t\)입니다. 경로를 수백 개 겹치면 옆으로 누운 포물선 \(\pm\sqrt t\) 모양의 부채꼴이 나타납니다. 시간을 4배로 주면 거리는 2배, 100배로 주면 10배입니다. 이것을 거꾸로 읽으면 <b>거리를 2배로 가려면 시간이 4배</b> 듭니다.</p>
+    <div class="formula">$$P\big(|B(t)| \le \sqrt t\big) = 0.683,\qquad P\big(|B(t)|\le 2\sqrt t\big) = 0.954,\qquad E|B(t)| = \sqrt{\frac{2t}{\pi}} \approx 0.80\sqrt t.$$</div>
+    <p>아래 시뮬레이터에서 두 손잡이는 시각 \(s\)와 \(t\)입니다. '단면'은 한 시각을 세로로 자른 <a href="ensemble.html#two-views">앙상블의 눈</a>이고, '두 시각'은 \((B(s), B(t))\)의 산점도로 공분산 \(\min(s,t)\)를 눈으로 보는 방법입니다.</p>
+
+    <div class="sim" id="sim-bm-fan">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>부채꼴과 세로 단면, 두 시각의 공분산</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="bm-cv-fa-path"></canvas><span class="cap">경로 80개와 ±√t, 손잡이 s·t를 끌기</span></div>
+          <div><canvas id="bm-cv-fa-r"></canvas><span class="cap" id="bm-fa-cap"></span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>오른쪽 그림</span><div class="seg" id="bm-fa-mode"><button data-value="hist" class="on">단면 B(t)</button><button data-value="sc">두 시각 (B(s), B(t))</button></div></div>
+          <label class="ctrl"><span>시각 s <output id="bm-fa-s-out"></output></span><input type="range" id="bm-fa-s" min="0.1" max="4" step="0.02" value="1"></label>
+          <label class="ctrl"><span>시각 t <output id="bm-fa-t-out"></output></span><input type="range" id="bm-fa-t" min="0.1" max="4" step="0.02" value="3"></label>
+          <div class="btn-row"><button class="btn" id="bm-fa-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">B(t) 표준편차: 측정 / √t</span><span class="v" id="bm-fa-sd">—</span></div>
+        <div class="stat"><span class="k">E[B(s)B(t)]: 측정 / min(s,t)</span><span class="v" id="bm-fa-cov">—</span></div>
+        <div class="stat"><span class="k">상관 계수: 측정 / 이론</span><span class="v" id="bm-fa-rho">—</span></div>
+        <div class="stat"><span class="k">±√t 안의 비율 (이론 0.683)</span><span class="v" id="bm-fa-in">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① t를 1에서 4로 옮기면 히스토그램의 폭이 4배가 아니라 2배가 됩니다. ② '두 시각'에서 s를 t에 가까이 가져가면 구름이 대각선으로 눌리고 상관 계수가 1에 다가갑니다. s를 0.1로 두면 구름은 폭이 좁은 세로 띠가 되고 기울어짐이 거의 사라집니다. ③ s를 고정하고 t만 키우면 공분산은 s에서 변하지 않는데 상관 계수는 줄어듭니다. 혼자 걸은 길이 길어지기 때문입니다. 모델: 경로 2000개, [0, 4]를 200칸으로 나눈 정확한 가우시안 증분(격자점에서는 이산화 오차가 없습니다).</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="scaling">
+    <h2>자기 닮음: 아무리 확대해도 거칠다</h2>
+    <div class="problem"><strong>확대하면 매끄러워질까</strong>
+      <p>교과서의 함수는 확대하면 결국 직선으로 보입니다. 미분은 바로 그 직선의 기울기입니다. 브라운 경로도 충분히 확대하면 매끄러운 조각이 나타날까요, 아니면 현미경의 배율을 올릴 때마다 또 다른 떨림이 나타날까요?</p></div>
+    <div class="callout deep"><strong>정리 11.5 (자기 닮음)</strong> \(c \gt 0\)이면 \(\tilde B(t) = \dfrac{1}{\sqrt c}\,B(ct)\)도 표준 브라운 운동이다. 시간을 \(c\)배 늘리고 높이를 \(\sqrt c\)배로 나누면 통계적으로 구별할 수 없는 경로가 나온다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(\tilde B\)는 평균 0인 연속 가우시안 과정이고 \(\operatorname{Cov}(\tilde B(s),\tilde B(t)) = \frac1c\min(cs,ct) = \min(s,t)\). 정리 11.4를 쓴다. ∎</p></div>
+    <p>같은 방법으로 \(-B(t)\), \(B(t_0+t)-B(t_0)\), 그리고 시간을 뒤집은 \(t\,B(1/t)\)(\(t=0\)에서 0)도 모두 브라운 운동임을 보일 수 있습니다. 공분산이 \(\min(s,t)\)인지만 확인하면 됩니다. 예를 들어 \(\operatorname{Cov}(sB(1/s),tB(1/t)) = st\min(1/s,1/t) = \min(s,t)\)입니다(\(t = 0\)에서의 연속성은 따로 확인해야 하며 성립합니다).</p>
+    <p>확대경으로 확인해 봅시다. 가로를 4배 확대할 때마다 세로는 2배만 확대합니다. 그러면 창 안의 그림은 언제나 "처음 보는 브라운 경로"입니다.</p>
+
+    <div class="sim" id="sim-bm-zoom">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>브라운 확대경: 65,536배까지</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="bm-cv-zo-all"></canvas><span class="cap">전체 경로와 확대할 창</span></div>
+          <div><canvas id="bm-cv-zo-win"></canvas><span class="cap" id="bm-zo-cap"></span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>가로 배율 <output id="bm-zo-m-out"></output></span><input type="range" id="bm-zo-m" min="0" max="8" step="1" value="2"></label>
+          <label class="ctrl"><span>창의 위치 <output id="bm-zo-p-out"></output></span><input type="range" id="bm-zo-p" min="0" max="1" step="0.001" value="0.4"></label>
+          <div class="ctrl"><span>세로 배율</span><div class="seg" id="bm-zo-v"><button data-value="root" class="on">√배율</button><button data-value="same">가로와 같게</button></div></div>
+          <div class="ctrl"><span>함수</span><div class="seg" id="bm-zo-f"><button data-value="bm" class="on">브라운</button><button data-value="sin">사인파</button></div></div>
+          <div class="btn-row"><button class="btn primary" id="bm-zo-in">4배 더 확대</button><button class="btn" id="bm-zo-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">창의 폭</span><span class="v" id="bm-zo-L">—</span></div>
+        <div class="stat"><span class="k">창 안 표본 간격 Δt</span><span class="v" id="bm-zo-dt">—</span></div>
+        <div class="stat"><span class="k" id="bm-zo-k">기울기 ΔB/Δt의 표준편차</span><span class="v" id="bm-zo-sl">—</span></div>
+        <div class="stat"><span class="k">이론</span><span class="v" id="bm-zo-th">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① √배율로 두고 '4배 더 확대'를 계속 누르세요. 경로는 매번 달라지지만 거친 정도는 그대로이고, 기울기는 누를 때마다 2배씩 커집니다. ② 세로를 '가로와 같게' 하면 브라운 경로는 몇 번 만에 거의 수직으로 오르내리는 선이 되어 화면을 벗어납니다. ③ 사인파로 바꾸고 '가로와 같게'로 확대하면 곧 기울어진 직선이 됩니다. 이것이 미분 가능하다는 뜻입니다. 모델: 확대할 때마다 이미 정한 두 점 사이의 가운데 값을 조건부 분포 N(두 값의 평균, 간격/4)로 채워 넣습니다(<a href="#bridge">브라운 다리</a>). 배율을 바꿔도 같은 경로의 같은 자리를 봅니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="nowhere-differentiable">
+    <h2>연속이지만 미분할 수 없다</h2>
+    <p>확대경의 '기울기' 칸이 이 절의 결론을 이미 말해 줍니다. 시각 \(t\)에서 짧은 시간 \(h\) 동안의 평균 속도는</p>
+    <div class="formula">$$\frac{B(t+h)-B(t)}{h} \sim N\!\Big(0,\ \frac{h}{h^2}\Big) = N\!\Big(0,\ \frac1h\Big),\qquad \text{표준편차 } \frac{1}{\sqrt h}.$$
+      <div class="where">분자는 \(\sqrt h\)만큼 움직이는데 분모는 \(h\)다. \(h\)를 100분의 1로 줄이면 속도는 10배로 커진다. 브라운의 입자 속도를 잴 수 없었던 까닭이다.</div></div>
+    <p>반면 변화량 자체는 \(B(t+h)-B(t)\sim N(0,h)\)로 0에 다가갑니다. 그래서 <b>연속이면서 기울기가 없습니다</b>. 두 말은 모순이 아닙니다. 연속은 "변화가 0으로 간다"이고 미분 가능은 "변화가 <b>\(h\)에 비례하는 빠르기로</b> 0으로 간다"입니다. 브라운 운동의 변화는 \(\sqrt h\)의 빠르기로만 0으로 갑니다.</p>
+    <div class="callout deep"><strong>정리 11.6 (미분 불가능)</strong> (1) 고정한 \(t\)마다 확률 1로 \(B\)는 \(t\)에서 미분할 수 없다. (2) 더 강하게, 확률 1로 \(B\)는 <b>모든</b> \(t\)에서 미분할 수 없다(페일리–위너–지그문트, 1933).
+      <p style="margin:8px 0 0"><b>(1)의 증명.</b> \(Z\)를 표준 정규라 하자. 아무 상수 \(K\)에 대해
+      \(P\big(\big|\tfrac{B(t+h)-B(t)}{h}\big| \le K\big) = P(|Z| \le K\sqrt h) \to 0\) (\(h\to0\)). 미분 계수가 존재해 크기가 \(K\)보다 작다면 충분히 작은 모든 \(h\)에서 기울기가 \(K\) 이하여야 하는데 그 확률은 0이다. \(K = 1, 2, 3,\dots\) 모두에 대해 0이므로 합쳐도 0이다. ∎</p>
+      <p style="margin:8px 0 0">(2)는 (1)에서 바로 나오지 않는다. 시각이 셀 수 없이 많아서 "각 시각마다 확률 0"을 모두 더할 수 없기 때문이다. 증명은 한 점에서 미분 가능하면 그 근처의 잇따른 증분 여러 개가 <b>한꺼번에</b> 작아야 한다는 사실을 써서, 그런 자리가 어딘가 있을 확률이 0임을 보인다.</p></div>
+    <p>물리적으로 진짜 입자는 질량이 있어 아주 짧은 시간(물속 1 µm 입자라면 마이크로초보다 짧은 규모)에서는 속도를 갖습니다. 브라운 운동은 그보다 훨씬 긴 시간 눈금에서 쓰는 모형입니다. 백색잡음이 <a href="noise.html#white">9장</a>에서 "대역이 충분히 넓은 잡음의 이상화"였던 것과 같은 관계입니다.</p>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="quadratic-variation">
+    <h2>이차 변동: 제곱해서 더하면 시간이 된다</h2>
+    <div class="problem"><strong>확률은 어디로 갔는가</strong>
+      <p>브라운 경로는 뽑을 때마다 다릅니다. 길이를 재면 무한대이고, 기울기는 없습니다. 그런데 이 제멋대로인 경로에서 <b>누가 재도 같은 값</b>이 나오는 양이 하나 있습니다. 구간 \([0,t]\)를 잘게 나누어 증분을 <b>제곱해서</b> 더한 값입니다.</p></div>
+    <p>\([0,t]\)를 \(n\)등분하고 \(\Delta_i = B(t_i) - B(t_{i-1})\)라 합시다. 증분 하나는 \(\Delta_i = \sqrt{t/n}\,Z_i\)로 쓸 수 있으니 \(\Delta_i^2 = \frac tn Z_i^2\)이고, \(E[Z^2] = 1\), \(\operatorname{Var}(Z^2) = E[Z^4]-1 = 2\)입니다.</p>
+    <div class="formula">$$Q_n = \sum_{i=1}^n\Delta_i^2:\qquad E[Q_n] = n\cdot\frac tn = t,\qquad \operatorname{Var}(Q_n) = n\cdot\frac{t^2}{n^2}\cdot2 = \frac{2t^2}{n} \to 0.$$</div>
+    <div class="callout deep"><strong>정리 11.7 (이차 변동)</strong> 구간을 잘게 나눌수록 \(\sum(\Delta B)^2 \to t\) (평균제곱 수렴. 2등분을 되풀이하는 분할이면 확률 1로도 수렴한다). 짧게 \((dB)^2 = dt\)로 쓴다.
+      <p style="margin:8px 0 0">반면 미분이 유계인 매끄러운 함수 \(f\)는 \(|\Delta f| \le K\,\Delta t\)이므로 \(\sum(\Delta f)^2 \le K^2t^2/n \to 0\). 또 브라운 경로의 총길이(1차 변동)는
+      \(\sum|\Delta_i| \ge \dfrac{\sum\Delta_i^2}{\max_i|\Delta_i|} \to \infty\)이다. 분자는 \(t\)로 가고, 연속성 때문에 분모는 0으로 가기 때문이다.</p></div>
+    <p>왜 무작위가 사라질까요? 제곱하면 부호가 없어져 상쇄가 일어나지 않고, 작은 양수 \(n\)개를 더하면 <a href="../../probability/chapters/limit-theorems.html#lln">큰 수의 법칙</a>이 작동하기 때문입니다. 이차 변동은 경로가 새겨 놓은 시계와 같습니다. \(\sigma B(t)\)라면 값이 \(\sigma^2t\)가 되므로, <b>경로 하나</b>를 촘촘히 재는 것만으로 \(\sigma\)를 알아낼 수 있습니다. 주가의 하루 변동성을 분 단위 수익률의 제곱합으로 추정하는 방법(실현 변동성)이 바로 이것입니다.</p>
+
+    <div class="sim" id="sim-bm-qv">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>제곱합은 t로, 길이는 무한대로</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="bm-cv-qv-path"></canvas><span class="cap">n등분해 이은 경로 (흐린 선: 원래 경로)</span></div>
+          <div><canvas id="bm-cv-qv-sum"></canvas><span class="cap">누적 제곱합 Σ(Δ)² (흐린 선: 다른 경로 8개)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>분할 수 n <output id="bm-qv-n-out"></output></span><input type="range" id="bm-qv-n"></label>
+          <div class="ctrl"><span>함수</span><div class="seg" id="bm-qv-f"><button data-value="bm" class="on">브라운</button><button data-value="sin">사인파</button></div></div>
+          <div class="btn-row"><button class="btn" id="bm-qv-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">제곱합 Σ(Δ)²</span><span class="v" id="bm-qv-q">—</span></div>
+        <div class="stat"><span class="k">이론</span><span class="v" id="bm-qv-qt">—</span></div>
+        <div class="stat"><span class="k">절댓값 합 Σ|Δ| (길이)</span><span class="v" id="bm-qv-v">—</span></div>
+        <div class="stat"><span class="k">이론</span><span class="v" id="bm-qv-vt">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 브라운에서 n을 4 → 16384로 키우면 모든 경로의 누적 제곱합이 직선 y = t(점선)로 모입니다. 경로는 저마다 다른데 제곱합은 같아집니다. ② 그동안 Σ|Δ|는 n이 4배가 될 때마다 약 2배로 끝없이 커집니다(이론 √(2n/π)). ③ 사인파로 바꾸면 반대입니다. 길이는 일정한 값(3.6)에 멈추고 제곱합은 0으로 사라집니다. 모델: t = 1, 가장 고운 격자는 2<sup>14</sup>칸. 이론의 ±는 표준편차 √(2/n).</div>
+    </div>
+
+    <div class="callout"><strong>예제 11.3 (한 경로로 σ 재기)</strong> 드리프트가 작은 센서 출력 \(X(t) = \sigma B(t)\)를 1시간 동안 1초마다 기록해 증분의 제곱합 \(\sum(\Delta X)^2 = 0.0900\ \text{mV}^2\)를 얻었다. \(\sigma\)와 그 상대 오차는?
+      <ol>
+        <li>이차 변동은 \(\sigma^2t\)이므로 \(\hat\sigma^2 = 0.0900\ \text{mV}^2/\text{h}\), \(\hat\sigma = 0.300\ \text{mV}/\sqrt{\text{h}}\).</li>
+        <li>\(n = 3600\)이므로 \(\hat\sigma^2\)의 상대 표준편차는 \(\sqrt{2/3600} = 0.0236\). \(\hat\sigma\)의 상대 오차는 그 절반인 약 1.2%다.</li>
+        <li>같은 기록의 <b>끝값</b> \(X(1\,\text{h})\) 하나로 \(\sigma^2\)을 추정하면 상대 표준편차가 \(\sqrt2 = 141\%\)다. 촘촘히 재서 제곱합을 쓰는 것이 3600배 많은 정보를 준다. (증분에 측정 잡음이 섞이면 제곱합이 부풀므로 실제로는 간격을 너무 잘게 잡지 않는다.)</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="reflection">
+    <h2>마르코프 성질과 반사 원리</h2>
+    <p>브라운 운동의 미래는 과거의 모든 경로가 아니라 <b>지금 위치</b>에만 달려 있습니다. 시각 \(s\)부터의 움직임 \(B(s+u) - B(s)\)가 과거와 독립인 새 브라운 운동이기 때문입니다. 이것이 마르코프 성질입니다. 한 걸음 더 나아가, 시작점이 고정된 시각이 아니라 "처음으로 높이 \(a\)에 닿은 순간"처럼 <b>경로를 보며 정한 시각</b>이어도 같은 말이 성립합니다.</p>
+    <div class="callout deep"><strong>정리 11.8 (강한 마르코프 성질)</strong> \(\tau\)가 정지 시간(그 시각까지의 경로만 보고 "지금이다"라고 말할 수 있는 시각)이고 유한하면, \(B(\tau+u)-B(\tau)\), \(u\ge0\)은 \(\tau\)까지의 과거와 독립인 표준 브라운 운동이다.
+      <p style="margin:8px 0 0">"최댓값에 도달한 시각"은 미래를 봐야 알 수 있으므로 정지 시간이 아니고, 실제로 그 뒤의 경로는 최댓값보다 위로 올라가지 못하므로 브라운 운동이 아니다. 정지 시간은 <a href="martingale.html#stopping-time">15장</a>에서 자세히 다룬다. 증명은 \(\tau\)를 격자 시각으로 반올림해 보통의 마르코프 성질을 쓰고 격자를 줄이는 방식이며 여기서는 생략한다.</p></div>
+    <div class="problem"><strong>한 번이라도 넘을 확률</strong>
+      <p>드리프트가 있는 센서가 하루 안에 <b>한 번이라도</b> 경보 문턱 \(a\)를 넘을 확률이 필요합니다. 하루가 끝난 시점의 값 \(B(t)\)의 분포는 압니다. 그러나 중간에 넘었다가 돌아온 경로는 끝값만 봐서는 알 수 없습니다. 그런 경로는 몇 개나 될까요?</p></div>
+    <p>놀랍게도 대칭만으로 답이 나옵니다. 처음 \(a\)에 닿은 순간 \(\tau_a\)를 생각합시다. 그 뒤로 경로는 \(a\)에서 새로 출발하는 브라운 운동이므로 위로 갈 확률과 아래로 갈 확률이 똑같습니다. 그래서 \(\tau_a\) 이후를 높이 \(a\)에 대해 거울처럼 뒤집어도 확률이 같은 경로가 됩니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 290" role="img" aria-label="높이 a에 처음 닿은 뒤의 경로를 뒤집는 반사 원리">
+        <rect x="10" y="10" width="740" height="270" rx="10" class="f-surface"/>
+        <line x1="40" y1="209.4" x2="620" y2="209.4" class="s-axis"/><line x1="50" y1="24" x2="50" y2="268" class="s-axis"/>
+        <line x1="40" y1="140.5" x2="620" y2="140.5" style="stroke:var(--text);stroke-dasharray:6 4;stroke-width:1.4"/>
+        <path d="M255.3 146L257.7 142L260 146.3L262.3 143.7L264.7 135L267 132.7L269.3 120.3L271.7 118.8L274 132.7L276.3 127.7L278.7 131.2L281 130.4L283.3 124.8L285.7 121.5L288 121.2L290.3 118.8L292.7 115.3L295 106L297.3 108.5L299.7 103.8L302 104.7L304.3 100.7L306.7 104.5L309 101.2L311.3 102.4L313.7 93.7L316 93.4L318.3 82.3L320.7 83.6L323 82L325.3 80.6L327.7 80.1L330 70L332.3 62.8L334.7 63.3L337 59.9L339.3 54.5L341.7 56.5L344 52.8L346.3 57.3L348.7 63.3L351 66.3L353.3 69.3L355.7 64.5L358 66.9L360.3 58.1L362.7 51.8L365 50.5L367.3 51.2L369.7 47.2L372 41.4L374.3 48.3L376.7 51.4L379 48.7L381.3 38L383.7 44.7L386 49.1L388.3 50.9L390.7 57.8L393 55.8L395.3 54.4L397.7 50.7L400 49.1L402.3 52L404.7 49.5L407 49L409.3 52.3L411.7 48.6L414 48.3L416.3 53.1L418.7 55.1L421 44.4L423.3 47.8L425.7 46.3L428 50.5L430.3 42.9L432.7 44.8L435 44.8L437.3 47.2L439.7 45.8L442 42.4L444.3 51.3L446.7 52.4L449 47.1L451.3 50.6L453.7 52.9L456 55.4L458.3 53.2L460.7 47.4L463 53L465.3 46L467.7 55.4L470 58.7L472.3 56L474.7 52.7L477 64.1L479.3 74.2L481.7 78.5L484 74.1L486.3 71.1L488.7 75.8L491 74.7L493.3 62.8L495.7 72.1L498 80.5L500.3 78.7L502.7 73L505 85.1L507.3 82.9L509.7 86.6L512 94.6L514.3 104.6L516.7 93.9L519 95.9L521.3 84.2L523.7 77.2L526 77.9L528.3 71.7L530.7 74.7L533 81.6L535.3 94.1L537.7 91.1L540 86.2L542.3 90.7L544.7 84.8L547 91.7L549.3 92.6L551.7 97L554 96.9L556.3 82L558.7 94.7L561 94L563.3 95L565.7 84.4L568 74.1L570.3 78L572.7 81.7L575 81.7L577.3 80.5L579.7 82.7L582 74.5L584.3 71.8L586.7 75.4L589 86.1L591.3 82.1L593.7 75.3L596 76.1L598.3 75L600.7 79.6L603 88.5L605.3 91.1L607.7 83.5L610 87.8" fill="none" style="stroke:var(--accent-2);stroke-width:1.5"/>
+        <path d="M50 209.4L52.3 202.8L54.7 205.3L57 209.9L59.3 202.1L61.7 201.3L64 200.4L66.3 197L68.7 193.3L71 187.9L73.3 178.9L75.7 180.4L78 175.7L80.3 178.3L82.7 186.8L85 201.9L87.3 213.8L89.7 215.5L92 219.6L94.3 220.1L96.7 223.4L99 220.4L101.3 217.3L103.7 213.2L106 211.3L108.3 204.7L110.7 204.9L113 197.4L115.3 194.4L117.7 192.7L120 196.1L122.3 192.2L124.7 197.9L127 193L129.3 199.9L131.7 194.9L134 187.6L136.3 184.7L138.7 191.1L141 189.3L143.3 197.2L145.7 194.9L148 185.1L150.3 189.5L152.7 188.4L155 195.2L157.3 194.7L159.7 198.6L162 201.4L164.3 201.1L166.7 198.3L169 206L171.3 207.3L173.7 208L176 209.1L178.3 211.4L180.7 215.7L183 213.3L185.3 210.7L187.7 214.3L190 214.8L192.3 210.7L194.7 206.3L197 213.8L199.3 220.4L201.7 207.9L204 196.9L206.3 198.4L208.7 191.6L211 190.4L213.3 173.8L215.7 165.1L218 168.6L220.3 159.1L222.7 150.2L225 154.7L227.3 148.1L229.7 154.3L232 158.9L234.3 161.1L236.7 157.5L239 151.5L241.3 153.1L243.7 149.8L246 148.2L248.3 143.8L250.7 143.2L253 141L255.3 135L257.7 139L260 134.7L262.3 137.3L264.7 146L267 148.3L269.3 160.7L271.7 162.2L274 148.3L276.3 153.3L278.7 149.8L281 150.6L283.3 156.2L285.7 159.5L288 159.8L290.3 162.2L292.7 165.7L295 175L297.3 172.5L299.7 177.2L302 176.3L304.3 180.3L306.7 176.5L309 179.8L311.3 178.6L313.7 187.3L316 187.6L318.3 198.7L320.7 197.4L323 199L325.3 200.4L327.7 200.9L330 211L332.3 218.2L334.7 217.7L337 221.1L339.3 226.5L341.7 224.5L344 228.2L346.3 223.7L348.7 217.7L351 214.7L353.3 211.7L355.7 216.5L358 214.1L360.3 222.9L362.7 229.2L365 230.5L367.3 229.8L369.7 233.8L372 239.6L374.3 232.7L376.7 229.6L379 232.3L381.3 243L383.7 236.3L386 231.9L388.3 230.1L390.7 223.2L393 225.2L395.3 226.6L397.7 230.3L400 231.9L402.3 229L404.7 231.5L407 232L409.3 228.7L411.7 232.4L414 232.7L416.3 227.9L418.7 225.9L421 236.6L423.3 233.2L425.7 234.7L428 230.5L430.3 238.1L432.7 236.2L435 236.2L437.3 233.8L439.7 235.2L442 238.6L444.3 229.7L446.7 228.6L449 233.9L451.3 230.4L453.7 228.1L456 225.6L458.3 227.8L460.7 233.6L463 228L465.3 235L467.7 225.6L470 222.3L472.3 225L474.7 228.3L477 216.9L479.3 206.8L481.7 202.5L484 206.9L486.3 209.9L488.7 205.2L491 206.3L493.3 218.2L495.7 208.9L498 200.5L500.3 202.3L502.7 208L505 195.9L507.3 198.1L509.7 194.4L512 186.4L514.3 176.4L516.7 187.1L519 185.1L521.3 196.8L523.7 203.8L526 203.1L528.3 209.3L530.7 206.3L533 199.4L535.3 186.9L537.7 189.9L540 194.8L542.3 190.3L544.7 196.2L547 189.3L549.3 188.4L551.7 184L554 184.1L556.3 199L558.7 186.3L561 187L563.3 186L565.7 196.6L568 206.9L570.3 203L572.7 199.3L575 199.3L577.3 200.5L579.7 198.3L582 206.5L584.3 209.2L586.7 205.6L589 194.9L591.3 198.9L593.7 205.7L596 204.9L598.3 206L600.7 201.4L603 192.5L605.3 189.9L607.7 197.5L610 193.2" fill="none" style="stroke:var(--accent);stroke-width:1.6"/>
+        <circle cx="255.3" cy="140.5" r="5" style="fill:var(--text)"/>
+        <line x1="255.3" y1="140.5" x2="255.3" y2="209.4" style="stroke:var(--text-faint);stroke-dasharray:3 4"/>
+        <text x="255.3" y="227.4" text-anchor="middle" class="t-mono">τₐ</text>
+        <text x="33" y="144.5" text-anchor="end" class="t-mono">a</text>
+        <circle cx="610" cy="193.2" r="4.5" style="fill:var(--accent)"/><circle cx="610" cy="87.8" r="4.5" style="fill:var(--accent-2)"/>
+        <text x="624" y="197.2" class="t-acc">B(t) = x</text>
+        <text x="624" y="91.8" class="t-acc" style="fill:var(--accent-2)">2a − x</text>
+        <text x="610" y="227.4" text-anchor="middle" class="t-mono">t</text>
+        <text x="66" y="42" class="t">τₐ까지는 한 길, 그 뒤로는 서로 거울상</text>
+      </svg>
+      <figcaption><b>그림 11-2.</b> 반사 원리. 문턱 a에 닿은 뒤 아래에서 끝난 경로(청록) 하나마다, 위에서 끝난 거울상(호박) 하나가 정확히 짝지어진다. 그래서 a에 닿은 경로의 절반만 끝에서 a 위에 있다.</figcaption>
+    </figure>
+    <div class="callout deep"><strong>정리 11.9 (반사 원리)</strong> \(M(t) = \max_{0\le u\le t}B(u)\)라 하면 \(a \gt 0\)에 대해
+      <div class="formula">$$P(M(t) \ge a) = P(\tau_a \le t) = 2P(B(t) \ge a) = 2Q\!\Big(\frac{a}{\sqrt t}\Big).$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(\{M(t)\ge a\}\)를 끝값에 따라 둘로 나눈다. \(B(t) \gt a\)인 경우: 연속이므로 반드시 \(a\)를 지났다. 따라서 확률은 \(P(B(t) \gt a)\). \(B(t) \lt a\)인 경우: 강한 마르코프 성질과 대칭에 따라 \(\tau_a\) 이후를 뒤집으면 위의 경우와 일대일로 맞서므로 확률도 같다. \(B(t) = a\)일 확률은 0이다. 둘을 더하면 \(2P(B(t)\ge a)\). ∎</p></div>
+    <p>같은 뒤집기에서 결합 분포도 나옵니다. \(x \le a\)이면 \(P(M(t)\ge a,\ B(t)\le x) = P(B(t)\ge 2a - x)\)입니다.</p>
+
+    <div class="sim" id="sim-bm-reflect">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>뒤집어 보기: 닿은 경로의 절반만 위에 남는다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="bm-cv-re-path"></canvas><span class="cap">a에 닿은 경로와 그 거울상</span></div>
+          <div><canvas id="bm-cv-re-sc"></canvas><span class="cap">경로 하나가 점 하나: (끝값 B(1), 최댓값 M)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>문턱 a <output id="bm-re-a-out"></output></span><input type="range" id="bm-re-a" min="0.2" max="2" step="0.05" value="0.8"></label>
+          <div class="btn-row"><button class="btn primary" id="bm-re-flip">▶ 뒤집기</button><button class="btn" id="bm-re-next">다른 경로</button></div>
+          <div class="btn-row"><button class="btn" id="bm-re-new">4000개 다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">닿은 뒤 위에서 끝남 / 아래에서 끝남</span><span class="v" id="bm-re-ud">—</span></div>
+        <div class="stat"><span class="k">P(M ≥ a): 측정</span><span class="v" id="bm-re-m">—</span></div>
+        <div class="stat"><span class="k">이론 2Q(a)</span><span class="v" id="bm-re-t">—</span></div>
+        <div class="stat"><span class="k">격자점 64개만 봤다면</span><span class="v" id="bm-re-g">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '뒤집기'를 누르면 τₐ 이후가 a를 축으로 넘어갑니다. 넘어간 경로도 똑같이 그럴듯한 브라운 경로입니다. ② 오른쪽에서 가로선 M = a 위의 점이 '닿은 경로'입니다. 그 점들은 B(1) = a를 경계로 좌우 거의 반반입니다. ③ a를 바꿔도 반반은 유지되고, 측정값이 2Q(a)를 따라갑니다. 모델: 경로마다 64걸음. 걸음 사이의 최댓값은 놓치지 않도록 브라운 다리의 최댓값 분포에서 정확히 뽑아 넣었습니다. 격자점만 보면 그 사이에 잠깐 넘은 경로를 놓쳐 확률이 낮게 나옵니다(마지막 칸).</div>
+    </div>
+
+    <div class="callout"><strong>예제 11.4 (문턱을 한 번이라도 넘을 확률)</strong> 0점 드리프트가 \(\sigma B(t)\), \(\sigma = 0.02\ \text{mV}/\sqrt{\text h}\)인 센서가 24시간 안에 \(+0.1\) mV를 한 번이라도 넘을 확률은?
+      <ol>
+        <li>24시간 뒤의 표준편차는 \(0.02\sqrt{24} = 0.0980\) mV. 문턱은 \(0.1/0.0980 = 1.021\)배다.</li>
+        <li>끝값이 넘을 확률은 \(Q(1.021) = 0.154\), <b>한 번이라도</b> 넘을 확률은 그 두 배인 \(0.307\)이다.</li>
+        <li>단위를 바꿀 때 주의: \(\text{mV}/\sqrt{\text h}\)이므로 초로 바꾸려면 3600이 아니라 \(\sqrt{3600} = 60\)으로 나눈다.</li>
+      </ol></div>
+    <div class="callout"><strong>예제 11.5 (최댓값의 분포)</strong> \(M(1)\)의 분포함수는 \(1 - 2Q(a)\), 곧 \(|B(1)|\)의 분포와 같다. 중앙값은 \(2Q(a) = \frac12\)에서 \(a = 0.674\), 평균은 \(\sqrt{2/\pi} = 0.798\)이다. 또 "1을 넘었다가 0 아래로 돌아와 끝날" 확률은 결합 분포에서 \(P(B(1)\ge 2\cdot1 - 0) = Q(2) = 0.0228\)이다.</div>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="hitting-time">
+    <h2>최초 도달 시간: 반드시 닿지만 평균은 무한</h2>
+    <p>반사 원리는 시간에 대한 말로 바꿔 읽을 수 있습니다. <span class="term">최초 도달 시간</span><span class="en">(first hitting time)</span> \(\tau_a = \min\{t: B(t) = a\}\)의 분포가 곧 \(P(\tau_a\le t) = 2Q(a/\sqrt t)\)입니다. \(t\)로 미분하면 밀도가 나옵니다.</p>
+    <div class="callout deep"><strong>정리 11.10 (최초 도달 시간)</strong> \(a \gt 0\)일 때
+      <div class="formula">$$f_{\tau_a}(t) = \frac{a}{\sqrt{2\pi t^3}}\,e^{-a^2/(2t)},\qquad P(\tau_a \lt \infty) = 1,\qquad E[\tau_a] = \infty.$$</div>
+      또 \(\tau_a\)는 \(a^2/Z^2\)(\(Z\)는 표준 정규)와 분포가 같다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(P(\tau_a\le t) = 2Q(a/\sqrt t)\)를 미분하면 밀도다. \(t\to\infty\)이면 \(2Q(0) = 1\)이므로 언젠가 닿는다. 한편 \(P(\tau_a \gt t) = P(|Z| \lt a/\sqrt t) \approx a\sqrt{\frac{2}{\pi t}}\)이고 \(E[\tau_a] = \int_0^\infty P(\tau_a \gt t)\,dt\)인데 \(\int^\infty t^{-1/2}dt\)는 발산한다. 끝으로 \(P(a^2/Z^2 \le t) = P(|Z| \ge a/\sqrt t) = 2Q(a/\sqrt t)\). ∎</p></div>
+    <p>"확률 1로 닿는데 평균이 무한"이 이상하게 들리면 숫자를 봅시다. \(a = 1\)일 때 절반은 2.20초 안에 닿습니다. 90%는 63초, 99%는 6,366초 안에 닿습니다. 100초가 지나도 못 닿은 경로가 8.0%, 10,000초가 지나도 0.80%입니다. 시간을 100배 줄 때마다 남는 경로는 10분의 1로만 줄어듭니다. 아주 늦는 소수가 평균을 끝없이 끌어올립니다. \(-a\)쪽으로 멀리 떠난 경로는 돌아오는 데 그 거리의 제곱만큼 걸리기 때문입니다.</p>
+    <p>드리프트가 목표 쪽으로 조금만 있어도 사정이 달라집니다. \(\mu t + B(t)\)(\(\mu \gt 0\))가 \(a\)에 닿는 평균 시간은 \(a/\mu\)로 유한하며, 분포는 <span class="term">역가우시안 분포</span><span class="en">(inverse Gaussian)</span>가 됩니다. 재료의 열화가 고장 문턱에 닿는 시간의 모형으로 쓰입니다. 평균 \(a/\mu\)는 <a href="martingale.html#brownian">15장</a>에서 한 줄로 유도합니다.</p>
+
+    <div class="sim" id="sim-bm-hit">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>도달 시간의 두꺼운 꼬리와 자리 잡지 못하는 평균</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="bm-cv-hi-tail"></canvas><span class="cap">아직 못 닿은 비율 P(τ &gt; t) (양쪽 로그)</span></div>
+          <div><canvas id="bm-cv-hi-mean"></canvas><span class="cap">n번째까지의 표본평균 (양쪽 로그)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>목표 높이 a <output id="bm-hi-a-out"></output></span><input type="range" id="bm-hi-a" min="0.5" max="3" step="0.1" value="1"></label>
+          <label class="ctrl"><span>드리프트 μ <output id="bm-hi-mu-out"></output></span><input type="range" id="bm-hi-mu" min="0" max="1" step="0.05" value="0"></label>
+          <div class="btn-row"><button class="btn" id="bm-hi-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">중앙값: 측정 / 이론</span><span class="v" id="bm-hi-med">—</span></div>
+        <div class="stat"><span class="k">P(τ &gt; 100): 측정 / 이론</span><span class="v" id="bm-hi-p">—</span></div>
+        <div class="stat"><span class="k">20,000개의 표본평균</span><span class="v" id="bm-hi-avg">—</span></div>
+        <div class="stat"><span class="k">이론 평균</span><span class="v" id="bm-hi-et">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① μ = 0에서 왼쪽 곡선은 기울기 −1/2인 직선 꼬리를 그립니다. 오른쪽 표본평균은 큰 값이 하나 뽑힐 때마다 뛰어올라 끝내 자리를 잡지 못합니다. '다시 뽑기'마다 표본평균이 몇 배씩 달라지는 것도 확인하세요. ② μ를 0.1로 올리면 꼬리가 지수적으로 꺾이고 표본평균이 a/μ = 10에 자리 잡습니다. ③ 중앙값은 μ = 0에서도 얌전합니다. a를 2배로 하면 중앙값이 4배가 됩니다. 모델: 경로를 따라가지 않고 정리의 분포에서 바로 뽑으므로 시간 격자에 따른 오차가 없습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 10 -->
+  <section id="diffusion">
+    <h2>드리프트와 확산: 경로의 무리가 따르는 방정식</h2>
+    <div class="problem"><strong>경로 하나가 아니라 농도를 알고 싶다</strong>
+      <p>잉크 방울이 물에 퍼지는 모습에서 분자 하나하나의 경로는 볼 수 없습니다. 보이는 것은 농도, 즉 "시각 \(t\)에 \(x\) 근처에 있을 확률" \(p(x,t)\)입니다. 경로는 거칠지만 그 무리의 밀도는 매끄럽게 변합니다. 어떤 방정식을 따를까요?</p></div>
+    <p>\(X(t) = \mu t + \sigma B(t)\)가 시각 \(t+\Delta t\)에 \(x\)에 있으려면, 시각 \(t\)에는 \(x - \mu\Delta t - \sigma\sqrt{\Delta t}\,Z\)에 있어야 합니다. 어디서 왔는지를 평균 내고 테일러 전개를 합니다.</p>
+    <div class="formula">$$\begin{aligned} p(x,t+\Delta t) &amp;= E\big[p(x - \mu\Delta t - \sigma\sqrt{\Delta t}Z,\ t)\big] \\ &amp;= p - \mu\Delta t\,\frac{\partial p}{\partial x} + \frac{\sigma^2\Delta t}{2}\underbrace{E[Z^2]}_{1}\frac{\partial^2p}{\partial x^2} + (\Delta t\text{보다 작은 항}). \end{aligned}$$
+      <div class="where">\(\sqrt{\Delta t}\) 항은 \(E[Z]=0\)이라 사라지고, \((\sqrt{\Delta t})^2 = \Delta t\) 항이 살아남는다. 두 번 미분한 항이 나타나는 까닭이 여기 있다.</div></div>
+    <div class="callout deep"><strong>정리 11.11 (확산 방정식)</strong> \(X(t) = \mu t+\sigma B(t)\)의 밀도는
+      <div class="formula">$$\frac{\partial p}{\partial t} = -\mu\frac{\partial p}{\partial x} + \frac{\sigma^2}{2}\frac{\partial^2p}{\partial x^2},\qquad p(x,t) = \frac{1}{\sqrt{2\pi\sigma^2t}}\exp\!\Big(-\frac{(x-\mu t)^2}{2\sigma^2t}\Big)$$</div>
+      을 만족한다. 물리에서는 \(D = \sigma^2/2\)를 <span class="term">확산 계수</span>라 하고 \(\operatorname{Var} = 2Dt\)로 쓴다. \(\mu=0\)이면 열 방정식과 같은 식이다.</div>
+    <p>\(d\)차원에서는 좌표마다 독립인 브라운 운동이 있으므로 제곱 변위가 더해져 \(E[\lVert\mathbf X\rVert^2] = 2dDt\)가 됩니다(2차원이면 \(4Dt\)). 반지름 \(r\)인 구형 입자가 점성 \(\eta\), 절대 온도 \(T\)인 액체 속에 있을 때 확산 계수는 스토크스–아인슈타인 관계 \(D = \dfrac{k_BT}{6\pi\eta r}\)로 주어집니다. 여기서 \(D\)를 재면 볼츠만 상수 \(k_B\)를, 기체 상수와 견주면 아보가드로 수를 얻습니다. 페랭이 한 일이 이것입니다.</p>
+
+    <div class="sim" id="sim-bm-2d">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>현미경 속 입자: 제곱 변위로 볼츠만 상수 재기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="bm-cv-2d-m"></canvas><span class="cap">물속 입자 300개 (가로 60 µm)</span></div>
+          <div><canvas id="bm-cv-2d-r"></canvas><span class="cap">평균 제곱 변위 (µm²)와 이론</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>입자 반지름 r <output id="bm-2d-r-out"></output></span><input type="range" id="bm-2d-r" min="0.1" max="1.5" step="0.05" value="0.5"></label>
+          <label class="ctrl"><span>물의 온도 <output id="bm-2d-T-out"></output></span><input type="range" id="bm-2d-T" min="5" max="60" step="1" value="25"></label>
+          <label class="ctrl"><span>흐름 속도 u <output id="bm-2d-u-out"></output></span><input type="range" id="bm-2d-u" min="0" max="0.5" step="0.05" value="0"></label>
+          <div class="btn-row"><button class="btn primary" id="bm-2d-play">▶ 0초부터 (10배속)</button><button class="btn" id="bm-2d-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">확산 계수 D (이론)</span><span class="v" id="bm-2d-D">—</span></div>
+        <div class="stat"><span class="k">60초 뒤 E‖X‖²: 측정 / 이론</span><span class="v" id="bm-2d-msd">—</span></div>
+        <div class="stat"><span class="k">흩어짐에서 잰 D</span><span class="v" id="bm-2d-Dm">—</span></div>
+        <div class="stat"><span class="k">거꾸로 구한 k<sub>B</sub> (참값 1.381)</span><span class="v" id="bm-2d-k">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 재생하면 원점에서 출발한 무리가 처음에는 빠르게, 나중에는 천천히 퍼집니다(거리 ∝ √t). 제곱 변위는 직선입니다. ② 반지름을 0.5 → 0.1 µm로 줄이면 D가 5배가 됩니다. 온도를 올리면 물의 점성이 크게 줄어 D가 온도 비율보다 훨씬 많이 커집니다. ③ 흐름을 주면 무리 전체가 옮겨 가며 제곱 변위에 u²t² 곡선이 더해집니다(출발점은 왼쪽으로 옮겨 그립니다). 짧은 시간에는 확산(√t), 긴 시간에는 흐름(t)이 이깁니다. 모델: 두 좌표는 독립인 브라운 운동, 점성은 물의 경험식 η = 2.414×10<sup>−5</sup>·10<sup>247.8/(T−140)</sup> Pa·s. 300개라 잰 k<sub>B</sub>에는 6% 안팎의 통계 오차가 있습니다.</div>
+    </div>
+
+    <div class="callout"><strong>예제 11.6 (확산은 가까우면 빠르고 멀면 느리다)</strong> 25 °C 물속 반지름 0.5 µm 구슬: \(D = \dfrac{(1.381\times10^{-23})(298)}{6\pi(0.89\times10^{-3})(0.5\times10^{-6})} = 4.9\times10^{-13}\ \text{m}^2/\text s = 0.49\ \mu\text m^2/\text s\).
+      <ol>
+        <li>1초 동안 한 방향으로 \(\sqrt{2Dt} = 0.99\ \mu\)m, 1분이면 \(7.7\ \mu\)m 퍼진다.</li>
+        <li>전형적인 이동 거리가 10 µm가 되는 시간은 \(t = \frac{x^2}{2D} = 102\) s, 1 mm가 되는 시간은 그 1만 배인 \(1.02\times10^6\) s, 약 12일이다. 거리가 100배면 시간은 10,000배다. 세포 안에서는 확산만으로 충분한 물질 이동이 몸 전체에서는 혈액의 흐름을 필요로 하는 까닭이다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 11 -->
+  <section id="geometric">
+    <h2>기하 브라운 운동과 −σ²/2</h2>
+    <div class="problem"><strong>더하는 잡음이 아니라 곱하는 잡음</strong>
+      <p>주가 10만 원짜리가 하루에 2,000원 움직이는 것과 1만 원짜리가 2,000원 움직이는 것은 다릅니다. 값이 아니라 <b>비율</b>이 무작위로 변합니다. 증폭기의 이득 변화, 세균 수, 결정립의 크기처럼 곱셈으로 자라는 양이 모두 그렇습니다. 게다가 \(\mu t+\sigma B(t)\)는 음수가 될 수 있어 이런 양에는 맞지 않습니다.</p></div>
+    <p>짧은 시간의 비율 변화를 \(\dfrac{dS}{S} = \mu\,dt + \sigma\,dB\)로 놓읍시다. 보통의 미적분이라면 좌변은 \(d(\ln S)\)이고 답은 \(S = S_0e^{\mu t+\sigma B(t)}\)일 것입니다. 그런데 이 답은 <b>틀립니다</b>. \(\ln\)을 2차까지 전개해 보면 까닭이 보입니다.</p>
+    <div class="formula">$$d(\ln S) = \frac{dS}{S} - \frac12\Big(\frac{dS}{S}\Big)^2 + \cdots = \mu\,dt + \sigma\,dB - \frac12\sigma^2\underbrace{(dB)^2}_{=\,dt} = \Big(\mu - \frac{\sigma^2}{2}\Big)dt + \sigma\,dB.$$
+      <div class="where">매끄러운 함수라면 제곱항은 \((dt)^2\) 크기라 버려도 된다. 브라운 운동에서는 이차 변동 \((dB)^2 = dt\) 때문에 1차 항과 같은 크기로 살아남는다.</div></div>
+    <div class="callout deep"><strong>정리 11.12 (이토 공식의 꼴)</strong> 두 번 연속 미분 가능한 \(g\)에 대해
+      <div class="formula">$$dg(B(t)) = g'(B)\,dB + \tfrac12 g''(B)\,dt.$$</div>
+      보통의 연쇄 법칙에 \(\frac12g''dt\)가 더 붙는다. 예: \(g(x) = x^2\)이면 \(d(B^2) = 2B\,dB + dt\)이고, 평균을 취하면 \(E[B^2] = t\)가 다시 나온다. (\(dB\)가 든 적분의 뜻을 세우는 이토 적분은 이 책의 범위를 넘는다. 여기서는 구간의 <b>왼쪽 끝</b> 값을 곱해 더한 합의 극한이라는 것만 적어 둔다.)</div>
+    <div class="callout deep"><strong>정의 11.13 (기하 브라운 운동)</strong> \(S(t) = S_0\exp\!\big((\mu-\tfrac{\sigma^2}{2})t + \sigma B(t)\big)\)를 <span class="term">기하 브라운 운동</span><span class="en">(geometric Brownian motion)</span>이라 한다. \(\ln S(t)\)가 정규분포이므로 \(S(t)\)는 로그 정규분포를 따르고
+      <div class="formula">$$E[S(t)] = S_0e^{\mu t},\qquad \text{중앙값} = S_0e^{(\mu-\sigma^2/2)t}.$$</div>
+      <p style="margin:8px 0 0"><b>확인.</b> 정규 변수의 적률 생성 함수 \(E[e^{\sigma B(t)}] = e^{\sigma^2t/2}\)가 보정항 \(-\sigma^2t/2\)를 정확히 지워 평균에는 \(\mu\)만 남는다. ∎</p></div>
+    <p>평균과 중앙값이 벌어지는 까닭은 곱셈의 비대칭입니다. 50% 오른 뒤 50% 내리면 \(1.5\times0.5 = 0.75\)로 줄어듭니다. 대부분의 경로는 이렇게 깎이고, 몇 안 되는 경로가 크게 자라 평균을 떠받칩니다.</p>
+
+    <div class="sim" id="sim-bm-gbm">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>기하 브라운 운동: 평균은 자라는데 내 경로는?</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="bm-cv-gb-path"></canvas><span class="cap">경로 60개, 평균(굵은 호박), 중앙값(굵은 청록)</span></div>
+          <div><canvas id="bm-cv-gb-hist"></canvas><span class="cap">10년 뒤 S의 분포 (가로는 로그 눈금)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>성장률 μ (연) <output id="bm-gb-mu-out"></output></span><input type="range" id="bm-gb-mu" min="-0.05" max="0.2" step="0.01" value="0.08"></label>
+          <label class="ctrl"><span><span>변동성 σ (연<sup>−1/2</sup>)</span><output id="bm-gb-s-out"></output></span><input type="range" id="bm-gb-s" min="0.05" max="0.8" step="0.01" value="0.4"></label>
+          <label class="check"><input type="checkbox" id="bm-gb-log" checked> 왼쪽 세로축을 로그로</label>
+          <div class="btn-row"><button class="btn" id="bm-gb-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균: 측정 / e<sup>μt</sup></span><span class="v" id="bm-gb-m">—</span></div>
+        <div class="stat"><span class="k">중앙값: 측정 / 이론</span><span class="v" id="bm-gb-md">—</span></div>
+        <div class="stat"><span class="k">출발값보다 줄어든 비율: 측정 / 이론</span><span class="v" id="bm-gb-lo">—</span></div>
+        <div class="stat"><span class="k">평균보다 잘된 비율: 측정 / 이론</span><span class="v" id="bm-gb-hi">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 처음 값 μ = 0.08, σ = 0.4는 μ = σ²/2라 평균은 2.23배로 자라는데 중앙값은 정확히 제자리(1)입니다. 경로의 절반은 원금을 잃습니다. ② σ를 0.8로 올리면 평균의 이론값은 그대로인데 중앙값은 0.09로 무너집니다. 이때는 4000개나 뽑아도 표본평균이 몇 개의 큰 경로에 휘둘려 '다시 뽑기'마다 다르게 나옵니다. ③ σ를 0.1로 낮추면 평균과 중앙값이 거의 붙습니다. 모델: S(0) = 1, 경로 4000개, 정확한 로그 정규 증분. 실제 주가는 꼬리가 더 두껍고 변동성도 변합니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 12 -->
+  <section id="white-noise">
+    <h2>백색잡음과의 관계: 미분이 없는데 미분하기</h2>
+    <p>브라운 운동은 미분할 수 없다고 했습니다. 그런데 공학에서는 태연히 "백색잡음은 브라운 운동의 미분"이라고 말합니다. 무슨 뜻일까요? 폭 \(h\)짜리 평균 속도 \(N_h(t) = \dfrac{B(t+h)-B(t)}{h}\)를 봅시다. 이것은 멀쩡한 과정입니다. 증분이 겹치는 만큼만 상관이 있으므로 자기상관은 높이 \(1/h\), 밑변 \(2h\)인 삼각형이고 넓이는 언제나 1입니다.</p>
+    <div class="formula">$$R_{N_h}(\tau) = \frac1h\Big(1 - \frac{|\tau|}{h}\Big)\ (|\tau|\le h)\quad\xrightarrow{\ h\to0\ }\quad \delta(\tau).$$
+      <div class="where">극한에서 자기상관은 델타, PSD는 모든 주파수에서 1. 바로 백색잡음이다. 분산 \(1/h\)가 무한대로 가므로 극한은 보통의 과정이 아니라 적분 안에서만 뜻이 있는 이상화다.</div></div>
+    <p>거꾸로 읽는 편이 안전합니다. <b>백색잡음을 적분하면 브라운 운동</b>입니다. 양쪽 PSD가 \(N_0/2\)인 가우시안 백색잡음 \(N(t)\)를 시각 0부터 적분한 \(Y(t) = \int_0^tN(u)\,du\)는</p>
+    <div class="formula">$$E[Y(s)Y(t)] = \int_0^s\!\!\int_0^t \frac{N_0}{2}\delta(u-v)\,dv\,du = \frac{N_0}{2}\min(s,t)\quad\Rightarrow\quad Y(t) = \sqrt{\frac{N_0}{2}}\,B(t).$$</div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 230" role="img" aria-label="백색잡음을 적분하면 브라운 운동이 되고 스펙트럼은 평평한 것에서 1/f²로 바뀐다">
+        <rect x="10" y="10" width="740" height="210" rx="10" class="f-surface"/>
+        <defs><marker id="bm-ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text-dim)"/></marker></defs>
+        <text x="30" y="34" class="t">백색잡음 N(t)</text><text x="430" y="34" class="t">브라운 운동 Y(t) = ∫N</text>
+        <line x1="30" y1="75" x2="270" y2="75" class="s-axis"/><path d="M30 73.8L31 83.5L32 87.4L33 87.2L34 93.6L35 87.1L36 82.8L37 72.9L38 74.4L39 70.6L40 75.4L41 82L42 65.9L43 74.2L44 78.9L45 63.2L46 76.1L47 70.5L48 76.2L49 82.4L50 58.6L51 73L52 73.2L53 68.4L54 63.5L55 63.7L56 62.7L57 75.6L58 60.4L59 66.8L60 77.3L61 69.8L62 61.7L63 76.2L64 87.2L65 64.4L66 63.1L67 87.8L68 69.2L69 80.6L70 71.1L71 85.9L72 69.1L73 67.9L74 83.4L75 79.5L76 72.3L77 89.9L78 65.1L79 74.5L80 77L81 71.9L82 64.8L83 85.3L84 67.5L85 60.1L86 76.1L87 69.1L88 74.4L89 74.9L90 74.2L91 89.4L92 83.1L93 87.9L94 55.1L95 64.1L96 82.8L97 76.2L98 60L99 82.1L100 77.4L101 99.4L102 75.7L103 72L104 68L105 83.8L106 80.1L107 77.7L108 75.9L109 77.9L110 66.4L111 67.9L112 90.4L113 77.9L114 75.3L115 55.7L116 70.3L117 69.4L118 85.4L119 55.1L120 79.1L121 80.1L122 64.1L123 67.3L124 59.8L125 79.2L126 79.4L127 89.3L128 68.8L129 70.4L130 68.6L131 77.9L132 67.3L133 68.6L134 86.7L135 66.8L136 96.4L137 63.5L138 76.6L139 71.2L140 68.1L141 72.7L142 69.9L143 71.2L144 69.6L145 85.2L146 89.5L147 85.1L148 89L149 58.8L150 75.2L151 65.9L152 74.4L153 66.3L154 58.5L155 76.6L156 84L157 72.3L158 67.5L159 73.1L160 80.5L161 83.1L162 57.7L163 52.8L164 82.5L165 62.2L166 66.1L167 78L168 68.1L169 82.5L170 76.5L171 68L172 63.7L173 54.4L174 71.4L175 50L176 79.6L177 73.6L178 70.7L179 99.8L180 77.3L181 64.9L182 74.3L183 79.7L184 74L185 72.8L186 69.5L187 90.2L188 79.4L189 59.5L190 67.7L191 74.8L192 84L193 76.7L194 74.3L195 58.8L196 71.7L197 83.4L198 83.4L199 81.6L200 83L201 71L202 71.7L203 64.9L204 89.6L205 59.7L206 64.1L207 70.4L208 84.5L209 72.2L210 84.2L211 66.8L212 82.3L213 65.8L214 90.2L215 68.4L216 81L217 84.6L218 74.6L219 60.7L220 68.7L221 72.2L222 80.2L223 88.2L224 61.8L225 59.7L226 73.9L227 74.4L228 83.9L229 67.8L230 69.8L231 55.6L232 76.4L233 73.9L234 95L235 92.2L236 74L237 83.6L238 73.3L239 63.7L240 62.9L241 88.7L242 77.9L243 75.1L244 84L245 94.1L246 79.3L247 64L248 96L249 73.2L250 76.7L251 75.2L252 72.9L253 56.7L254 74.1L255 72.1L256 76L257 81.8L258 64.8L259 74.7L260 63.6L261 81.2L262 71.5L263 111.1L264 86.1L265 79.1L266 80.3L267 63.4L268 69.1L269 82.1" fill="none" style="stroke:var(--accent-2);stroke-width:1.1"/>
+        <line x1="430" y1="75" x2="730" y2="75" class="s-axis"/><path d="M430 75L431.3 74.8L432.5 76L433.8 77.7L435 79.4L436.3 81.9L437.5 83.6L438.8 84.7L440 84.4L441.3 84.3L442.5 83.7L443.8 83.8L445 84.7L446.3 83.5L447.5 83.4L448.8 83.9L450 82.3L451.3 82.5L452.5 81.8L453.8 82L455 83L456.3 80.8L457.5 80.5L458.8 80.2L460 79.3L461.3 77.7L462.5 76.2L463.8 74.5L465 74.6L466.3 72.6L467.5 71.5L468.8 71.8L470 71.1L471.3 69.2L472.5 69.4L473.8 71.1L475 69.6L476.3 68L477.5 69.7L478.8 68.9L480 69.7L481.3 69.2L482.5 70.7L483.8 69.8L485 68.9L486.3 70L487.5 70.6L488.8 70.3L490 72.3L491.3 70.9L492.5 70.9L493.8 71.1L495 70.7L496.3 69.3L497.5 70.7L498.8 69.7L500 67.6L501.3 67.8L502.5 67L503.8 66.9L505 66.9L506.3 66.8L507.5 68.8L508.8 69.9L510 71.7L511.3 68.9L512.5 67.4L513.8 68.5L515 68.7L516.3 66.6L517.5 67.6L518.8 67.9L520 71.2L521.3 71.3L522.5 70.9L523.8 70L525 71.2L526.3 71.9L527.5 72.3L528.8 72.4L530 72.8L531.3 71.6L532.5 70.6L533.8 72.7L535 73.1L536.3 73.2L537.5 70.5L538.8 69.9L540 69.1L541.3 70.5L542.5 67.8L543.8 68.4L545 69.1L546.3 67.6L547.5 66.5L548.8 64.4L550 65L551.3 65.6L552.5 67.6L553.8 66.7L555 66.1L556.3 65.2L557.5 65.6L558.8 64.6L560 63.7L561.3 65.3L562.5 64.2L563.8 67.1L565 65.5L566.3 65.7L567.5 65.2L568.8 64.3L570 63.9L571.3 63.2L572.5 62.7L573.8 62L575 63.4L576.3 65.4L577.5 66.8L578.8 68.7L580 66.5L581.3 66.5L582.5 65.3L583.8 65.2L585 64L586.3 61.7L587.5 61.9L588.8 63.2L590 62.8L591.3 61.8L592.5 61.5L593.8 62.3L595 63.4L596.3 61L597.5 58L598.8 59L600 57.2L601.3 56L602.5 56.4L603.8 55.5L605 56.5L606.3 56.7L607.5 55.7L608.8 54.2L610 51.4L611.3 50.9L612.5 47.4L613.8 48.1L615 47.9L616.3 47.3L617.5 50.7L618.8 51L620 49.6L621.3 49.5L622.5 50.2L623.8 50L625 49.7L626.3 49L627.5 51L628.8 51.6L630 49.5L631.3 48.5L632.5 48.5L633.8 49.7L635 50L636.3 49.9L637.5 47.6L638.8 47.2L640 48.3L641.3 49.5L642.5 50.4L643.8 51.5L645 51L646.3 50.5L647.5 49.1L648.8 51.1L650 49L651.3 47.5L652.5 46.9L653.8 48.2L655 47.8L656.3 49.1L657.5 48L658.8 49L660 47.7L661.3 49.8L662.5 48.9L663.8 49.7L665 51L666.3 51L667.5 49L668.8 48.2L670 47.8L671.3 48.5L672.5 50.3L673.8 48.5L675 46.4L676.3 46.2L677.5 46.1L678.8 47.4L680 46.4L681.3 45.7L682.5 43L683.8 43.2L685 43L686.3 45.8L687.5 48.2L688.8 48L690 49.2L691.3 49L692.5 47.4L693.8 45.7L695 47.6L696.3 48L697.5 48L698.8 49.3L700 51.9L701.3 52.5L702.5 51L703.8 53.9L705 53.6L706.3 53.9L707.5 53.9L708.8 53.6L710 51.1L711.3 51L712.5 50.6L713.8 50.7L715 51.6L716.3 50.2L717.5 50.2L718.8 48.6L720 49.5L721.3 49L722.5 54L723.8 55.5L725 56.1L726.3 56.8L727.5 55.2L728.8 54.4L730 55.4" fill="none" style="stroke:var(--accent);stroke-width:1.6"/>
+        <g style="stroke:var(--text-dim);stroke-width:1.6" fill="none"><path d="M285 75 H308" marker-end="url(#bm-ar3)"/><path d="M392 75 H416" marker-end="url(#bm-ar3)"/><path d="M285 170 H308" marker-end="url(#bm-ar3)"/><path d="M392 170 H416" marker-end="url(#bm-ar3)"/></g>
+        <rect x="310" y="54" width="80" height="42" rx="8" class="f-elev" style="stroke:var(--accent)"/><text x="350" y="80" text-anchor="middle" class="t">적분 ∫</text>
+        <rect x="310" y="149" width="80" height="42" rx="8" class="f-elev" style="stroke:var(--accent)"/><text x="350" y="175" text-anchor="middle" class="t-mono">1/(2πf)²</text>
+        <g><line x1="40" y1="200" x2="270" y2="200" class="s-axis"/><line x1="40" y1="125" x2="40" y2="200" class="s-axis"/><path d="M40 155 H262" style="stroke:var(--accent-2);stroke-width:2.4"/><text x="150" y="146" text-anchor="middle" class="t-dim">평평한 PSD: N₀/2</text><text x="268" y="214" text-anchor="end" class="t-mono">log f</text></g>
+        <g><line x1="440" y1="200" x2="730" y2="200" class="s-axis"/><line x1="440" y1="125" x2="440" y2="200" class="s-axis"/><path d="M446 128 L650 198" style="stroke:var(--accent);stroke-width:2.4"/><text x="575" y="148" class="t-dim">기울기 −20 dB/dec</text><text x="728" y="214" text-anchor="end" class="t-mono">log f</text></g>
+      </svg>
+      <figcaption><b>그림 11-3.</b> 위: 같은 백색잡음 표본과 그것을 적분한 경로. 아래: 적분기의 |H(f)|² = 1/(2πf)²이 평평한 스펙트럼을 1/f²으로 기울인다. 낮은 주파수가 강하다는 것은 천천히, 멀리 떠내려간다는 뜻이다.</figcaption>
+    </figure>
+    <p>주의할 점이 있습니다. 브라운 운동은 정상 과정이 아니므로 엄밀한 뜻의 PSD가 없습니다. "\(1/f^2\) 스펙트럼"은 유한한 시간 동안 재거나 아주 낮은 주파수를 잘라 냈을 때 보이는 모습을 가리킵니다. 적분기는 직류 이득이 무한대라 <a href="lti-response.html#wss-output">8장</a>의 "안정한 LTI를 지난 WSS는 WSS"라는 조건에서 벗어나기 때문입니다. 잡음 스펙트럼에서 \(-20\) dB/dec 기울기가 보이면 갈색 잡음<span class="en">(brown noise)</span>이라 부르는데, 색이 아니라 로버트 브라운의 이름에서 왔습니다.</p>
+    <div class="callout"><strong>예제 11.7 (자이로의 각도 랜덤 워크)</strong> 자이로는 각속도를 재고, 자세각은 그것을 적분해 얻는다. 각속도의 백색잡음 때문에 생기는 각도 오차가 \(0.3°/\sqrt{\text h}\)(angle random walk)라고 적혀 있다.
+      <ol>
+        <li>1분 뒤 각도 오차의 표준편차는 \(0.3\sqrt{1/60} = 0.039°\), 4시간 뒤는 \(0.3\sqrt4 = 0.6°\)이다. 4시간이 1시간의 4배가 아니라 2배다.</li>
+        <li>각속도 잡음의 크기로 바꾸면 \(0.3°/\sqrt{3600\ \text s} = 0.005°/\sqrt{\text s}\), 곧 양쪽 PSD의 제곱근이 \(0.005\ (°/\text s)/\sqrt{\text{Hz}}\)이다. (한쪽 PSD로 적은 규격서라면 \(\sqrt2\)배를 확인한다.)</li>
+        <li>필터로 줄일 수 없다. 적분된 오차는 신호와 같은 저주파에 있으므로, 별 관측·GPS 같은 <b>다른 측정</b>으로 바로잡아야 한다. <a href="filters.html#kalman">16장의 칼만 필터</a>가 하는 일이다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 13 -->
+  <section id="bridge">
+    <h2>브라운 다리: 양 끝을 묶은 경로</h2>
+    <p>끝값을 이미 알고 있다면 중간은 어떻게 보일까요? \(B(0) = 0\), \(B(1) = 0\)이라는 조건을 준 브라운 운동을 <span class="term">브라운 다리</span><span class="en">(Brownian bridge)</span>라 합니다. 조건부 확률을 직접 다루지 않아도 되는 만드는 법이 있습니다. 끝점의 어긋남을 시간에 비례해 나누어 빼는 것입니다.</p>
+    <div class="callout deep"><strong>정리 11.14 (브라운 다리)</strong> \(X(t) = B(t) - t\,B(1)\), \(0\le t\le1\)은 \(B(1)\)과 독립인 가우시안 과정이고
+      <div class="formula">$$E[X(t)] = 0,\qquad \operatorname{Cov}(X(s),X(t)) = \min(s,t) - st = s(1-t)\ (s\le t),\qquad \operatorname{Var}(X(t)) = t(1-t).$$</div>
+      따라서 \(B(1) = b\)로 주어진 브라운 운동은 \(bt + X(t)\)이다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(\operatorname{Cov}(X(t),B(1)) = \min(t,1) - t\cdot1 = 0\)이고 결합 가우시안이므로 독립이다. 공분산은 \(\min(s,t) - st - st + st = \min(s,t)-st\). \(B(t) = tB(1) + X(t)\)에서 \(B(1) = b\)를 대입해도 독립인 \(X\)의 분포는 변하지 않는다. ∎</p></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 230" role="img" aria-label="양 끝이 0에 묶인 브라운 다리 여섯 개와 표준편차 포락선">
+        <rect x="10" y="10" width="740" height="210" rx="10" class="f-surface"/>
+        <path d="M60 115L65.9 102.7L71.8 97.6L77.7 93.8L83.6 90.7L89.5 87.9L95.5 85.5L101.4 83.3L107.3 81.2L113.2 79.4L119.1 77.6L125 76L130.9 74.5L136.8 73L142.7 71.7L148.6 70.4L154.5 69.2L160.5 68L166.4 66.9L172.3 65.9L178.2 64.9L184.1 63.9L190 63L195.9 62.1L201.8 61.3L207.7 60.5L213.6 59.8L219.5 59.1L225.5 58.4L231.4 57.7L237.3 57.1L243.2 56.5L249.1 56L255 55.4L260.9 54.9L266.8 54.4L272.7 54L278.6 53.6L284.5 53.2L290.5 52.8L296.4 52.5L302.3 52.1L308.2 51.8L314.1 51.6L320 51.3L325.9 51.1L331.8 50.9L337.7 50.7L343.6 50.5L349.5 50.4L355.5 50.3L361.4 50.2L367.3 50.1L373.2 50L379.1 50L385 50L390.9 50L396.8 50L402.7 50.1L408.6 50.2L414.5 50.3L420.5 50.4L426.4 50.5L432.3 50.7L438.2 50.9L444.1 51.1L450 51.3L455.9 51.6L461.8 51.8L467.7 52.1L473.6 52.5L479.5 52.8L485.5 53.2L491.4 53.6L497.3 54L503.2 54.4L509.1 54.9L515 55.4L520.9 56L526.8 56.5L532.7 57.1L538.6 57.7L544.5 58.4L550.5 59.1L556.4 59.8L562.3 60.5L568.2 61.3L574.1 62.1L580 63L585.9 63.9L591.8 64.9L597.7 65.9L603.6 66.9L609.5 68L615.5 69.2L621.4 70.4L627.3 71.7L633.2 73L639.1 74.5L645 76L650.9 77.6L656.8 79.4L662.7 81.2L668.6 83.3L674.5 85.5L680.5 87.9L686.4 90.7L692.3 93.8L698.2 97.6L704.1 102.7L710 115L710 115L704.1 127.3L698.2 132.4L692.3 136.2L686.4 139.3L680.5 142.1L674.5 144.5L668.6 146.7L662.7 148.8L656.8 150.6L650.9 152.4L645 154L639.1 155.5L633.2 157L627.3 158.3L621.4 159.6L615.5 160.8L609.5 162L603.6 163.1L597.7 164.1L591.8 165.1L585.9 166.1L580 167L574.1 167.9L568.2 168.7L562.3 169.5L556.4 170.2L550.5 170.9L544.5 171.6L538.6 172.3L532.7 172.9L526.8 173.5L520.9 174L515 174.6L509.1 175.1L503.2 175.6L497.3 176L491.4 176.4L485.5 176.8L479.5 177.2L473.6 177.5L467.7 177.9L461.8 178.2L455.9 178.4L450 178.7L444.1 178.9L438.2 179.1L432.3 179.3L426.4 179.5L420.5 179.6L414.5 179.7L408.6 179.8L402.7 179.9L396.8 180L390.9 180L385 180L379.1 180L373.2 180L367.3 179.9L361.4 179.8L355.5 179.7L349.5 179.6L343.6 179.5L337.7 179.3L331.8 179.1L325.9 178.9L320 178.7L314.1 178.4L308.2 178.2L302.3 177.9L296.4 177.5L290.5 177.2L284.5 176.8L278.6 176.4L272.7 176L266.8 175.6L260.9 175.1L255 174.6L249.1 174L243.2 173.5L237.3 172.9L231.4 172.3L225.5 171.6L219.5 170.9L213.6 170.2L207.7 169.5L201.8 168.7L195.9 167.9L190 167L184.1 166.1L178.2 165.1L172.3 164.1L166.4 163.1L160.5 162L154.5 160.8L148.6 159.6L142.7 158.3L136.8 157L130.9 155.5L125 154L119.1 152.4L113.2 150.6L107.3 148.8L101.4 146.7L95.5 144.5L89.5 142.1L83.6 139.3L77.7 136.2L71.8 132.4L65.9 127.3L60 115Z" class="f-acc-soft" style="stroke:none"/>
+        <line x1="50" y1="115" x2="720" y2="115" class="s-axis"/>
+        <g fill="none" style="stroke-width:1.2"><path d="M60 115L65.9 116.1L71.8 117L77.7 105.1L83.6 101.1L89.5 103.2L95.5 133.4L101.4 105.8L107.3 95.2L113.2 93.9L119.1 89.2L125 78L130.9 95.4L136.8 92.2L142.7 91.7L148.6 95L154.5 80.7L160.5 88.1L166.4 105.7L172.3 97.2L178.2 102.4L184.1 83.9L190 77.6L195.9 82.1L201.8 80.3L207.7 92L213.6 87.6L219.5 92.2L225.5 100.3L231.4 89.4L237.3 91L243.2 109.6L249.1 121.6L255 101.6L260.9 100.9L266.8 97.4L272.7 104.6L278.6 93.8L284.5 102.8L290.5 101.5L296.4 111.4L302.3 113L308.2 114.2L314.1 118.4L320 109.8L325.9 105.1L331.8 125.6L337.7 139.8L343.6 114.2L349.5 115.5L355.5 130.9L361.4 129.1L367.3 122.5L373.2 116.2L379.1 111.7L385 109.8L390.9 113.5L396.8 86.8L402.7 92.4L408.6 108.9L414.5 100L420.5 127L426.4 113.5L432.3 112.9L438.2 117.4L444.1 113.6L450 117.5L455.9 114.1L461.8 104.2L467.7 98.6L473.6 127.3L479.5 133.2L485.5 126.4L491.4 122.1L497.3 131.8L503.2 127.9L509.1 130.4L515 132.1L520.9 129.1L526.8 138L532.7 123.6L538.6 112.1L544.5 110.8L550.5 97.2L556.4 106.8L562.3 111.7L568.2 128L574.1 115.8L580 95.9L585.9 90.5L591.8 80.3L597.7 75.7L603.6 84.2L609.5 93.3L615.5 73.2L621.4 79.3L627.3 71.8L633.2 92.2L639.1 94.2L645 89.7L650.9 95.7L656.8 86.5L662.7 82.9L668.6 87.3L674.5 104.8L680.5 125.6L686.4 120.7L692.3 101.7L698.2 101.3L704.1 118.4L710 115" style="stroke:var(--text-dim)"/><path d="M60 115L65.9 88.1L71.8 104.8L77.7 111.2L83.6 105.4L89.5 121.1L95.5 119.7L101.4 124.8L107.3 157.8L113.2 157.8L119.1 171.3L125 161.4L130.9 167L136.8 152.8L142.7 142L148.6 128.8L154.5 131.5L160.5 127.2L166.4 138.6L172.3 121.7L178.2 133.2L184.1 123.7L190 137.7L195.9 134L201.8 140.6L207.7 145.4L213.6 128.4L219.5 122.7L225.5 121.1L231.4 114.5L237.3 101.8L243.2 80.4L249.1 92L255 74.6L260.9 72.1L266.8 100.7L272.7 78.6L278.6 60.3L284.5 81.1L290.5 77.4L296.4 89L302.3 87.1L308.2 74.7L314.1 97L320 97.9L325.9 106.4L331.8 106L337.7 98.2L343.6 97.3L349.5 104.4L355.5 99L361.4 68.9L367.3 60.2L373.2 50L379.1 55.2L385 89.8L390.9 67.3L396.8 83.3L402.7 90.6L408.6 79.3L414.5 71.8L420.5 71.6L426.4 62L432.3 82.6L438.2 99.7L444.1 111.1L450 102.1L455.9 109.2L461.8 107.7L467.7 118.5L473.6 129.5L479.5 134.9L485.5 125.6L491.4 133.6L497.3 119.7L503.2 98.9L509.1 103L515 115.5L520.9 108.2L526.8 127.5L532.7 136.7L538.6 139.6L544.5 143.2L550.5 162L556.4 156.9L562.3 139.8L568.2 152.7L574.1 141.8L580 155L585.9 168.2L591.8 154.8L597.7 153.8L603.6 132.1L609.5 146L615.5 160.7L621.4 162.2L627.3 157.1L633.2 155L639.1 170.7L645 152.5L650.9 142.2L656.8 159.2L662.7 155.4L668.6 167.5L674.5 138.7L680.5 113.4L686.4 92.1L692.3 107L698.2 107.9L704.1 109.4L710 115" style="stroke:var(--accent-2)"/><path d="M60 115L65.9 105.5L71.8 98.9L77.7 113.8L83.6 118.2L89.5 126.6L95.5 139L101.4 148.3L107.3 154.9L113.2 185.8L119.1 199L125 176.8L130.9 165.2L136.8 162.1L142.7 144.8L148.6 158.7L154.5 157.1L160.5 158.5L166.4 150.5L172.3 157.2L178.2 165.6L184.1 159.2L190 154.4L195.9 145L201.8 154.8L207.7 160.8L213.6 167.6L219.5 157.2L225.5 156.1L231.4 148.1L237.3 148.5L243.2 127.8L249.1 123.7L255 112.8L260.9 99.3L266.8 116.3L272.7 83.2L278.6 80L284.5 68.1L290.5 85.3L296.4 93.4L302.3 104.8L308.2 106.5L314.1 109.2L320 83.3L325.9 65.9L331.8 79.7L337.7 79.9L343.6 98.4L349.5 107.5L355.5 90.2L361.4 83.9L367.3 82.9L373.2 94.4L379.1 91.7L385 111.6L390.9 113.1L396.8 107.9L402.7 110.6L408.6 104.9L414.5 120L420.5 99.1L426.4 94.1L432.3 71.9L438.2 67.2L444.1 77.4L450 82.2L455.9 59.4L461.8 66.2L467.7 64.5L473.6 45.2L479.5 47.1L485.5 44.7L491.4 54.4L497.3 58.8L503.2 72L509.1 82.7L515 119.7L520.9 140.1L526.8 146.4L532.7 129.1L538.6 128.7L544.5 126.2L550.5 129.7L556.4 125.9L562.3 100.8L568.2 93.2L574.1 90.1L580 89.3L585.9 106.5L591.8 104.3L597.7 111.4L603.6 103.9L609.5 95.2L615.5 102.6L621.4 97.7L627.3 122.1L633.2 121.1L639.1 131.7L645 103.2L650.9 62.6L656.8 88.5L662.7 79.7L668.6 76L674.5 98.8L680.5 81.7L686.4 75L692.3 77.3L698.2 93.5L704.1 91.1L710 115" style="stroke:var(--text-faint)"/><path d="M60 115L65.9 129.4L71.8 140.8L77.7 134.9L83.6 129.9L89.5 126.9L95.5 113.7L101.4 104.2L107.3 117.2L113.2 100.9L119.1 71.4L125 77.7L130.9 87.7L136.8 88.8L142.7 76L148.6 65.2L154.5 79.2L160.5 95L166.4 87.3L172.3 76.8L178.2 92.5L184.1 82L190 85.4L195.9 101.5L201.8 100.4L207.7 90.9L213.6 100.7L219.5 108.5L225.5 97.7L231.4 116.4L237.3 125L243.2 127.9L249.1 113.1L255 110.9L260.9 105.7L266.8 107.9L272.7 96.5L278.6 90.8L284.5 107.3L290.5 103.4L296.4 137.6L302.3 141.4L308.2 162.5L314.1 145.8L320 133.3L325.9 138.4L331.8 143.2L337.7 130.7L343.6 159.6L349.5 154.5L355.5 163L361.4 148.7L367.3 158.4L373.2 156.6L379.1 141.5L385 144.9L390.9 149.6L396.8 144.6L402.7 135.3L408.6 150.2L414.5 142.5L420.5 137.9L426.4 142.6L432.3 140L438.2 158.4L444.1 189.6L450 168.2L455.9 159.5L461.8 142.8L467.7 141.4L473.6 127.4L479.5 139L485.5 137.8L491.4 134.3L497.3 140.2L503.2 151L509.1 157.1L515 165.1L520.9 166.1L526.8 148L532.7 147.9L538.6 139.8L544.5 136.2L550.5 129L556.4 143L562.3 131.8L568.2 134L574.1 136.1L580 138.1L585.9 119.8L591.8 131.6L597.7 133L603.6 127.3L609.5 118.4L615.5 122L621.4 140.2L627.3 135.1L633.2 139.9L639.1 140.3L645 143.2L650.9 137.5L656.8 146.6L662.7 129.4L668.6 135L674.5 124.3L680.5 104.7L686.4 107.3L692.3 94.3L698.2 88.3L704.1 104.7L710 115" style="stroke:var(--text-dim)"/><path d="M60 115L65.9 123.1L71.8 134.3L77.7 123.5L83.6 122.5L89.5 128.7L95.5 128L101.4 114.8L107.3 123L113.2 130.1L119.1 125.9L125 126.4L130.9 127.7L136.8 113L142.7 94.1L148.6 102.6L154.5 86.3L160.5 72.2L166.4 97.4L172.3 120.2L178.2 120.2L184.1 123.4L190 123.8L195.9 110.1L201.8 116.1L207.7 113.8L213.6 92L219.5 90.7L225.5 105.6L231.4 118.1L237.3 125.5L243.2 109.4L249.1 115.6L255 121L260.9 122L266.8 130.9L272.7 140.8L278.6 127.7L284.5 107.2L290.5 111.1L296.4 104.6L302.3 118.8L308.2 98.1L314.1 96.8L320 118.2L325.9 128.3L331.8 131.3L337.7 124.5L343.6 129.9L349.5 124.7L355.5 103.4L361.4 114.4L367.3 129.6L373.2 111.6L379.1 110.5L385 107.8L390.9 94.4L396.8 110.6L402.7 102.5L408.6 105.3L414.5 101.8L420.5 112.9L426.4 101L432.3 81.5L438.2 85.5L444.1 103.6L450 100.1L455.9 104.2L461.8 120.8L467.7 103.2L473.6 115.3L479.5 110.4L485.5 123.8L491.4 118.3L497.3 121L503.2 135L509.1 132.8L515 113.7L520.9 109.6L526.8 112.7L532.7 123.6L538.6 141.5L544.5 138.1L550.5 141.8L556.4 131.8L562.3 135L568.2 125.7L574.1 101.8L580 109.8L585.9 127.7L591.8 122.4L597.7 138.2L603.6 128L609.5 114L615.5 101.4L621.4 93.7L627.3 95L633.2 82.9L639.1 86.7L645 88.4L650.9 79.2L656.8 74.7L662.7 87L668.6 67.6L674.5 70.6L680.5 65.2L686.4 85L692.3 99.6L698.2 110.2L704.1 117.2L710 115" style="stroke:var(--accent-2)"/><path d="M60 115L65.9 118.3L71.8 131.3L77.7 131.8L83.6 137.8L89.5 128.2L95.5 98.5L101.4 109.8L107.3 103.4L113.2 120L119.1 121.9L125 127.7L130.9 133.6L136.8 141.3L142.7 135.2L148.6 143.6L154.5 138.8L160.5 145.6L166.4 144.5L172.3 136L178.2 148L184.1 151.2L190 153.9L195.9 152.8L201.8 149.6L207.7 126.2L213.6 97.7L219.5 96.4L225.5 99.9L231.4 97.3L237.3 86.3L243.2 79.4L249.1 86.8L255 73.9L260.9 55.5L266.8 62.6L272.7 60.9L278.6 72.2L284.5 76.1L290.5 64.4L296.4 55.2L302.3 51.9L308.2 73.1L314.1 60.6L320 55.9L325.9 56L331.8 47.4L337.7 41.8L343.6 53.8L349.5 59.2L355.5 90.5L361.4 73.8L367.3 94.1L373.2 87.3L379.1 87.7L385 88.2L390.9 70.6L396.8 62.7L402.7 67.9L408.6 58.7L414.5 80.2L420.5 86.3L426.4 78.9L432.3 80.9L438.2 99.6L444.1 103.5L450 101.5L455.9 143.4L461.8 147.3L467.7 144.6L473.6 146.6L479.5 144.7L485.5 169.2L491.4 177.6L497.3 180.3L503.2 176.1L509.1 160.7L515 159L520.9 150.1L526.8 149.9L532.7 132.2L538.6 126.3L544.5 137.5L550.5 150L556.4 134.8L562.3 121.2L568.2 134.3L574.1 136.6L580 154.3L585.9 149.6L591.8 144.7L597.7 140.4L603.6 162.4L609.5 149.7L615.5 169.7L621.4 167.8L627.3 146L633.2 137.5L639.1 136.2L645 139.9L650.9 124.7L656.8 133L662.7 145.4L668.6 176.2L674.5 163.2L680.5 173.9L686.4 162.7L692.3 172.7L698.2 141.8L704.1 137.6L710 115" style="stroke:var(--text-faint)"/></g>
+        <path d="M60 115L65.9 102.7L71.8 97.6L77.7 93.8L83.6 90.7L89.5 87.9L95.5 85.5L101.4 83.3L107.3 81.2L113.2 79.4L119.1 77.6L125 76L130.9 74.5L136.8 73L142.7 71.7L148.6 70.4L154.5 69.2L160.5 68L166.4 66.9L172.3 65.9L178.2 64.9L184.1 63.9L190 63L195.9 62.1L201.8 61.3L207.7 60.5L213.6 59.8L219.5 59.1L225.5 58.4L231.4 57.7L237.3 57.1L243.2 56.5L249.1 56L255 55.4L260.9 54.9L266.8 54.4L272.7 54L278.6 53.6L284.5 53.2L290.5 52.8L296.4 52.5L302.3 52.1L308.2 51.8L314.1 51.6L320 51.3L325.9 51.1L331.8 50.9L337.7 50.7L343.6 50.5L349.5 50.4L355.5 50.3L361.4 50.2L367.3 50.1L373.2 50L379.1 50L385 50L390.9 50L396.8 50L402.7 50.1L408.6 50.2L414.5 50.3L420.5 50.4L426.4 50.5L432.3 50.7L438.2 50.9L444.1 51.1L450 51.3L455.9 51.6L461.8 51.8L467.7 52.1L473.6 52.5L479.5 52.8L485.5 53.2L491.4 53.6L497.3 54L503.2 54.4L509.1 54.9L515 55.4L520.9 56L526.8 56.5L532.7 57.1L538.6 57.7L544.5 58.4L550.5 59.1L556.4 59.8L562.3 60.5L568.2 61.3L574.1 62.1L580 63L585.9 63.9L591.8 64.9L597.7 65.9L603.6 66.9L609.5 68L615.5 69.2L621.4 70.4L627.3 71.7L633.2 73L639.1 74.5L645 76L650.9 77.6L656.8 79.4L662.7 81.2L668.6 83.3L674.5 85.5L680.5 87.9L686.4 90.7L692.3 93.8L698.2 97.6L704.1 102.7L710 115" fill="none" style="stroke:var(--accent);stroke-width:1.6;stroke-dasharray:6 4"/><path d="M60 115L65.9 127.3L71.8 132.4L77.7 136.2L83.6 139.3L89.5 142.1L95.5 144.5L101.4 146.7L107.3 148.8L113.2 150.6L119.1 152.4L125 154L130.9 155.5L136.8 157L142.7 158.3L148.6 159.6L154.5 160.8L160.5 162L166.4 163.1L172.3 164.1L178.2 165.1L184.1 166.1L190 167L195.9 167.9L201.8 168.7L207.7 169.5L213.6 170.2L219.5 170.9L225.5 171.6L231.4 172.3L237.3 172.9L243.2 173.5L249.1 174L255 174.6L260.9 175.1L266.8 175.6L272.7 176L278.6 176.4L284.5 176.8L290.5 177.2L296.4 177.5L302.3 177.9L308.2 178.2L314.1 178.4L320 178.7L325.9 178.9L331.8 179.1L337.7 179.3L343.6 179.5L349.5 179.6L355.5 179.7L361.4 179.8L367.3 179.9L373.2 180L379.1 180L385 180L390.9 180L396.8 180L402.7 179.9L408.6 179.8L414.5 179.7L420.5 179.6L426.4 179.5L432.3 179.3L438.2 179.1L444.1 178.9L450 178.7L455.9 178.4L461.8 178.2L467.7 177.9L473.6 177.5L479.5 177.2L485.5 176.8L491.4 176.4L497.3 176L503.2 175.6L509.1 175.1L515 174.6L520.9 174L526.8 173.5L532.7 172.9L538.6 172.3L544.5 171.6L550.5 170.9L556.4 170.2L562.3 169.5L568.2 168.7L574.1 167.9L580 167L585.9 166.1L591.8 165.1L597.7 164.1L603.6 163.1L609.5 162L615.5 160.8L621.4 159.6L627.3 158.3L633.2 157L639.1 155.5L645 154L650.9 152.4L656.8 150.6L662.7 148.8L668.6 146.7L674.5 144.5L680.5 142.1L686.4 139.3L692.3 136.2L698.2 132.4L704.1 127.3L710 115" fill="none" style="stroke:var(--accent);stroke-width:1.6;stroke-dasharray:6 4"/>
+        <circle cx="60" cy="115" r="5" style="fill:var(--accent)"/><circle cx="710" cy="115" r="5" style="fill:var(--accent)"/>
+        <text x="60" y="140" text-anchor="middle" class="t-mono">0</text><text x="710" y="140" text-anchor="middle" class="t-mono">1</text>
+        <text x="385" y="34" text-anchor="middle" class="t-acc">±√(t(1 − t)), 가운데에서 최대 0.5</text>
+      </svg>
+      <figcaption><b>그림 11-4.</b> 브라운 다리 여섯 개. 양 끝에서는 불확실성이 0이고 가운데에서 가장 크다. 두 관측점 사이를 확률적으로 채우는 가장 단순한 모형이다.</figcaption>
+    </figure>
+    <p>이 장의 시뮬레이터 두 개가 이미 브라운 다리를 쓰고 있었습니다. 확대경은 두 점의 가운데를 분산 (간격)/4로 채웠고(\(t(1-t)\)에 \(t=\frac12\)), 반사 원리 시뮬레이터는 격자 사이에서 문턱을 몰래 넘을 확률을 넣었습니다. 그 확률도 반사 원리에서 나옵니다. 간격 \(\Delta t\)의 두 끝값 \(x, y\)가 모두 \(a\)보다 낮을 때</p>
+    <div class="formula">$$P(\text{그 사이에 } a\text{를 넘음}\mid x,y) = \exp\!\Big(-\frac{2(a-x)(a-y)}{\sigma^2\Delta t}\Big),\qquad \text{특히 다리의 최댓값은 } P(\max X \ge a) = e^{-2a^2}.$$</div>
+    <div class="callout"><strong>예제 11.8 (두 측정 사이)</strong> 하루에 한 번 재는 양이 \(\sigma = 1\)(단위/√일)로 떠돈다. 오늘과 내일의 측정이 모두 문턱보다 1만큼 낮았다. 그 사이 문턱을 넘었을 확률은 \(e^{-2\cdot1\cdot1/1} = 0.135\). 측정값이 두 번 다 정상이었다고 안심할 수 없는 크기다. 문턱까지 여유가 2면 \(e^{-8} = 0.0003\)으로 뚝 떨어진다.</div>
+    <p>브라운 다리는 통계에서도 만납니다. 표본의 경험적 분포함수와 참 분포함수의 차이는 표본이 많아지면(\(\sqrt n\)을 곱했을 때) 브라운 다리로 갑니다. 콜모고로프–스미르노프 검정의 5% 기준값 \(1.358/\sqrt n\)은 다리의 \(\max|X|\)가 1.358을 넘을 확률이 5%라는 데서 온 숫자입니다.</p>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>현장의 말</th><th>브라운 운동의 말</th></tr></thead>
+      <tbody>
+        <tr><td>확산 계수 \(D\), 확산 길이 \(\sqrt{Dt}\)</td><td>\(\sigma^2 = 2D\), \(\sqrt t\) 법칙</td></tr>
+        <tr><td>자이로의 각도 랜덤 워크 (°/√h)</td><td>백색잡음을 적분한 \(\sigma\)</td></tr>
+        <tr><td>발진기의 백색 주파수 잡음 → 위상 떠돌이</td><td>위상이 브라운 운동, 스펙트럼 \(1/f^2\)</td></tr>
+        <tr><td>옵션의 변동성, 장벽 옵션</td><td>기하 브라운 운동, 반사 원리</td></tr>
+        <tr><td>열화 고장 시간</td><td>드리프트가 있을 때의 최초 도달 시간(역가우시안)</td></tr>
+      </tbody></table></div>
+    <div class="uses">
+      <a href="../../probability/chapters/stochastic.html#random-walk"><small>PROBABILITYBOOK</small>랜덤 워크와 확산<br><span>이 장의 출발점. 부채꼴과 2차원 확산을 이산 걸음으로.</span></a>
+      <a href="../../ode/chapters/pde.html#heat-equation"><small>ODEBOOK</small>열 방정식<br><span>확산 방정식을 경계 조건과 함께 푼다.</span></a>
+      <a href="https://science.euiyun.com/thermal-physics/chapters/diffusion.html#einstein"><small>THERMAL PHYSICS</small>확산과 아인슈타인 관계<br><span>픽의 법칙과 이동도, 온도가 정하는 D.</span></a>
+      <a href="https://semi.euiyun.com/doping/chapters/diffusion.html"><small>DOPINGBOOK</small>도펀트의 확산<br><span>열처리 시간과 접합 깊이, √(Dt)의 현장.</span></a>
+      <a href="https://semi.euiyun.com/analog/chapters/pll.html#jitter"><small>ANALOGBOOK</small>위상 잡음과 지터<br><span>자유 발진기의 위상은 브라운 운동처럼 떠돈다.</span></a>
+      <a href="https://money.euiyun.com/stock/chapters/derivatives.html"><small>STOCKBOOK</small>파생상품<br><span>옵션 가격 뒤에 있는 기하 브라운 운동.</span></a>
+      <a href="gaussian-process.html#ornstein-uhlenbeck"><small>10장 · 가우시안 과정</small>OU 과정<br><span>브라운 운동에 제자리로 당기는 힘을 더하면 정상 과정이 된다.</span></a>
+      <a href="martingale.html#brownian"><small>15장 · 마팅게일</small>B, B² − t, e<sup>σB − σ²t/2</sup><br><span>도달 확률과 평균 시간을 적분 없이 구한다.</span></a>
+    </div>
+  </section>
+
+  <!-- =============================================================== summary -->
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>걸음 간격 \(\Delta t\)의 랜덤 워크는 걸음 크기가 \(\sqrt{\Delta t}\)일 때만 0도 무한대도 아닌 극한을 갖는다. 그 극한이 브라운 운동이다.</li>
+      <li>정의: \(B(0)=0\), 독립 증분, \(B(t)-B(s)\sim N(0,t-s)\), 연속 경로. 계산은 <b>겹치지 않는 증분으로 쪼갠 뒤 분산을 더하는 것</b>이 전부다.</li>
+      <li>\(\operatorname{Cov}(B(s),B(t)) = \min(s,t)\). 함께 걸은 길만큼 닮는다. 비정상 과정이며 증분만 정상이다.</li>
+      <li>자기 닮음 \(B(ct) \sim \sqrt c\,B(t)\). 거리는 \(\sqrt t\)로 자라고, 확대해도 매끄러워지지 않으며, 기울기의 표준편차가 \(1/\sqrt h\)라 어디서도 미분할 수 없다.</li>
+      <li>이차 변동 \(\sum(\Delta B)^2\to t\), 짧게 \((dB)^2 = dt\). 이 항 때문에 이토 공식에 \(\frac12g''dt\)가, 기하 브라운 운동에 \(-\sigma^2/2\)가 붙는다.</li>
+      <li>반사 원리 \(P(\max_{u\le t}B(u)\ge a) = 2Q(a/\sqrt t)\). 최초 도달 시간은 확률 1로 유한하지만 평균은 무한대다.</li>
+      <li>\(\mu t+\sigma B(t)\)의 밀도는 \(\partial_tp = -\mu\,\partial_xp + \frac{\sigma^2}{2}\partial_x^2p\)를 따른다. 확산 계수는 \(D = \sigma^2/2\).</li>
+      <li>백색잡음을 적분하면 브라운 운동(\(1/f^2\) 스펙트럼), 끝을 묶으면 브라운 다리(분산 \(t(1-t)\))다.</li>
+    </ol>
+  </section>
+
+  <!-- =============================================================== quiz -->
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. 걸음 간격 \(\Delta t = 0.01\)초인 동전 랜덤 워크로 표준 브라운 운동을 흉내 내려 한다. 한 걸음의 크기는?</p><div class="opts">
+        <button class="opt">0.01</button>
+        <button class="opt" data-correct>0.1</button>
+        <button class="opt">0.0001</button>
+        <button class="opt">1</button>
+      </div><div class="quiz-exp">1초에 100걸음이고 1초 뒤 분산이 1이어야 하므로 \(100\delta^2 = 1\), \(\delta = 0.1 = \sqrt{\Delta t}\). 0.01로 잡으면 분산이 0.01로 쪼그라든다.</div></div>
+
+      <div class="quiz-q"><p>Q2. \(\operatorname{Var}\big(B(5) - 2B(2)\big)\)는?</p><div class="opts">
+        <button class="opt">\(13\)</button>
+        <button class="opt">\(3\)</button>
+        <button class="opt" data-correct>\(5\)</button>
+        <button class="opt">\(1\)</button>
+      </div><div class="quiz-exp">\(\Delta_1 = B(2)\), \(\Delta_2 = B(5)-B(2)\)로 쓰면 \(B(5)-2B(2) = \Delta_2 - \Delta_1\), 분산은 \(3 + 2 = 5\). 공식으로도 \(5 + 4\cdot2 - 4\min(5,2) = 5\). 공분산을 잊고 \(5+8 = 13\)으로 쓰는 것이 흔한 실수다.</div></div>
+
+      <div class="quiz-q"><p>Q3. 브라운 운동에 대한 설명으로 <b>틀린</b> 것은?</p><div class="opts">
+        <button class="opt">증분은 정상(시간 이동에 분포가 변하지 않음)이다</button>
+        <button class="opt" data-correct>평균이 늘 0이므로 광의 정상 과정이다</button>
+        <button class="opt">가우시안 과정이고 마르코프 과정이다</button>
+        <button class="opt">경로는 연속이지만 미분할 수 없다</button>
+      </div><div class="quiz-exp">평균은 일정하지만 \(R_B(s,t) = \min(s,t)\)가 시간 차만의 함수가 아니고 분산이 \(t\)로 자란다. 정상인 것은 증분이지 위치가 아니다.</div></div>
+
+      <div class="quiz-q"><p>Q4. 표준 브라운 운동이 시각 4까지 한 번이라도 3 이상이 될 확률은? (\(Q(1.5) = 0.0668\), \(Q(0.75) = 0.227\))</p><div class="opts">
+        <button class="opt">0.0668</button>
+        <button class="opt" data-correct>0.134</button>
+        <button class="opt">0.227</button>
+        <button class="opt">0.453</button>
+      </div><div class="quiz-exp">반사 원리: \(2Q(3/\sqrt4) = 2Q(1.5) = 0.134\). 0.0668은 <b>끝값</b>이 3 이상일 확률이고, \(3/4 = 0.75\)로 나눈 것은 분산과 표준편차를 혼동한 것이다.</div></div>
+
+      <div class="quiz-q"><p>Q5. \([0,2]\)를 아주 잘게 나누어 \(X(t) = 5t + 3B(t)\)의 증분 제곱합을 구하면 어디로 가는가?</p><div class="opts">
+        <button class="opt">100</button>
+        <button class="opt">6</button>
+        <button class="opt" data-correct>18</button>
+        <button class="opt">경로마다 다르다</button>
+      </div><div class="quiz-exp">이차 변동은 \(\sigma^2t = 9\cdot2 = 18\). 드리프트 \(5t\)는 매끄러운 함수라 제곱합이 0으로 사라진다(교차항도 0으로 간다). 그래서 이차 변동으로는 \(\sigma\)만 알 수 있고 \(\mu\)는 알 수 없다.</div></div>
+
+      <div class="quiz-q"><p>Q6. 높이 1에 닿는 시간의 중앙값은 2.2초다. 높이 3에 닿는 시간의 중앙값과 평균은?</p><div class="opts">
+        <button class="opt">6.6초, 평균도 6.6초</button>
+        <button class="opt">19.8초, 평균은 9초</button>
+        <button class="opt" data-correct>19.8초, 평균은 무한대</button>
+        <button class="opt">6.6초, 평균은 무한대</button>
+      </div><div class="quiz-exp">\(\tau_a\)는 \(a^2/Z^2\)와 분포가 같으므로 중앙값은 \(a^2 = 9\)배, \(2.198\times9 = 19.8\)초. 꼬리가 \(t^{-1/2}\)로만 줄어 평균은 \(a\)와 상관없이 무한대다.</div></div>
+
+      <div class="quiz-q"><p>Q7. 기하 브라운 운동 \(S\)의 \(\mu = 0.05\), \(\sigma = 0.4\)이다. 오랜 시간이 지나면 거의 모든 경로와 평균은 어떻게 되는가?</p><div class="opts">
+        <button class="opt">둘 다 커진다</button>
+        <button class="opt" data-correct>평균은 커지지만 거의 모든 경로는 0으로 간다</button>
+        <button class="opt">둘 다 0으로 간다</button>
+        <button class="opt">평균은 0으로 가지만 경로는 커진다</button>
+      </div><div class="quiz-exp">경로의 성장률은 \(\mu - \sigma^2/2 = 0.05 - 0.08 = -0.03\lt0\)이고 \(B(t)/t\to0\)이므로 경로는 0으로 간다. 평균은 \(e^{0.05t}\)로 자란다. 점점 드물어지는 아주 큰 경로가 평균을 떠받친다.</div></div>
+
+      <div class="quiz-q"><p>Q8. 자이로의 각도 랜덤 워크가 \(0.6°/\sqrt{\text h}\)이다. 15분 뒤 각도 오차의 표준편차는?</p><div class="opts">
+        <button class="opt">0.15°</button>
+        <button class="opt" data-correct>0.3°</button>
+        <button class="opt">0.6°</button>
+        <button class="opt">0.04°</button>
+      </div><div class="quiz-exp">\(0.6\sqrt{0.25} = 0.3°\). 백색 각속도 잡음을 적분한 오차는 브라운 운동이라 \(\sqrt t\)로 자란다. 시간이 1/4이면 오차는 1/2이다.</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================================================================ 이 장의 도우미 */
+const BM = {
+  num(v, d = 3) { if (!isFinite(v)) return "∞"; let s = v.toFixed(d); if (Number(s) === 0) s = (0).toFixed(d); return s.replace("-", "−"); },
+  /** 유효숫자 자리로 쓰되 큰 수는 쉼표 */
+  sig(v, n = 3) { if (!isFinite(v)) return "∞"; const a = Math.abs(v); if (a === 0) return "0"; if (a >= 1000) return Math.round(v).toLocaleString("en-US"); return Number(v.toPrecision(n)).toString().replace("-", "−"); },
+  box: (w, h, o = {}) => ({ x: o.l || 40, y: o.t || 32, w: w - (o.l || 40) - (o.r || 12), h: h - (o.t || 32) - (o.b || 26) }),
+  clip(ctx, b, f) { ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); f(); ctx.restore(); },
+  line(ctx, C, pts, o = {}) {
+    ctx.save(); ctx.strokeStyle = o.color; ctx.lineWidth = o.width || 2; ctx.globalAlpha = o.alpha == null ? 1 : o.alpha; ctx.setLineDash(o.dash || []); ctx.lineJoin = "round";
+    ctx.beginPath(); pts.forEach(([x, y], i) => { const px = C.X(x), py = Math.max(-2000, Math.min(3000, C.Y(y))); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); ctx.restore();
+  },
+  bars(ctx, C, data, w, color, alpha = 0.45) { ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = alpha; const y0 = C.Y(0); data.forEach(([x, y]) => { const a = C.X(x - w / 2), b = C.X(x + w / 2), p = C.Y(y); ctx.fillRect(a + 0.5, p, Math.max(1, b - a - 1), y0 - p); }); ctx.restore(); },
+  text(ctx, s, x, y, color, o = {}) { ctx.save(); ctx.fillStyle = color; ctx.font = `${o.bold ? "700 " : ""}${o.size || 12}px ` + getComputedStyle(document.body).getPropertyValue("--font"); ctx.textAlign = o.align || "left"; ctx.textBaseline = o.base || "middle"; ctx.fillText(s, x, y); ctx.restore(); },
+  curve(f, a, b, n = 160) { const o = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; o.push([x, f(x)]); } return o; },
+  median(a) { const s = Float64Array.from(a).sort(), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; },
+  frac(a, f) { let c = 0; for (let i = 0; i < a.length; i++) if (f(a[i], i)) c++; return c / a.length; },
+  H: { aspect: 0.8, minHeight: 230, maxHeight: 290 },
+  /** 컨트롤이 긴 시뮬레이터: 옆 칸 높이에 맞춰 캔버스를 키운다(좁은 화면에서는 그대로) */
+  HT: (a) => ({ aspect: () => (innerWidth >= 820 ? a : 0.8), minHeight: 230, maxHeight: 400 }),
+  /** (seed, level, k)마다 정해진 표준 정규: 확대해도 같은 경로를 보기 위한 해시 난수 */
+  hashN(seed, lv, k) {
+    const mix = (h) => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; };
+    const h0 = mix((Math.imul(seed, 0x9e3779b1) + Math.imul(lv + 1, 0x7f4a7c15)) | 0), h1 = mix(h0 ^ mix((k + 0x5bd1e995) | 0)), h2 = mix((h1 + 0x6d2b79f5) | 0);
+    return Math.sqrt(-2 * Math.log((h1 + 0.5) / 4294967296)) * Math.cos((2 * Math.PI * (h2 + 0.5)) / 4294967296);
+  },
+  /** [0,1] 위 브라운 경로의 2^lv 등분 격자값 중 색인 i0..i1. 가운데 점을 조건부 분포로 채운다 */
+  dyadic(seed, lv, i0, i1) {
+    if (lv === 0) return i0 === 0 ? (i1 >= 1 ? [0, BM.hashN(seed, 0, 1)] : [0]) : [BM.hashN(seed, 0, 1)];
+    const p0 = i0 >> 1, p1 = (i1 + 1) >> 1, up = BM.dyadic(seed, lv - 1, p0, p1), s = Math.pow(2, -(lv + 1) / 2), out = new Array(i1 - i0 + 1);
+    for (let i = i0; i <= i1; i++) out[i - i0] = i % 2 ? (up[((i - 1) >> 1) - p0] + up[((i + 1) >> 1) - p0]) / 2 + s * BM.hashN(seed, lv, i) : up[(i >> 1) - p0];
+    return out;
+  },
+  sine: (t) => 0.9 * Math.sin(2 * Math.PI * t),
+};
+
+/* ================================================================ 1. 걸음 쪼개기 */
+(function () {
+  const M = 4000;
+  let n = 16, al = 0.5, seed = 1, paths = [], ends = [], cvP, cvH;
+  const pop = (v) => { v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return Math.imul((v + (v >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24; };
+  const calc = () => {
+    const d = Math.pow(1 / n, al); paths = [];
+    for (let j = 0; j < 25; j++) { const r = RP.rng(seed * 1000 + j), x = new Float64Array(n + 1); for (let i = 1; i <= n; i++) x[i] = x[i - 1] + d * r.sign(); paths.push(x); }
+    const r = RP.rng(seed * 7919 + 17); ends = new Int32Array(M);
+    for (let j = 0; j < M; j++) { let ones = 0, left = n; while (left > 0) { const b = Math.min(32, left); let w = (r.u() * 4294967296) >>> 0; if (b < 32) w = w >>> (32 - b); ones += pop(w); left -= b; } ends[j] = 2 * ones - n; }
+  };
+  calc();
+  cvP = MB.canvas("#bm-cv-sp-path", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h), C = MB.chart(ctx, b, { x: [0, 1], y: [-3.2, 3.2], xTicks: [0, 0.5, 1], yTicks: [-3, -2, -1, 0, 1, 2, 3] });
+    BM.clip(ctx, b, () => { paths.forEach((x, j) => { if (j) BM.line(ctx, C, RP.xy(x, 0, 1 / n, 700), { color: P.dim, width: 1, alpha: 0.35 }); }); BM.line(ctx, C, RP.xy(paths[0], 0, 1 / n, 1400), { color: P.accent, width: 1.8 }); });
+  }, BM.H);
+  cvH = MB.canvas("#bm-cv-sp-hist", (ctx, w, h) => {
+    const P = MB.palette(), d = Math.pow(1 / n, al), sd = d * Math.sqrt(n), g = Math.max(1, Math.round(0.24 / (2 * d))), bw = 2 * d * g, cnt = new Map();
+    ends.forEach((e) => { const k = Math.round((e + n) / 2), q = Math.floor(k / g); cnt.set(q, (cnt.get(q) || 0) + 1); });
+    const data = [...cnt].map(([q, c]) => [((q * g + (g - 1) / 2) * 2 - n) * d, c / (M * bw)]);
+    const top = Math.max(...data.map((p) => p[1]), 0.4 / sd) * 1.12;
+    const b = BM.box(w, h), C = MB.chart(ctx, b, { x: [-3.2, 3.2], y: [0, top], xTicks: [-3, -2, -1, 0, 1, 2, 3] });
+    BM.clip(ctx, b, () => { BM.bars(ctx, C, data, bw, P.accent); BM.line(ctx, C, BM.curve((x) => RP.normPdf(x, 0, sd), -3.2, 3.2, 500), { color: P.accent2, width: 2.2 }); });
+  }, BM.H);
+  const upd = () => {
+    calc(); cvP.redraw(); cvH.redraw();
+    const d = Math.pow(1 / n, al); let s2 = 0; ends.forEach((e) => { s2 += e * e; });
+    MB.stat("bm-sp-d", BM.sig(d)); MB.stat("bm-sp-sd", `${BM.sig(d * Math.sqrt(s2 / M))} / ${BM.sig(d * Math.sqrt(n))}`);
+    MB.stat("bm-sp-v", BM.sig(d * n)); MB.stat("bm-sp-len", BM.sig(d * n));
+  };
+  MB.steps("bm-sp-n", [4, 16, 64, 256, 1024, 4096], (v) => String(v), 16, (v) => { n = v; upd(); });
+  MB.seg("bm-sp-rule", (v) => { al = Number(v); upd(); });
+  document.getElementById("bm-sp-new").addEventListener("click", () => { seed++; upd(); });
+  upd();
+})();
+
+/* ================================================================ 2. 부채꼴 */
+(function () {
+  const M = 2000, N = 200, T = 4;
+  let seed = 3, s = 1, t = 3, mode = "hist", X = [], plP = null, cvR = null;
+  const gen = () => { const r = RP.rng(seed); X = []; for (let j = 0; j < M; j++) X.push(RP.brown(r, N, T)); };
+  gen();
+  const idx = (u) => Math.round((u / T) * N), cap = document.getElementById("bm-fa-cap");
+  const col = (u) => { const i = idx(u), a = new Float64Array(M); for (let j = 0; j < M; j++) a[j] = X[j][i]; return a; };
+  plP = MB.plane("#bm-cv-fa-path", {
+    x: [-0.5, 4.2], y: [-6, 6], aspect: BM.HT(0.97).aspect, minHeight: 230, maxHeight: 400, gridStep: 1,
+    points: [{ x: s, y: 1, lock: "y", label: "s", constrain(p) { p.x = MB.clamp(p.x, 0.1, 4); p.y = Math.sqrt(p.x); } }, { x: t, y: Math.sqrt(t), lock: "y", label: "t", constrain(p) { p.x = MB.clamp(p.x, 0.1, 4); p.y = Math.sqrt(p.x); } }],
+    draw(P, api) {
+      const C = P.P; api.points[0].color = C.accent2; api.points[1].color = C.accent;
+      for (let j = 0; j < 80; j++) { const pts = []; for (let i = 0; i <= N; i++) pts.push([(i * T) / N, X[j][i]]); P.poly(pts, { color: j ? C.dim : C.text, width: j ? 0.8 : 1.4, alpha: j ? 0.35 : 0.9, close: false }); }
+      [1, -1].forEach((g) => P.curve((x) => g * Math.sqrt(Math.max(0, x)), { color: C.accent, width: 2, dash: [6, 4], from: 0, n: 200 }));
+      P.line(s, P.y0, s, P.y1, { color: C.accent2, width: 1.6 }); P.line(t, P.y0, t, P.y1, { color: C.accent, width: 1.6 });
+    },
+    onDrag(p, i) { if (i) gT.set(p.x); else gS.set(p.x); },
+  });
+  cvR = MB.canvas("#bm-cv-fa-r", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h), bt = col(t);
+    if (mode === "hist") {
+      const sd = Math.sqrt(t), C = MB.chart(ctx, b, { x: [-6, 6], y: [0, Math.max(0.5, 0.45 / sd)], xTicks: [-6, -4, -2, 0, 2, 4, 6] });
+      BM.clip(ctx, b, () => { BM.bars(ctx, C, RP.density(bt, 48, -6, 6), 0.25, P.accent); BM.line(ctx, C, BM.curve((x) => RP.normPdf(x, 0, sd), -6, 6, 300), { color: P.accent2, width: 2.2 }); });
+    } else {
+      const bs = col(s), C = MB.chart(ctx, b, { x: [-6, 6], y: [-6, 6], xTicks: [-6, -4, -2, 0, 2, 4, 6], yTicks: [-6, -4, -2, 0, 2, 4, 6] });
+      BM.clip(ctx, b, () => { ctx.fillStyle = P.accent; ctx.globalAlpha = 0.4; for (let j = 0; j < 1200; j++) ctx.fillRect(C.X(bs[j]) - 1.2, C.Y(bt[j]) - 1.2, 2.4, 2.4); ctx.globalAlpha = 1; BM.line(ctx, C, [[-6, -6 * Math.min(1, t / s)], [6, 6 * Math.min(1, t / s)]], { color: P.accent2, width: 1.8, dash: [6, 4] }); });
+    }
+  }, BM.HT(0.97));
+  const upd = MB.throttle(() => {
+    const bs = col(s), bt = col(t); let c = 0, v = 0, q = 0; for (let j = 0; j < M; j++) { c += bs[j] * bt[j]; v += bt[j] * bt[j]; q += bs[j] * bs[j]; }
+    MB.stat("bm-fa-sd", `${BM.num(Math.sqrt(v / M), 2)} / ${BM.num(Math.sqrt(t), 2)}`);
+    MB.stat("bm-fa-cov", `${BM.num(c / M, 2)} / ${BM.num(Math.min(s, t), 2)}`);
+    MB.stat("bm-fa-rho", `${BM.num(c / Math.sqrt(v * q), 2)} / ${BM.num(Math.sqrt(Math.min(s, t) / Math.max(s, t)), 2)}`);
+    MB.stat("bm-fa-in", BM.num(BM.frac(bt, (x) => Math.abs(x) <= Math.sqrt(t)), 3));
+    cap.textContent = mode === "hist" ? `B(${t.toFixed(2)})의 히스토그램과 N(0, t)` : "가로 B(s), 세로 B(t). 점선: 최선의 예측";
+    plP.redraw(); cvR.redraw();
+  });
+  const sync = () => { [s, t].forEach((u, i) => { plP.points[i].x = u; plP.points[i].y = Math.sqrt(u); }); upd(); };
+  const gS = MB.range("bm-fa-s", (v) => v.toFixed(2), (v) => { s = v; sync(); }), gT = MB.range("bm-fa-t", (v) => v.toFixed(2), (v) => { t = v; sync(); });
+  MB.seg("bm-fa-mode", (v) => { mode = v; upd(); });
+  document.getElementById("bm-fa-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  sync();
+})();
+
+/* ================================================================ 3. 확대경 */
+(function () {
+  let seed = 5, m = 2, pos = 0.4, vm = "root", fn = "bm", all = [], win = [], a = 0, mid = 0, cvA = null, cvW = null;
+  const K = 1024, cap = document.getElementById("bm-zo-cap");
+  const calc = () => {
+    const L = Math.pow(4, -m), u = Math.pow(2, 2 * m + 3); a = Math.round(pos * (1 - L) * u) / u;
+    const lv = 2 * m + 10, i0 = Math.round(a * Math.pow(2, lv));
+    if (fn === "bm") { all = BM.dyadic(seed, 11, 0, 2048); win = BM.dyadic(seed, lv, i0, i0 + K); }
+    else { all = Array.from({ length: 2049 }, (_, i) => BM.sine(i / 2048)); win = Array.from({ length: K + 1 }, (_, i) => BM.sine(a + (L * i) / K)); }
+    const lo = Math.min(...win), hi = Math.max(...win); mid = (lo + hi) / 2;
+  };
+  calc();
+  const half = () => 1.3 / Math.pow(2, m) / (vm === "same" ? Math.pow(2, m) : 1);
+  cvA = MB.canvas("#bm-cv-zo-all", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h), lo = Math.min(...all, -0.2), hi = Math.max(...all, 0.2), c = (lo + hi) / 2, R = Math.max(1.3, ((hi - lo) / 2) * 1.12);
+    const C = MB.chart(ctx, b, { x: [0, 1], y: [c - R, c + R], xTicks: [0, 0.25, 0.5, 0.75, 1] });
+    const L = Math.pow(4, -m), H = half();
+    BM.clip(ctx, b, () => {
+      BM.line(ctx, C, all.map((y, i) => [i / 2048, y]), { color: P.accent, width: 1.2 });
+      const x0 = C.X(a), x1 = C.X(a + L), y0 = C.Y(mid + H), y1 = C.Y(mid - H), px = Math.max(5, x1 - x0), py = Math.max(5, y1 - y0);
+      ctx.strokeStyle = P.accent2; ctx.lineWidth = 2; ctx.strokeRect((x0 + x1) / 2 - px / 2, (y0 + y1) / 2 - py / 2, px, py);
+      if (px < 14) { ctx.beginPath(); ctx.arc((x0 + x1) / 2, (y0 + y1) / 2, 13, 0, 7); ctx.stroke(); }
+    });
+  }, BM.HT(1.24));
+  cvW = MB.canvas("#bm-cv-zo-win", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h, { l: 14 }), L = Math.pow(4, -m), H = half();
+    const C = MB.chart(ctx, b, { x: [0, 1], y: [mid - H, mid + H], xFmt: () => "", yFmt: () => "" });
+    BM.clip(ctx, b, () => BM.line(ctx, C, win.map((y, i) => [i / K, y]), { color: P.accent2, width: 1.4 }));
+    ctx.strokeStyle = P.accent2; ctx.lineWidth = 2; ctx.strokeRect(b.x, b.y, b.w, b.h);
+  }, BM.HT(1.24));
+  const upd = MB.throttle(() => {
+    calc(); cvA.redraw(); cvW.redraw();
+    const L = Math.pow(4, -m), dt = L / K; let q = 0; for (let i = 0; i < K; i++) q += (win[i + 1] - win[i]) ** 2;
+    const e = (v) => (v >= 0.001 ? BM.sig(v) : v.toExponential(1).replace("-", "−"));
+    MB.stat("bm-zo-L", e(L)); MB.stat("bm-zo-dt", e(dt));
+    document.getElementById("bm-zo-k").textContent = fn === "bm" ? "기울기 ΔB/Δt의 표준편차" : "기울기 Δf/Δt의 크기 (rms)";
+    MB.stat("bm-zo-sl", BM.sig(Math.sqrt(q / K) / dt)); MB.stat("bm-zo-th", fn === "bm" ? `1/√Δt = ${BM.sig(1 / Math.sqrt(dt))}` : "≤ 5.65");
+    cap.textContent = `창 안: 가로 ×${Math.pow(4, m).toLocaleString("en-US")}, 세로 ×${(vm === "root" ? Math.pow(2, m) : Math.pow(4, m)).toLocaleString("en-US")}`;
+  });
+  const gM = MB.range("bm-zo-m", (v) => `×${Math.pow(4, v).toLocaleString("en-US")}`, (v) => { m = v; upd(); });
+  MB.range("bm-zo-p", (v) => v.toFixed(3), (v) => { pos = v; upd(); });
+  MB.seg("bm-zo-v", (v) => { vm = v; upd(); }); MB.seg("bm-zo-f", (v) => { fn = v; upd(); });
+  document.getElementById("bm-zo-in").addEventListener("click", () => gM.set(m >= 8 ? 0 : m + 1));
+  document.getElementById("bm-zo-new").addEventListener("click", () => { seed++; upd(); });
+  upd();
+})();
+
+/* ================================================================ 4. 이차 변동 */
+(function () {
+  const LV = 14, F = 1 << LV;
+  let seed = 21, k = 4, fn = "bm", path = [], others = [], cvP = null, cvS = null;
+  const gen = () => { const f = (s) => BM.dyadic(s, LV, 0, F); path = fn === "bm" ? f(seed * 50) : Array.from({ length: F + 1 }, (_, i) => BM.sine(i / F)); others = []; if (fn === "bm") for (let j = 1; j <= 8; j++) others.push(f(seed * 50 + j)); };
+  gen();
+  const cum = (x) => { const n = 1 << k, st = F >> k, o = [[0, 0]]; let q = 0; for (let i = 1; i <= n; i++) { q += (x[i * st] - x[(i - 1) * st]) ** 2; if (n <= 512 || i % (n >> 9) === 0) o.push([i / n, q]); } return o; };
+  cvP = MB.canvas("#bm-cv-qv-path", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h), lo = Math.min(...path), hi = Math.max(...path), c = (lo + hi) / 2, R = Math.max(1, ((hi - lo) / 2) * 1.12);
+    const C = MB.chart(ctx, b, { x: [0, 1], y: [c - R, c + R], xTicks: [0, 0.5, 1] }), n = 1 << k, st = F >> k, pts = [];
+    for (let i = 0; i <= n; i++) pts.push([i / n, path[i * st]]);
+    BM.clip(ctx, b, () => { BM.line(ctx, C, RP.xy(path, 0, 1 / F, 1500), { color: P.dim, width: 1, alpha: 0.45 }); BM.line(ctx, C, n > 2048 ? RP.xy(pts.map((p) => p[1]), 0, 1 / n, 1500) : pts, { color: P.accent, width: n > 200 ? 1.2 : 2 }); if (n <= 64) { ctx.fillStyle = P.accent; pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(C.X(x), C.Y(y), 3, 0, 7); ctx.fill(); }); } });
+  }, BM.H);
+  cvS = MB.canvas("#bm-cv-qv-sum", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h), C = MB.chart(ctx, b, { x: [0, 1], y: [0, 2], xTicks: [0, 0.5, 1], yTicks: [0, 0.5, 1, 1.5, 2] });
+    BM.clip(ctx, b, () => { others.forEach((x) => BM.line(ctx, C, cum(x), { color: P.dim, width: 1, alpha: 0.5 })); if (fn === "bm") BM.line(ctx, C, [[0, 0], [1, 1]], { color: P.accent2, width: 2, dash: [6, 4] }); BM.line(ctx, C, cum(path), { color: P.accent, width: 2.4 }); });
+  }, BM.H);
+  const upd = () => {
+    const n = 1 << k, st = F >> k; let q = 0, v = 0; for (let i = 1; i <= n; i++) { const d = path[i * st] - path[(i - 1) * st]; q += d * d; v += Math.abs(d); }
+    cvP.redraw(); cvS.redraw();
+    MB.stat("bm-qv-q", q < 0.001 ? q.toExponential(1).replace("-", "−") : BM.num(q, 3)); MB.stat("bm-qv-qt", fn === "bm" ? `1 ± ${BM.num(Math.sqrt(2 / n), 3)}` : "→ 0");
+    MB.stat("bm-qv-v", BM.num(v, 2)); MB.stat("bm-qv-vt", fn === "bm" ? BM.num(Math.sqrt((2 * n) / Math.PI), 2) : "3.60");
+  };
+  MB.steps("bm-qv-n", [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], (v) => (1 << v).toLocaleString("en-US"), 4, (v) => { k = v; upd(); });
+  MB.seg("bm-qv-f", (v) => { fn = v; gen(); upd(); });
+  document.getElementById("bm-qv-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 5. 반사 원리 */
+(function () {
+  const M = 4000, G = 64, N = 400;
+  let seed = 2, a = 0.8, pick = 0, th = Math.PI, end = [], mx = [], gm = [], path = [], hit = 0, anim = false, cvP = null, cvS = null;
+  const gen = () => {
+    const r = RP.rng(seed * 101), dt = 1 / G, q = Math.sqrt(dt); end = new Float64Array(M); mx = new Float64Array(M); gm = new Float64Array(M);
+    for (let j = 0; j < M; j++) { let x = 0, m = 0, g = 0; for (let i = 0; i < G; i++) { const y = x + q * r.n(), top = (x + y + Math.sqrt((x - y) * (x - y) - 2 * dt * Math.log(r.u()))) / 2; if (top > m) m = top; if (y > g) g = y; x = y; } end[j] = x; mx[j] = m; gm[j] = g; }
+  };
+  const find = () => { for (let j = 0; ; j++) { const r = RP.rng(9000 + (pick + j) * 37), x = RP.brown(r, N); let i = 0; while (i <= N && x[i] < a) i++; if (i < 0.7 * N && Math.abs(x[N] - a) > 0.3) { path = x; hit = i; return; } } };
+  gen(); find();
+  cvP = MB.canvas("#bm-cv-re-path", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h), k = Math.cos(th), all = [...path, ...path.slice(hit).map((y) => 2 * a - y)], lo = Math.min(...all, -0.3), hi = Math.max(...all), pad = (hi - lo) * 0.06;
+    const C = MB.chart(ctx, b, { x: [0, 1], y: [lo - pad, hi + pad], xTicks: [0, 0.5, 1], hlines: [{ y: a, color: P.text }] });
+    BM.clip(ctx, b, () => {
+      const pts = Array.from(path, (y, i) => [i / N, y]);
+      if (th > 0) BM.line(ctx, C, pts.slice(hit).map(([x, y]) => [x, a + (y - a) * k]), { color: P.accent2, width: 1.6 });
+      BM.line(ctx, C, pts, { color: P.accent, width: 1.6 });
+      ctx.fillStyle = P.text; ctx.beginPath(); ctx.arc(C.X(hit / N), C.Y(a), 4.5, 0, 7); ctx.fill();
+    });
+    BM.text(ctx, "τₐ", C.X(hit / N) - 6, C.Y(a) - 13, P.text, { bold: true, align: "right" });
+  }, BM.H);
+  cvS = MB.canvas("#bm-cv-re-sc", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h), C = MB.chart(ctx, b, { x: [-3, 3], y: [0, 3.5], xTicks: [-3, -2, -1, 0, 1, 2, 3], yTicks: [0, 1, 2, 3] });
+    BM.clip(ctx, b, () => {
+      ctx.globalAlpha = 0.5; for (let j = 0; j < 2500; j++) { ctx.fillStyle = mx[j] < a ? P.faint : end[j] >= a ? P.accent2 : P.accent; ctx.fillRect(C.X(end[j]) - 1.2, C.Y(mx[j]) - 1.2, 2.4, 2.4); } ctx.globalAlpha = 1;
+      BM.line(ctx, C, [[-3, a], [3, a]], { color: P.text, width: 1.4, dash: [6, 4] }); BM.line(ctx, C, [[a, a], [a, 3.1]], { color: P.text, width: 1.4, dash: [3, 3] });
+    });
+    BM.text(ctx, "M = a", b.x + b.w - 4, C.Y(a) + 11, P.text, { align: "right", bold: true });
+    BM.text(ctx, "아래에서 끝남", C.X(-2.9), C.Y(3.3), P.accent, { bold: true }); BM.text(ctx, "위에서 끝남", C.X(2.95), C.Y(3.3), P.accent2, { bold: true, align: "right" });
+  }, BM.H);
+  const upd = MB.throttle(() => {
+    find(); cvP.redraw(); cvS.redraw();
+    let u = 0, d = 0, g = 0; for (let j = 0; j < M; j++) { if (mx[j] >= a) end[j] >= a ? u++ : d++; if (gm[j] >= a) g++; }
+    MB.stat("bm-re-ud", `${u} / ${d}`); MB.stat("bm-re-m", BM.num((u + d) / M, 3)); MB.stat("bm-re-t", BM.num(2 * RP.Q(a), 3)); MB.stat("bm-re-g", BM.num(g / M, 3));
+  });
+  MB.range("bm-re-a", (v) => v.toFixed(2), (v) => { a = v; upd(); });
+  const btn = MB.playButton("bm-re-flip", () => { th = 0; anim = true; lp.start(); }, () => { anim = false; th = Math.PI; cvP.redraw(); }, ["▶ 뒤집기", "■ 끝내기"]);
+  document.getElementById("bm-re-next").addEventListener("click", () => { pick += 7; th = Math.PI; anim = false; btn.set(false); upd(); });
+  document.getElementById("bm-re-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  const lp = MB.loop(document.getElementById("sim-bm-reflect"), (dt) => { if (!anim) return; th = Math.min(Math.PI, th + dt * 1.5); cvP.redraw(); if (th >= Math.PI) { anim = false; btn.set(false); } });
+  upd();
+})();
+
+/* ================================================================ 6. 도달 시간 */
+(function () {
+  const M = 20000;
+  let seed = 4, a = 1, mu = 0, z = [], uu = [], tau = [], cvT = null, cvM = null;
+  const gen = () => { const r = RP.rng(seed * 977); z = new Float64Array(M); uu = new Float64Array(M); for (let j = 0; j < M; j++) { z[j] = r.n(); uu[j] = r.u(); } };
+  /* 드리프트 0이면 a²/Z², 아니면 역가우시안(평균 a/μ, 모양 a²)의 정확한 표본 추출 */
+  const calc = () => { tau = new Float64Array(M); const nu = a / mu, lam = a * a; for (let j = 0; j < M; j++) { const y = z[j] * z[j]; if (mu === 0) { tau[j] = lam / y; continue; } const s = (nu * y) / lam, x = (2 * nu) / (2 + s + Math.sqrt(s * s + 4 * s)); tau[j] = uu[j] <= nu / (nu + x) ? x : (nu * nu) / x; } };
+  const surv = (t) => { const r = Math.sqrt(t), v = RP.Q((mu * t - a) / r) - (mu ? Math.exp(2 * mu * a) : 1) * RP.Q((mu * t + a) / r); return Math.max(v, 0); };
+  gen(); calc();
+  const dec = (v) => { const e = Math.round(Math.log10(v)); return e >= 0 && e <= 3 ? String(Math.pow(10, e)) : e === -1 ? "0.1" : e === -2 ? "0.01" : "10" + String(e).replace("-", "−").replace(/\d/g, (c) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).replace("−", "⁻"); };
+  cvT = MB.canvas("#bm-cv-hi-tail", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h, { l: 42 }), C = MB.chart(ctx, b, { x: [0.1, 1e6], y: [1e-3, 1.4], logX: true, logY: true, xFmt: dec, yFmt: dec });
+    const s = Float64Array.from(tau).sort(), pts = []; let i = 0; for (let e = -0.9; e < 6; e += 0.2) { const t = Math.pow(10, e); while (i < M && s[i] <= t) i++; if (M - i > 15) pts.push([t, (M - i) / M]); }
+    const th = []; for (let e = -1; e <= 6; e += 0.05) { const t = Math.pow(10, e), v = surv(t); if (v > 2e-4) th.push([t, v]); }
+    BM.clip(ctx, b, () => { ctx.fillStyle = P.accent; pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(C.X(x), C.Y(y), 3, 0, 7); ctx.fill(); }); BM.line(ctx, C, th, { color: P.accent2, width: 2 }); });
+    if (mu === 0) BM.text(ctx, "기울기 −1/2", b.x + b.w - 6, b.y + 16, P.accent2, { align: "right", bold: true });
+  }, BM.H);
+  cvM = MB.canvas("#bm-cv-hi-mean", (ctx, w, h) => {
+    const P = MB.palette(), pts = []; let s = 0, lo = Infinity, hi = 0; for (let i = 1; i <= M; i++) { s += tau[i - 1]; if (i < 200 || i % 20 === 0) { const v = s / i; pts.push([i, v]); if (i > 3) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } }
+    const y0 = Math.pow(10, Math.floor(Math.log10(lo))), y1 = Math.max(y0 * 100, Math.pow(10, Math.ceil(Math.log10(hi)))), b = BM.box(w, h, { l: 42 });
+    const C = MB.chart(ctx, b, { x: [1, M], y: [y0, y1], logX: true, logY: true, xFmt: dec, yFmt: dec });
+    BM.clip(ctx, b, () => { if (mu > 0) BM.line(ctx, C, [[1, a / mu], [M, a / mu]], { color: P.accent2, width: 2, dash: [6, 4] }); BM.line(ctx, C, pts, { color: P.accent, width: 2 }); });
+    if (mu > 0) BM.text(ctx, `a/μ = ${BM.sig(a / mu)}`, b.x + b.w - 6, C.Y(a / mu) - 12, P.accent2, { align: "right", bold: true });
+  }, BM.H);
+  const upd = MB.throttle(() => {
+    calc(); cvT.redraw(); cvM.redraw();
+    let lo = 1e-3, hi = 1e6; for (let i = 0; i < 80; i++) { const m = Math.sqrt(lo * hi); surv(m) > 0.5 ? (lo = m) : (hi = m); }
+    MB.stat("bm-hi-med", `${BM.sig(BM.median(tau))} / ${BM.sig(lo)}`); MB.stat("bm-hi-p", `${BM.num(BM.frac(tau, (x) => x > 100), 4)} / ${BM.num(surv(100), 4)}`);
+    MB.stat("bm-hi-avg", BM.sig(RP.mean(tau))); MB.stat("bm-hi-et", mu > 0 ? `a/μ = ${BM.sig(a / mu)}` : "∞");
+  });
+  MB.range("bm-hi-a", (v) => v.toFixed(1), (v) => { a = v; upd(); }); MB.range("bm-hi-mu", (v) => v.toFixed(2), (v) => { mu = v; upd(); });
+  document.getElementById("bm-hi-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 7. 2차원 입자 */
+(function () {
+  const M = 300, S = 120, T = 60;
+  let seed = 8, r = 0.5, Tc = 25, u = 0, t = T, X = [], Y = [], cvM = null, cvR = null, play = false;
+  const gen = () => { const g = RP.rng(seed * 313); X = []; Y = []; for (let j = 0; j < M; j++) { X.push(RP.brown(g, S, T)); Y.push(RP.brown(g, S, T)); } };
+  gen();
+  const eta = () => 2.414e-5 * Math.pow(10, 247.8 / (Tc + 273.15 - 140)), D = () => ((1.380649e-23 * (Tc + 273.15)) / (6 * Math.PI * eta() * r * 1e-6)) * 1e12;
+  const at = (A, tt) => { const f = (tt / T) * S, i = Math.min(S - 1, Math.floor(f)); return A[i] + (f - i) * (A[i + 1] - A[i]); };
+  const msd = (i) => { const c = Math.sqrt(2 * D()), tt = (i * T) / S; let s = 0; for (let j = 0; j < M; j++) { const x = c * X[j][i] + u * tt, y = c * Y[j][i]; s += x * x + y * y; } return s / M; };
+  cvM = MB.canvas("#bm-cv-2d-m", (ctx, w, h) => {
+    const P = MB.palette(), sc = w / 60, cx = w / 2 - (u * T * sc) / 2, cy = h / 2 + 8, c = Math.sqrt(2 * D()), px = (x) => cx + x * sc, py = (y) => cy - y * sc;
+    ctx.strokeStyle = P.grid; ctx.lineWidth = 1; for (let g = -30; g <= 30; g += 10) { ctx.beginPath(); ctx.moveTo(px(g), 0); ctx.lineTo(px(g), h); ctx.moveTo(0, py(g)); ctx.lineTo(w, py(g)); ctx.stroke(); }
+    ctx.fillStyle = P.dim; ctx.globalAlpha = 0.6; for (let j = 3; j < M; j++) { ctx.beginPath(); ctx.arc(px(c * at(X[j], t) + u * t), py(c * at(Y[j], t)), 2, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
+    [P.accent, P.accent2, P.red].forEach((col, j) => { ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.beginPath(); for (let i = 0; (i * T) / S <= t; i++) { const x = px(c * X[j][i] + (u * i * T) / S), y = py(c * Y[j][i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } const ex = px(c * at(X[j], t) + u * t), ey = py(c * at(Y[j], t)); ctx.lineTo(ex, ey); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ex, ey, 4, 0, 7); ctx.fill(); });
+    const R = Math.sqrt(4 * D() * t) * sc; ctx.strokeStyle = P.text; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(px(u * t), cy, R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    BM.text(ctx, `t = ${t.toFixed(0)} s, 점선 원의 반지름 √(4Dt)`, 10, h - 12, P.dim);
+  }, BM.HT(0.91));
+  cvR = MB.canvas("#bm-cv-2d-r", (ctx, w, h) => {
+    const P = MB.palette(), d = D(), top = Math.max(4 * d * T + u * u * T * T, msd(S)) * 1.15, b = BM.box(w, h, { l: 44, b: 42 });
+    const C = MB.chart(ctx, b, { x: [0, 60], y: [0, top], xTicks: [0, 20, 40, 60], xLabel: "시간 (s)" }), pts = []; for (let i = 0; (i * T) / S <= t; i += 2) pts.push([(i * T) / S, msd(i)]);
+    BM.clip(ctx, b, () => { BM.line(ctx, C, BM.curve((x) => 4 * d * x + u * u * x * x, 0, 60, 60), { color: P.accent2, width: 2, dash: [6, 4] }); BM.line(ctx, C, pts, { color: P.accent, width: 2.4 }); });
+    BM.text(ctx, u ? "이론 4Dt + u²t²" : "이론 4Dt", b.x + 8, b.y + 12, P.accent2, { bold: true });
+  }, BM.HT(0.91));
+  const upd = MB.throttle(() => {
+    cvM.redraw(); cvR.redraw(); const d = D(), m = msd(S), c = Math.sqrt(2 * d); let mx = 0, my = 0, v = 0;
+    for (let j = 0; j < M; j++) { mx += c * X[j][S]; my += c * Y[j][S]; } mx /= M; my /= M; for (let j = 0; j < M; j++) v += (c * X[j][S] - mx) ** 2 + (c * Y[j][S] - my) ** 2;
+    const dm = v / (M - 1) / (4 * T), kB = ((dm * 1e-12 * 6 * Math.PI * eta() * r * 1e-6) / (Tc + 273.15)) * 1e23;
+    MB.stat("bm-2d-D", `${BM.sig(d)} <small>µm²/s</small>`); MB.stat("bm-2d-msd", `${BM.sig(m)} / ${BM.sig(4 * d * T + u * u * T * T)}`); MB.stat("bm-2d-Dm", `${BM.sig(dm)} <small>µm²/s</small>`); MB.stat("bm-2d-k", `${BM.num(kB, 2)} <small>×10<sup>−23</sup> J/K</small>`);
+  });
+  MB.range("bm-2d-r", (v) => v.toFixed(2) + " µm", (v) => { r = v; upd(); }); MB.range("bm-2d-T", (v) => v + " °C", (v) => { Tc = v; upd(); }); MB.range("bm-2d-u", (v) => v.toFixed(2) + " µm/s", (v) => { u = v; upd(); });
+  const btn = MB.playButton("bm-2d-play", () => { t = 0; play = true; lp.start(); }, () => { play = false; t = T; upd(); }, ["▶ 0초부터 (10배속)", "■ 끝으로"]);
+  document.getElementById("bm-2d-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  const lp = MB.loop(document.getElementById("sim-bm-2d"), (dt) => { if (!play) return; t = Math.min(T, t + dt * 10); cvM.redraw(); cvR.redraw(); if (t >= T) { play = false; btn.set(false); } });
+  upd();
+})();
+
+/* ================================================================ 8. 기하 브라운 운동 */
+(function () {
+  const M = 4000, N = 100, T = 10;
+  let seed = 6, mu = 0.08, sg = 0.4, lg = true, B = [], E = [], cvP = null, cvH = null;
+  const gen = () => { const r = RP.rng(seed * 557); B = []; for (let j = 0; j < 60; j++) B.push(RP.brown(r, N, T)); E = new Float64Array(M); for (let j = 0; j < M; j++) E[j] = j < 60 ? B[j][N] : Math.sqrt(T) * r.n(); };
+  gen();
+  const g = () => mu - (sg * sg) / 2, S = (b, t) => Math.exp(g() * t + sg * b);
+  cvP = MB.canvas("#bm-cv-gb-path", (ctx, w, h) => {
+    const P = MB.palette(), b = BM.box(w, h), m = Math.exp(mu * T), hi = Math.max(3 * m, 4), C = MB.chart(ctx, b, lg ? { x: [0, T], y: [0.03, 40], logY: true, yFmt: (v) => String(v), xTicks: [0, 5, 10] } : { x: [0, T], y: [0, hi], xTicks: [0, 5, 10] });
+    BM.clip(ctx, b, () => {
+      B.forEach((x, j) => BM.line(ctx, C, Array.from(x, (v, i) => [(i * T) / N, Math.max(1e-6, S(v, (i * T) / N))]), { color: j % 2 ? P.dim : P.faint, width: 0.9, alpha: 0.55 }));
+      BM.line(ctx, C, BM.curve((t) => Math.exp(mu * t), 0, T, 60), { color: P.accent2, width: 3.2 }); BM.line(ctx, C, BM.curve((t) => Math.exp(g() * t), 0, T, 60), { color: P.accent, width: 3.2 });
+    });
+  }, BM.H);
+  cvH = MB.canvas("#bm-cv-gb-hist", (ctx, w, h) => {
+    const P = MB.palette(), L = Array.from(E, (e) => (g() * T + sg * e) / Math.LN10), sd = (sg * Math.sqrt(T)) / Math.LN10, m0 = (g() * T) / Math.LN10, top = Math.max(0.4 / sd, 0.4) * 1.3, b = BM.box(w, h, { l: 24, r: 24 });
+    const C = MB.chart(ctx, b, { x: [-3, 3], y: [0, top], xTicks: [-3, -2, -1, 0, 1, 2, 3], xFmt: (v) => ({ "-3": "0.001", "-2": "0.01", "-1": "0.1" }[v] || String(Math.pow(10, v))), yFmt: () => "" });
+    BM.clip(ctx, b, () => { const bw = Math.min(0.15, sd / 3), nb = Math.round(6 / bw); BM.bars(ctx, C, RP.density(L, nb, -3, 3), 6 / nb, P.dim, 0.4); BM.line(ctx, C, BM.curve((x) => RP.normPdf(x, m0, sd), -3, 3, 400), { color: P.text, width: 1.6 }); BM.line(ctx, C, [[(mu * T) / Math.LN10, 0], [(mu * T) / Math.LN10, top]], { color: P.accent2, width: 2.6 }); BM.line(ctx, C, [[m0, 0], [m0, top]], { color: P.accent, width: 2.6 }); });
+    BM.text(ctx, "평균", C.X((mu * T) / Math.LN10) + 6, b.y + 12, P.accent2, { bold: true }); BM.text(ctx, "중앙값", C.X(m0) - 6, b.y + 12, P.accent, { bold: true, align: "right" });
+  }, BM.H);
+  const upd = MB.throttle(() => {
+    cvP.redraw(); cvH.redraw(); const e = Float64Array.from(E, (x) => S(x, T)), rt = Math.sqrt(T), m = Math.exp(mu * T);
+    MB.stat("bm-gb-m", `${BM.sig(RP.mean(e))} / ${BM.sig(m)}`); MB.stat("bm-gb-md", `${BM.sig(BM.median(e))} / ${BM.sig(Math.exp(g() * T))}`);
+    MB.stat("bm-gb-lo", `${BM.num(BM.frac(e, (x) => x < 1), 3)} / ${BM.num(RP.Q((g() * rt) / sg), 3)}`); MB.stat("bm-gb-hi", `${BM.num(BM.frac(e, (x) => x > m), 3)} / ${BM.num(RP.Q((sg * rt) / 2), 3)}`);
+  });
+  MB.range("bm-gb-mu", (v) => v.toFixed(2).replace("-", "−"), (v) => { mu = v; upd(); }); MB.range("bm-gb-s", (v) => v.toFixed(2), (v) => { sg = v; upd(); });
+  MB.check("bm-gb-log", (v) => { lg = v; cvP.redraw(); });
+  document.getElementById("bm-gb-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  upd();
+})();
+</script>
+</body>
+</html>

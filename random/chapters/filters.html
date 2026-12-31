@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>정합 필터·위너 필터·칼만 필터: 최대 SNR·비트 오류율·직교 원리·상태 추적 · RandomBook</title>
+<meta name="description" content="잡음 속 펄스를 찾는 정합 필터와 2E/N₀, 비트 오류율 Q(√(2E_b/N₀)), 직교 원리와 위너 필터, 위너–호프 방정식과 LMS, 예측과 수정을 되풀이하는 칼만 필터를 시뮬레이터로 배웁니다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .ft-stack > div { position: relative; min-width: 0; }
+  .ft-stack > div + div { border-top: 1px solid var(--border); }
+  .ft-cap { position: absolute; left: 10px; top: 5px; font: 12px var(--mono); color: var(--text-dim); pointer-events: none; background: color-mix(in srgb, var(--canvas-bg) 80%, transparent); padding: 1px 5px; border-radius: 4px; max-width: calc(100% - 20px); }
+  .ft-a { color: var(--accent); font-weight: 700; } .ft-b { color: var(--accent-2); font-weight: 700; } .ft-r { color: var(--bad); font-weight: 700; } .ft-g { color: var(--ok); font-weight: 700; }
+  #sim-ft-track canvas { touch-action: none; }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="filters">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 16</div>
+    <h1 data-no-glossary>정합·위너·칼만 필터</h1>
+    <p class="definition"><dfn>최적 필터</dfn><span class="en">(optimal filter)</span>란 신호와 잡음의 통계를 알 때 정해 둔 기준을 가장 잘 만족하도록 설계한 필터입니다. 정합 필터는 정해진 순간의 신호 대 잡음비를, 위너 필터와 칼만 필터는 평균제곱 오차를 기준으로 삼습니다.</p>
+    <p class="lead"><a href="lti-response.html">8장</a>에서는 필터가 주어졌을 때 출력의 통계를 구했습니다. 이 장은 방향을 뒤집어 <b>어떤 필터를 써야 하는가</b>를 묻습니다. 답은 하나가 아닙니다. 무엇을 알고 싶은지에 따라 기준이 달라지고, 기준이 달라지면 필터도 달라집니다. 펄스가 있는지 없는지를 가리려면 정합 필터를, 파형을 되살리려면 위너 필터를, 움직이는 상태를 매 순간 추적하려면 칼만 필터를 씁니다. 세 필터의 유도에 새로 필요한 도구는 코시–슈바르츠 부등식과 직교 원리 두 가지뿐입니다.</p>
+    <ul class="objectives">
+      <li>코시–슈바르츠 부등식으로 정합 필터 \(h(t) = s(T-t)\)와 최대 출력 SNR \(2E/N_0\)를 유도한다.</li>
+      <li>대척 신호와 직교 신호의 비트 오류율을 \(E_b/N_0\)의 함수로 구하고 몬테카를로로 확인한다.</li>
+      <li>직교 원리로 최소 평균제곱 추정의 조건을 쓰고, 위너 필터 \(H = S_S/(S_S + S_N)\)를 얻는다.</li>
+      <li>유한한 탭 수의 위너–호프 방정식을 풀고, LMS가 그 답을 데이터에서 찾아가는 과정을 설명한다.</li>
+      <li>1차원 칼만 필터의 예측–수정 두 단계를 손으로 계산하고 이득의 뜻을 말한다.</li>
+      <li>위치–속도 모형으로 표적을 추적하고, 모형이 틀렸을 때 나타나는 증상을 읽는다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>소행성 레이더와 아폴로 항법</b></div>
+      <div class="o-body"><p>지구에서 쏜 전파가 소행성에 맞고 돌아올 때 메아리의 전력은 수신기의 잡음보다 훨씬 작습니다. 수신 파형을 눈으로 보아서는 메아리가 있는지조차 알 수 없습니다. 그러나 내가 보낸 파형의 모양을 정확히 알고 있으므로, 그 모양과 닮은 정도를 에너지가 다 모일 때까지 쌓으면 봉우리가 솟아오릅니다. 이것이 정합 필터입니다.</p>
+        <p>아폴로 우주선의 문제는 달랐습니다. 우주선은 뉴턴의 법칙을 따라 움직이고, 별과 지평선의 각도 측정은 가끔씩만, 그것도 오차를 품고 들어옵니다. 1960년 칼만<span class="en">(Rudolf Kálmán)</span>이 발표한 재귀식은 운동 법칙으로 한 걸음 예측하고 새 측정으로 고치는 일을 작은 메모리로 되풀이하게 해 주었고, NASA 에임스 연구소의 슈미트<span class="en">(Stanley Schmidt)</span>가 이를 달 비행 항법에 맞게 다듬었습니다.</p>
+        <div class="o-chain"><span>잡음에 묻힌 신호</span><i>→</i><span>무엇을 알고 싶은가</span><i>→</i><span class="tool">기준에 맞춘 최적 필터</span><i>→</i><span>검출·복원·추적</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="overview">
+    <h2>세 필터, 세 질문</h2>
+    <p>세 필터는 모두 "잡음 섞인 입력에 가중치를 곱해 더하는 선형 장치"입니다. 다른 것은 질문과, 그 질문에 답하려고 미리 알아야 하는 정보입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 780 236" role="img" aria-label="세 필터의 질문 비교: 펄스가 있는가, 파형이 어떤 모양이었나, 지금 어디에 있나">
+        <g><rect x="8" y="8" width="248" height="220" rx="10" class="f-surface"/><rect x="266" y="8" width="248" height="220" rx="10" class="f-surface"/><rect x="524" y="8" width="248" height="220" rx="10" class="f-surface"/></g>
+        <text x="132" y="34" text-anchor="middle" class="t" style="font-weight:700">정합 필터: 있나?</text>
+        <path d="M24 92 l6 -9 6 14 6 -18 6 12 6 -4 6 13 6 -20 6 15 6 -7 6 10 6 -16 6 8 6 9 6 -17 6 12 6 -8 6 14 6 -19 6 9 6 6 6 -12 6 14 6 -16 6 9 6 -3 6 11 6 -17 6 12 6 -6 6 8 6 -12 6 14 6 -9 6 4" fill="none" style="stroke:var(--text-faint);stroke-width:1.5"/>
+        <path d="M24 176 C50 172 66 180 84 175 C104 170 116 178 126 168 L140 118 L154 168 C164 180 180 171 198 176 C214 180 226 172 240 175" fill="none" class="s-acc" style="stroke-width:2.6"/>
+        <line x1="24" y1="142" x2="240" y2="142" style="stroke:var(--accent-2);stroke-dasharray:5 4"/><text x="236" y="136" text-anchor="end" class="t-dim">문턱</text>
+        <text x="132" y="212" text-anchor="middle" class="t-dim">아는 것: 파형 s(t)와 잡음 세기</text>
+        <text x="390" y="34" text-anchor="middle" class="t" style="font-weight:700">위너 필터: 어떤 모양이었나?</text>
+        <path d="M282 120 l8 -28 8 -2 8 -30 8 22 8 -26 8 30 8 6 8 34 8 -8 8 40 8 -22 8 34 8 -10 8 16 8 -34 8 20 8 -44 8 12 8 -36 8 14 8 -34 8 24 8 -28 8 30 8 -8 8 24" fill="none" style="stroke:var(--text-faint);stroke-width:1.4"/>
+        <path d="M282 114 C308 62 332 62 356 112 C378 158 402 166 426 124 C446 88 468 78 494 104" fill="none" class="s-acc" style="stroke-width:2.6"/>
+        <text x="390" y="212" text-anchor="middle" class="t-dim">아는 것: 신호와 잡음의 PSD</text>
+        <text x="648" y="34" text-anchor="middle" class="t" style="font-weight:700">칼만 필터: 지금 어디인가?</text>
+        <g style="fill:var(--text-faint)"><circle cx="546" cy="172" r="3"/><circle cx="566" cy="146" r="3"/><circle cx="588" cy="160" r="3"/><circle cx="606" cy="124" r="3"/><circle cx="630" cy="130" r="3"/><circle cx="650" cy="98" r="3"/><circle cx="672" cy="108" r="3"/><circle cx="692" cy="76" r="3"/></g>
+        <path d="M546 168 C584 154 610 138 640 116 C662 100 680 92 700 82" fill="none" class="s-acc" style="stroke-width:2.6"/>
+        <ellipse cx="700" cy="82" rx="16" ry="11" class="f-acc-soft" style="stroke:var(--accent)"/><path d="M712 76 L748 58" style="stroke:var(--accent-2);stroke-width:2;stroke-dasharray:4 3"/><text x="742" y="50" text-anchor="middle" class="t-dim">예측</text>
+        <text x="648" y="212" text-anchor="middle" class="t-dim">아는 것: 운동 모형과 잡음 공분산</text>
+      </svg>
+      <figcaption><b>그림 16-1.</b> 왼쪽: 정합 필터는 파형을 망가뜨리더라도 한 순간의 봉우리만 최대로 키운다. 가운데: 위너 필터는 파형 전체의 오차를 줄인다. 오른쪽: 칼만 필터는 운동 모형으로 예측하고 측정으로 고치며 지금 상태와 그 불확실성을 함께 낸다.</figcaption>
+    </figure>
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>정합 필터</th><th>위너 필터</th><th>칼만 필터</th></tr></thead>
+      <tbody>
+        <tr><td>신호</td><td>파형을 아는 결정적 신호</td><td>통계만 아는 WSS 과정</td><td>상태 방정식을 따르는 과정(비정상도 된다)</td></tr>
+        <tr><td>최적화 기준</td><td>한 순간의 출력 SNR 최대</td><td>평균제곱 오차 최소</td><td>매 순간 평균제곱 오차 최소</td></tr>
+        <tr><td>핵심 도구</td><td>코시–슈바르츠 부등식</td><td>직교 원리</td><td>직교 원리의 재귀</td></tr>
+        <tr><td>계산 방식</td><td>상관(곱해서 적분)</td><td>주파수 곱 또는 연립 방정식</td><td>예측과 수정의 반복</td></tr>
+      </tbody></table></div>
+    <p>흔한 오해부터 치웁시다. 정합 필터의 출력은 원래 펄스와 닮지 않았습니다. 직사각형 펄스를 넣으면 삼각형이 나옵니다. "잡음을 줄여 깨끗한 파형을 보여 주는 필터"를 기대했다면 그것은 위너 필터의 일입니다.</p>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="matched">
+    <h2>정합 필터: 한 순간의 SNR을 최대로</h2>
+    <div class="problem"><strong>펄스가 있나 없나</strong>
+      <p>모양이 정확히 알려진 펄스 \(s(t)\)(\(0 \le t \le T\))가 백색잡음에 묻혀 들어옵니다. 필터를 하나 지난 뒤 시각 \(T\)에 출력을 한 번 읽어 "있다/없다"를 정해야 합니다. 대역이 좁으면 잡음은 줄지만 펄스도 뭉개지고, 넓으면 펄스는 살지만 잡음이 쏟아져 들어옵니다. 가장 좋은 타협점은 어디일까요?</p></div>
+    <p>필터 \(h(t)\)의 출력을 신호 몫과 잡음 몫으로 나눕니다. 신호 몫은 결정된 수 \(y_s(T) = \int h(\tau)s(T-\tau)\,d\tau\)이고, 잡음 몫은 평균 0에 분산이 \(\frac{N_0}{2}\int h^2(\tau)\,d\tau\)인 확률 변수입니다(<a href="lti-response.html#white-rc">8장</a>). 따라서 시각 \(T\)의 출력 SNR은</p>
+    <div class="formula">$$\mathrm{SNR}(T) = \frac{y_s^2(T)}{\operatorname{Var}(\text{잡음 몫})} = \frac{\Big(\int h(\tau)\,s(T-\tau)\,d\tau\Big)^2}{\frac{N_0}{2}\int h^2(\tau)\,d\tau}.$$
+      <div class="where">\(h\)를 몇 배로 키워도 분자와 분모가 같은 비율로 커진다. SNR을 정하는 것은 \(h\)의 <b>모양</b>뿐이다.</div></div>
+    <div class="callout deep"><strong>정리 16.1 (정합 필터)</strong> 백색잡음(\(S_N = N_0/2\)) 속에서 에너지가 \(E = \int s^2(t)\,dt\)인 펄스에 대해 모든 선형 시불변 필터가
+      <div class="formula">$$\mathrm{SNR}(T) \le \frac{2E}{N_0}$$</div>
+      를 만족하고, 등호는 \(h(t) = k\,s(T-t)\)(\(k \ne 0\))일 때만 성립한다. 이 필터를 <span class="term">정합 필터</span><span class="en">(matched filter)</span>라 한다.
+      <p style="margin:8px 0 0"><b>증명.</b> 코시–슈바르츠 부등식으로 \(\big(\int h(\tau)s(T-\tau)d\tau\big)^2 \le \int h^2(\tau)d\tau\cdot\int s^2(T-\tau)d\tau = E\int h^2\). SNR 식에 넣으면 \(\int h^2\)가 약분되어 \(E/(N_0/2)\)만 남는다. 등호는 두 함수가 비례할 때, 즉 \(h(\tau) = k\,s(T-\tau)\)일 때다. ∎</p></div>
+    <p>결과에서 눈여겨볼 점이 두 가지 있습니다. 첫째, 최대 SNR은 펄스의 <b>에너지에만</b> 달려 있고 모양과는 무관합니다. 짧고 센 펄스든 길고 약한 펄스든 에너지가 같으면 똑같이 잘 찾습니다. 둘째, 시간을 뒤집는 까닭은 컨볼루션이 이미 한 번 뒤집기 때문입니다. 두 번 뒤집으면 제자리이므로, 시각 \(T\)에 필터는 들어온 신호를 \(s(t)\)와 그대로 겹쳐 곱하고 더합니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 780 218" role="img" aria-label="톱니 펄스와 시간을 뒤집은 임펄스 응답, 그리고 출력이 시각 T에서 봉우리를 이루는 그림">
+        <rect x="8" y="8" width="764" height="202" rx="10" class="f-surface"/>
+        <g transform="translate(30,30)"><line x1="0" y1="120" x2="200" y2="120" class="s-axis"/><path d="M10 120 L20 120 L130 30 L130 120 L190 120" fill="none" style="stroke:var(--accent-2);stroke-width:2.6"/><text x="20" y="138" text-anchor="middle" class="t-mono">0</text><text x="130" y="138" text-anchor="middle" class="t-mono">T</text><text x="100" y="166" text-anchor="middle" class="t">펄스 s(t)</text></g>
+        <g transform="translate(284,30)"><line x1="0" y1="120" x2="200" y2="120" class="s-axis"/><path d="M10 120 L20 120 L20 30 L130 120 L190 120" fill="none" class="s-acc" style="stroke-width:2.6"/><text x="20" y="138" text-anchor="middle" class="t-mono">0</text><text x="130" y="138" text-anchor="middle" class="t-mono">T</text><text x="100" y="166" text-anchor="middle" class="t">정합 필터 h(t) = s(T − t)</text></g>
+        <g transform="translate(538,30)"><line x1="0" y1="120" x2="222" y2="120" class="s-axis"/><path d="M5 120.0 L8 119.8 L11 119.3 L14 118.5 L17 117.3 L20 115.9 L23 114.2 L26 112.2 L29 109.9 L32 107.4 L35 104.6 L38 101.6 L41 98.4 L44 94.9 L47 91.3 L50 87.5 L53 83.5 L56 79.4 L59 75.1 L62 70.6 L65 66.1 L68 61.4 L71 56.6 L74 51.7 L77 46.8 L80 41.8 L83 36.7 L86 31.5 L89 26.4 L92 21.2 L95 16.0 L98 21.2 L101 26.4 L104 31.5 L107 36.7 L110 41.8 L113 46.8 L116 51.7 L119 56.6 L122 61.4 L125 66.1 L128 70.6 L131 75.1 L134 79.4 L137 83.5 L140 87.5 L143 91.3 L146 94.9 L149 98.4 L152 101.6 L155 104.6 L158 107.4 L161 109.9 L164 112.2 L167 114.2 L170 115.9 L173 117.3 L176 118.5 L179 119.3 L182 119.8 L185 120.0 L215 120" fill="none" class="s-acc" style="stroke-width:2.6"/><line x1="95" y1="16" x2="95" y2="120" style="stroke:var(--text-faint);stroke-dasharray:4 4"/><text x="95" y="138" text-anchor="middle" class="t-mono">T</text><text x="185" y="138" text-anchor="middle" class="t-mono">2T</text><text x="110" y="24" class="t-acc">봉우리 = E</text><text x="106" y="166" text-anchor="middle" class="t">출력의 신호 몫</text></g>
+      </svg>
+      <figcaption><b>그림 16-2.</b> 정합 필터의 임펄스 응답은 펄스를 시간축에서 뒤집은 것이다. 출력의 신호 몫은 펄스의 (결정적) 자기상관을 \(T\)만큼 늦춘 모양이고, 정확히 \(t = T\)에서 에너지 \(E\)만큼 솟는다. 어떤 펄스를 넣어도 봉우리를 중심으로 좌우 대칭이다.</figcaption>
+    </figure>
+    <p>주파수로 보면 \(H(f) = S^*(f)\,e^{-j2\pi fT}\)입니다. 크기 \(|S(f)|\)는 신호가 센 주파수를 더 통과시키고, 켤레는 신호 성분들의 위상을 모두 지워 시각 \(T\)에 한꺼번에 마루를 맞추게 합니다. 잡음은 위상이 제각각이라 그런 혜택을 받지 못합니다. 이득은 여기서 나옵니다.</p>
+    <div class="callout deep"><strong>따름정리 16.2 (유색 잡음)</strong> 잡음의 PSD가 \(S_N(f) > 0\)이면 최적 필터와 최대 SNR은
+      <div class="formula">$$H(f) = k\,\frac{S^*(f)}{S_N(f)}\,e^{-j2\pi fT},\qquad \mathrm{SNR}_{\max} = \int_{-\infty}^{\infty}\frac{|S(f)|^2}{S_N(f)}\,df.$$</div>
+      <b>아이디어.</b> 먼저 백색화 필터 \(1/\sqrt{S_N}\)로 잡음을 희게 만들면(<a href="lti-response.html#shaping">8장</a>) 신호의 스펙트럼은 \(S/\sqrt{S_N}\)이 된다. 여기에 정리 16.1을 쓴다. \(S_N = N_0/2\)를 넣으면 파세발 관계로 \(2E/N_0\)로 돌아온다.</div>
+    <div class="callout"><strong>예제 16.1 (직사각형 펄스와 RC 필터의 손해)</strong> 진폭 \(A = 2\) mV, 길이 \(T = 1\) μs인 직사각형 펄스가 \(N_0/2 = 10^{-13}\) V²/Hz인 백색잡음에 섞여 있다.
+      <ol>
+        <li>에너지(1 Ω 기준) \(E = A^2T = 4\times10^{-12}\) V²·s. 최대 SNR \(= E/(N_0/2) = 40\), 즉 16.0 dB. 봉우리는 잡음 표준편차의 \(\sqrt{40} = 6.3\)배다.</li>
+        <li>정합 필터 대신 RC 저역 통과를 쓰고 \(t = T\)에서 읽는다. 신호 몫은 \(A(1 - e^{-T/RC})\), 잡음 전력은 \(N_0/(4RC)\)다. \(a = T/RC\)로 쓰면
+          \(\mathrm{SNR} = \dfrac{2E}{N_0}\cdot\dfrac{2(1 - e^{-a})^2}{a}\).</li>
+        <li>\(2(1-e^{-a})^2/a\)는 \(a = 1.256\)에서 최대 \(0.815\). 가장 잘 고른 RC 필터(\(RC = 0.80\,T\))도 정합 필터보다 0.89 dB 나쁘다.</li>
+        <li>거꾸로 보면 0.89 dB밖에 손해가 없다. 간단한 회로로 충분한 곳이 많은 까닭이다. 다만 \(RC\)를 잘못 고르면 손해는 금세 커진다. \(RC = 0.1T\)이면 \(a = 10\)이고 인자는 \(0.200\), 손해가 7.0 dB다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-ft-shape">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>필터 모양 바꾸기: 정합에서 벗어난 만큼 잃는다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ft-stack">
+          <div><canvas id="ft-cv-sh-out"></canvas><span class="ft-cap">출력 ÷ 잡음 σ: <span class="ft-a">고른 필터</span> · <span class="ft-g">정합</span> · <span class="ft-b">펄스 모양</span></span></div>
+          <div><canvas id="ft-cv-sh-loss"></canvas><span class="ft-cap">최대 SNR 대비 손실 (dB): <span class="ft-a">이론</span> · <span class="ft-b">측정</span></span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>펄스</span><div class="seg" id="ft-sh-pulse"><button data-value="rect" class="on">직사각형</button><button data-value="sine">반사인</button><button data-value="exp">감쇠</button></div></div>
+          <div class="ctrl"><span>필터</span><div class="seg" id="ft-sh-filt"><button data-value="rc" class="on">RC</button><button data-value="box">구간 적분</button></div></div>
+          <label class="ctrl"><span>시간 상수 ÷ T <output id="ft-sh-p-out"></output></span><input type="range" id="ft-sh-p" min="-1.3" max="0.7" step="0.02" value="-0.5"></label>
+          <div class="btn-row"><button class="btn" id="ft-sh-best">가장 좋은 값</button><button class="btn" id="ft-sh-redo">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">한계 2E/N₀</span><span class="v" id="ft-sh-max">—</span></div>
+        <div class="stat"><span class="k">출력 SNR: 이론</span><span class="v" id="ft-sh-th">—</span></div>
+        <div class="stat"><span class="k">출력 SNR: 측정</span><span class="v" id="ft-sh-ms">—</span></div>
+        <div class="stat"><span class="k">손실</span><span class="v" id="ft-sh-loss">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '직사각형'과 'RC'에서 '가장 좋은 값'을 누르면 시간 상수가 약 0.8T, 손실이 약 0.89 dB가 됩니다(예제 16.1). ② '구간 적분'으로 바꾸고 길이를 T에 맞추면 손실이 0이 됩니다. 직사각형 펄스의 정합 필터가 바로 길이 T의 적분기이기 때문입니다. ③ '감쇠' 펄스에서는 구간 적분을 아무리 조절해도 0.9 dB쯤 손실이 남습니다. 모델: T를 100표본으로 나눈 이산 계산, 2E/N₀ = 16 dB. 측정은 같은 필터에 백색잡음 6만 표본을 넣어 잰 분산을 씁니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="correlator">
+    <h2>상관기와 펄스 압축</h2>
+    <p>시각 \(T\)에 정합 필터의 출력을 쓰면</p>
+    <div class="formula">$$y(T) = \int_0^T r(t)\,s(t)\,dt.$$
+      <div class="where">\(r(t)\)는 수신 파형. 받은 것과 보낸 것을 곱해 적분하는 장치를 <span class="term">상관기</span><span class="en">(correlator)</span>라 한다.</div></div>
+    <p>필터와 상관기는 시각 \(T\)에서 같은 값을 냅니다. 펄스가 언제 오는지 알면 상관기 하나로 충분하고, 언제 오는지 모르면 정합 필터가 편합니다. 정합 필터의 출력은 "지연을 조금씩 바꾼 상관기들의 답"을 시간 순서대로 늘어놓은 것이기 때문입니다. <a href="autocorrelation.html#delay">5장</a>의 지연 추정은 이미 정합 필터였습니다.</p>
+    <div class="problem"><strong>멀리 보면서 자세히 보기</strong>
+      <p>레이더가 멀리 있는 표적을 찾으려면 에너지 \(E\)가 커야 하고, 송신기의 첨두 전력은 정해져 있으니 펄스가 길어야 합니다. 그런데 긴 펄스는 가까이 붙은 두 표적의 메아리를 겹쳐 버립니다. 길이 \(T\)인 단순 펄스의 거리 분해능은 \(cT/2\)입니다. 멀리와 자세히를 함께 얻을 수는 없을까요?</p></div>
+    <p>정리 16.1이 실마리를 줍니다. SNR은 에너지만 따지므로 모양은 자유롭게 고를 수 있습니다. 정합 필터를 지난 신호는 펄스의 자기상관이고, 자기상관의 폭은 펄스의 길이가 아니라 <b>대역폭</b>의 역수로 정해집니다. 그러니 길이는 그대로 두고 대역폭만 넓히면 됩니다. 주파수를 \(T\) 동안 \(B\)만큼 쓸어 올리는 <span class="term">처프</span><span class="en">(chirp)</span>나 부호를 뒤집는 바커 부호가 그런 파형입니다. 긴 펄스가 필터를 나오며 폭 약 \(1/B\)로 눌리므로 이를 <span class="term">펄스 압축</span><span class="en">(pulse compression)</span>이라 하고, 압축비는 약 \(BT\)입니다.</p>
+    <div class="callout"><strong>예제 16.2 (펄스 압축)</strong> \(T = 10\) μs, \(B = 5\) MHz인 처프를 쓰는 레이더. (\(c = 3\times10^8\) m/s)
+      <ol>
+        <li>같은 길이의 단순 펄스라면 거리 분해능 \(cT/2 = 1500\) m.</li>
+        <li>압축 뒤의 폭은 \(1/B = 0.2\) μs, 분해능 \(c/(2B) = 30\) m. 압축비 \(BT = 50\).</li>
+        <li>0.2 μs짜리 단순 펄스로 같은 에너지를 내려면 첨두 전력이 50배(17 dB) 필요하다. 검출 성능은 에너지가 같으므로 둘이 같다.</li>
+      </ol></div>
+    <div class="sim" id="sim-ft-find">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>잡음에 묻힌 펄스 찾기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ft-stack">
+          <div><canvas id="ft-cv-fi-x"></canvas><span class="ft-cap"><span class="ft-b">수신 파형</span> (σ = 1)과 그 속에 숨은 <span class="ft-a">펄스</span></span></div>
+          <div><canvas id="ft-cv-fi-y"></canvas><span class="ft-cap"><span class="ft-a">정합 필터 출력</span>: 세로선 = 참 지연</span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>파형 (모두 104표본)</span><div class="seg" id="ft-fi-wave"><button data-value="rect" class="on">단순</button><button data-value="chirp">처프</button><button data-value="barker">바커 13</button></div></div>
+          <label class="ctrl"><span>2E/N₀ (dB) <output id="ft-fi-snr-out"></output></span><input type="range" id="ft-fi-snr" min="0" max="24" step="0.5" value="17"></label>
+          <label class="ctrl"><span>참 지연 (표본) <output id="ft-fi-d-out"></output></span><input type="range" id="ft-fi-d" min="20" max="480" step="1" value="290"></label>
+          <label class="check"><input type="checkbox" id="ft-fi-show" checked> 숨은 펄스 보이기</label>
+          <div class="btn-row"><button class="btn primary" id="ft-fi-redo">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">입력 SNR (표본당)</span><span class="v" id="ft-fi-in">—</span></div>
+        <div class="stat"><span class="k">출력 SNR: 이론 / 측정</span><span class="v" id="ft-fi-out">—</span></div>
+        <div class="stat"><span class="k">200번 중 찾은 비율</span><span class="v" id="ft-fi-ok">—</span></div>
+        <div class="stat"><span class="k">지연 오차 RMS</span><span class="v" id="ft-fi-rms">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 17 dB에서 '숨은 펄스 보이기'를 끄고 위 그림만 보세요. 펄스가 있는지 알기 어렵지만 아래에는 봉우리가 섭니다. ② 파형을 '처프'나 '바커 13'으로 바꾸면 출력 SNR은 그대로인데 봉우리가 좁아지고 지연 오차 RMS가 크게 줄어듭니다. ③ 2E/N₀를 10 dB 아래로 내리면 엉뚱한 곳의 잡음 봉우리가 이기기 시작합니다. 모델: 백색 가우시안 잡음 600표본. '찾았다'는 최댓값의 위치가 참 지연에서 8표본 안에 있다는 뜻이고, 오차는 찾은 경우만 셉니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="ber">
+    <h2>비트 오류율: 통신 수신기의 성적표</h2>
+    <p>디지털 수신기는 비트마다 같은 질문을 합니다. "0을 뜻하는 파형인가, 1을 뜻하는 파형인가?" 정합 필터(상관기) 출력은 파형 전체를 수 하나로 줄인 것이고, 백색 가우시안 잡음에서는 이 수 하나만 보아도 판정에 필요한 정보를 잃지 않습니다. 남은 일은 정규분포의 꼬리 계산입니다.</p>
+    <p>비트 하나의 에너지를 \(E_b\)라 합시다. 두 가지 파형 쌍이 대표적입니다. <span class="term">대척 신호</span><span class="en">(antipodal signals)</span>는 \(s_1 = -s_0\)이고(BPSK), 직교 신호는 \(\int s_0s_1\,dt = 0\)입니다(직교 FSK, 펄스 위치 변조).</p>
+    <div class="callout deep"><strong>정리 16.3 (이진 신호의 비트 오류율)</strong> 0과 1이 같은 확률로 오고, 비트 에너지가 \(E_b\)로 같으며, 잡음이 PSD \(N_0/2\)인 백색 가우시안이면, 정합 필터 뒤에서 가운데 문턱으로 판정할 때 오류 확률은
+      <div class="formula">$$P_b = Q\!\left(\frac{d}{2}\sqrt{\frac{2}{N_0}}\right),\qquad d^2 = \int(s_1 - s_0)^2dt.$$
+        <div class="where">대척 신호는 \(d = 2\sqrt{E_b}\)이므로 \(P_b = Q\big(\sqrt{2E_b/N_0}\big)\), 직교 신호는 \(d = \sqrt{2E_b}\)이므로 \(P_b = Q\big(\sqrt{E_b/N_0}\big)\).</div></div>
+      <p style="margin:8px 0 0"><b>증명.</b> 차이 파형 방향의 단위 에너지 파형 \(\varphi = (s_1 - s_0)/d\)와의 상관 \(Z = \int r\varphi\,dt\)만 본다. 두 가설에서 \(Z\)의 평균은 \(d\)만큼 떨어져 있고, 잡음 몫의 분산은 \(\frac{N_0}{2}\int\varphi^2 = \frac{N_0}{2}\)다. 문턱을 가운데 두면 잡음이 \(d/2\)를 넘어야 틀린다. 그 확률이 \(Q\big(\frac{d/2}{\sqrt{N_0/2}}\big)\)다. ∎</p></div>
+    <p>두 신호의 차이는 \(Q\) 안의 인자 2, 곧 3 dB입니다. 같은 오류율을 얻으려면 직교 신호가 두 배의 에너지를 써야 합니다. 그림으로 보면 \(+\sqrt{E_b}\)와 \(-\sqrt{E_b}\)의 거리는 \(2\sqrt{E_b}\)이지만, 직각을 이루는 두 벡터의 거리는 \(\sqrt{2E_b}\)입니다.</p>
+    <div class="callout"><strong>예제 16.3 (링크 계산에서 오류율까지)</strong> 수신 전력 −100 dBm, 비트율 1 Mbit/s, 수신기 잡음 지수 6 dB, 실온.
+      <ol>
+        <li>\(N_0 = -174 + 6 = -168\) dBm/Hz(<a href="noise.html#thermal">9장</a>).</li>
+        <li>\(E_b = \) 전력 ÷ 비트율: \(-100 - 60 = -160\) dBm/Hz. 따라서 \(E_b/N_0 = 8\) dB \(= 6.31\).</li>
+        <li>BPSK: \(P_b = Q(\sqrt{12.62}) = Q(3.55) = 1.9\times10^{-4}\). 직교 신호: \(Q(\sqrt{6.31}) = Q(2.51) = 6.0\times10^{-3}\).</li>
+        <li>BPSK로 \(10^{-5}\)을 얻으려면 \(E_b/N_0 = 9.6\) dB가 필요하다. 1.6 dB가 모자라므로 송신 전력을 약 1.44배로 올리거나 비트율을 그만큼 낮춘다.</li>
+      </ol></div>
+    <div class="sim" id="sim-ft-ber">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>오류율 곡선과 몬테카를로</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><div class="split">
+          <div><canvas id="ft-cv-be-h"></canvas><span class="cap">상관기 출력 ÷ σ: <span class="ft-b">비트 0</span> · <span class="ft-a">비트 1</span></span></div>
+          <div><canvas id="ft-cv-be-c"></canvas><span class="cap">P<sub>b</sub>: 선은 이론, <span class="ft-r">점은 측정</span></span></div>
+        </div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>신호 쌍</span><div class="seg" id="ft-be-kind"><button data-value="anti" class="on">대척 (BPSK)</button><button data-value="orth">직교</button></div></div>
+          <label class="ctrl"><span><span>E<sub>b</sub>/N₀ (dB)</span> <output id="ft-be-snr-out"></output></span><input type="range" id="ft-be-snr" min="0" max="12" step="0.5" value="4"></label>
+          <div class="btn-row"><button class="btn primary" id="ft-be-redo">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">P<sub>b</sub> 이론</span><span class="v" id="ft-be-th">—</span></div>
+        <div class="stat"><span class="k">P<sub>b</sub> 측정</span><span class="v" id="ft-be-ms">—</span></div>
+        <div class="stat"><span class="k">틀린 비트 / 4만</span><span class="v" id="ft-be-n">—</span></div>
+        <div class="stat"><span class="k">두 산의 거리 ÷ σ</span><span class="v" id="ft-be-d">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① E<sub>b</sub>/N₀를 0에서 8 dB로 올리면 두 산이 멀어지고 겹친 꼬리가 사라집니다. 오류율은 처음에는 천천히, 나중에는 가파르게 떨어집니다. ② '직교'로 바꾸면 곡선이 오른쪽으로 정확히 3 dB 밀립니다. ③ 9 dB가 넘으면 4만 비트에서 오류가 한두 개뿐이거나 없어 점이 이론선에서 벗어나거나 사라집니다. 낮은 오류율은 비트를 훨씬 많이 보내야 잴 수 있습니다. 모델: 비트마다 8표본 파형을 만들고 백색 가우시안 잡음을 더해 상관기를 돌린 결과입니다.</div>
+    </div>
+    <p>이 결과는 잡음이 가우시안일 때의 것입니다. 드물게 큰 임펄스가 섞이면 상관기는 더 이상 최적이 아니고, 큰 값을 잘라 내는 수신기가 이깁니다. <a href="non-gaussian.html#robust">17장</a>에서 다룹니다.</p>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="orthogonality">
+    <h2>평균제곱 오차와 직교 원리</h2>
+    <div class="problem"><strong>이번에는 모양을 모른다</strong>
+      <p>심전도, 음성, 진동 기록처럼 되살리려는 신호의 모양을 미리 알 수 없는 경우가 더 많습니다. 아는 것은 "느리게 변한다", "이 주파수대에 몰려 있다" 같은 통계뿐입니다. 정합할 견본이 없으니 기준부터 다시 정해야 합니다.</p></div>
+    <p>추정하려는 확률 변수를 \(S\), 손에 쥔 관측을 \(X_1, \dots, X_M\)이라 하고 선형 추정 \(\hat S = \sum_i w_iX_i\)를 씁시다. 기준은 평균제곱 오차<span class="en">(mean-square error, MSE)</span> \(J = E[(S - \hat S)^2]\)입니다. 모든 변수의 평균은 0이라 두겠습니다(아니면 먼저 뺍니다).</p>
+    <div class="callout deep"><strong>정리 16.4 (직교 원리)</strong> 가중치 \(w_i\)가 \(J\)를 최소로 할 필요충분조건은 오차 \(e = S - \hat S\)가 모든 관측과 직교하는 것이다.
+      <div class="formula">$$E[e\,X_i] = 0\quad (i = 1, \dots, M),\qquad J_{\min} = E[S^2] - E[\hat S^2] = E[e\,S].$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 직교 조건을 만족하는 추정을 \(\hat S\), 다른 아무 선형 추정을 \(\tilde S\)라 하자. \(S - \tilde S = e + (\hat S - \tilde S)\)이고 괄호는 관측들의 선형 결합이므로 \(e\)와 직교한다. 따라서 \(E[(S - \tilde S)^2] = E[e^2] + E[(\hat S - \tilde S)^2] \ge E[e^2]\). 거꾸로 어떤 \(X_i\)와 \(E[eX_i] \ne 0\)이면 \(\hat S\)에 \(X_i\)를 조금 더해 \(J\)를 더 줄일 수 있다. ∎</p></div>
+    <p>뜻은 "오차에 관측으로 설명할 수 있는 것이 남아 있다면 아직 덜 쓴 것"입니다. 기하로 보면 \(\hat S\)는 관측들이 만드는 평면에 내린 <b>수선의 발</b>이고, 상관이 내적의 구실을 합니다. <a href="random-vectors.html#lmmse">1장</a>의 선형 추정이 바로 이 그림이었습니다. 이 장의 나머지는 전부 이 한 줄의 응용입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 780 226" role="img" aria-label="신호 벡터 S를 관측이 만드는 평면에 투영하면 오차가 평면에 수직인 그림">
+        <rect x="8" y="8" width="764" height="210" rx="10" class="f-surface"/>
+        <path d="M60 180 L300 180 L390 110 L150 110 Z" class="f-acc-soft" style="stroke:var(--accent);stroke-width:1.2"/>
+        <defs><marker id="ft-m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text)"/></marker><marker id="ft-m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><marker id="ft-m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent-2)"/></marker></defs>
+        <line x1="120" y1="162" x2="280" y2="34" style="stroke:var(--text);stroke-width:2.4" marker-end="url(#ft-m1)"/>
+        <line x1="120" y1="162" x2="279" y2="142" style="stroke:var(--accent);stroke-width:2.6" marker-end="url(#ft-m2)"/>
+        <line x1="280" y1="142" x2="280" y2="42" style="stroke:var(--accent-2);stroke-width:2.4;stroke-dasharray:6 4" marker-end="url(#ft-m3)"/>
+        <path d="M268 143.500 V131 H280" fill="none" style="stroke:var(--text-dim)"/>
+        <text x="182" y="92" text-anchor="end" class="t" style="font-weight:700">S</text><text x="206" y="172" class="t-acc">Ŝ = Σ wᵢXᵢ</text><text x="290" y="92" class="t" style="fill:var(--accent-2);font-weight:700">e = S − Ŝ</text>
+        <text x="150" y="204" class="t-dim">관측 M개의 선형 결합이 만드는 평면</text>
+        <text x="440" y="56" class="t" style="font-weight:700">같은 그림의 세 가지 옷</text>
+        <text x="440" y="86" class="t-dim">위너 필터: 관측 = 모든 시각의 X(t)</text>
+        <text x="440" y="110" class="t-dim">FIR 위너: 관측 = 최근 M개의 표본</text>
+        <text x="440" y="134" class="t-dim">칼만 필터: 관측 = 처음부터 지금까지의 y</text>
+        <text x="440" y="168" class="t-acc">피타고라스: E[S²] = E[Ŝ²] + E[e²]</text>
+        <text x="440" y="192" class="t-dim">최선의 추정은 원래보다 늘 작다</text>
+      </svg>
+      <figcaption><b>그림 16-3.</b> 직교 원리. 확률 변수를 벡터로, E[XY]를 내적으로 보면 최소 평균제곱 추정은 정사영이다. 관측 평면을 넓히면(관측을 더 쓰면) 수선의 길이, 곧 오차는 줄거나 그대로다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 16.4 (관측 하나)</strong> \(X = S + N\), \(E[S^2] = \sigma_S^2\), \(E[N^2] = \sigma_N^2\), 무상관. \(\hat S = wX\).
+      <ol>
+        <li>직교 조건 \(E[(S - wX)X] = \sigma_S^2 - w(\sigma_S^2 + \sigma_N^2) = 0\)에서 \(w = \dfrac{\sigma_S^2}{\sigma_S^2 + \sigma_N^2}\).</li>
+        <li>\(J_{\min} = E[eS] = \sigma_S^2(1 - w) = \dfrac{\sigma_S^2\sigma_N^2}{\sigma_S^2 + \sigma_N^2}\).</li>
+        <li>\(\sigma_S^2 = 4\), \(\sigma_N^2 = 1\)이면 \(w = 0.8\), \(J_{\min} = 0.8\). 관측을 그대로 믿으면 오차가 1이다. 조금 줄여서 답하는 편이 평균적으로 낫다.</li>
+      </ol>
+      이 두 식이 주파수마다 되풀이된 것이 위너 필터이고, 시각마다 되풀이된 것이 칼만 필터다.</div>
+    <p>모든 변수가 결합 가우시안이면 조건부 평균 \(E[S\mid X_1,\dots,X_M]\)이 선형이므로(<a href="gaussian-vectors.html#conditional">2장</a>), 이렇게 찾은 선형 추정이 비선형까지 포함한 모든 추정 가운데 최선입니다. 가우시안이 아니면 더 나은 비선형 추정이 있을 수 있습니다.</p>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="wiener">
+    <h2>위너 필터: 주파수마다 믿을 만큼만 통과</h2>
+    <p>신호 \(S(t)\)와 잡음 \(N(t)\)가 WSS이고 서로 무상관이며 \(X(t) = S(t) + N(t)\)를 관측한다고 합시다. 녹음해 둔 자료를 처리하듯 과거와 미래의 관측을 모두 쓸 수 있다면 추정은 \(\hat S(t) = \int h(\tau)X(t-\tau)\,d\tau\)이고, 직교 원리는 "모든 \(\tau\)에 대해 \(E[(S(t) - \hat S(t))X(t-\tau)] = 0\)"입니다. 정리하면 \(R_{SX}(\tau) = (h * R_X)(\tau)\)가 되고, 푸리에 변환하면 컨볼루션이 곱으로 바뀝니다.</p>
+    <div class="callout deep"><strong>정리 16.5 (비인과 위너 필터)</strong> 위의 조건에서 평균제곱 오차가 최소인 선형 시불변 필터와 그 오차는
+      <div class="formula">$$H(f) = \frac{S_{SX}(f)}{S_X(f)} = \frac{S_S(f)}{S_S(f) + S_N(f)},\qquad J_{\min} = \int_{-\infty}^{\infty}\frac{S_S(f)\,S_N(f)}{S_S(f) + S_N(f)}\,df.$$
+        <div class="where">첫 등식은 일반적으로, 둘째 등식은 신호와 잡음이 무상관일 때 성립한다.</div></div>
+      <p style="margin:8px 0 0"><b>오차 식.</b> 오차의 PSD는 신호가 깎인 몫과 새어 든 잡음의 합 \(|1 - H|^2S_S + |H|^2S_N\)이다. \(H\)를 넣으면 \(\frac{S_N^2S_S + S_S^2S_N}{(S_S+S_N)^2} = \frac{S_SS_N}{S_S+S_N}\). 이 식은 주파수마다 \(H\)의 이차식이므로 주파수별로 최소화해도 같은 답이 나온다. ∎</p></div>
+    <p>식이 말하는 바는 상식과 같습니다. 신호가 잡음보다 훨씬 센 주파수에서는 \(H \approx 1\)로 통과시키고, 잡음이 훨씬 센 주파수에서는 \(H \approx 0\)으로 막고, 비슷하면 절반만 믿습니다. \(H\)가 실수이고 0 이상이므로 위상은 건드리지 않습니다. 대신 \(h(t)\)가 좌우 대칭이라 미래의 입력이 필요합니다(비인과).</p>
+    <div class="callout"><strong>예제 16.5 (지수 상관 신호 + 백색잡음)</strong> \(R_S(\tau) = Pe^{-a|\tau|}\), \(S_N = N_0/2\).
+      <ol>
+        <li>\(S_S(f) = \dfrac{2aP}{a^2 + (2\pi f)^2}\)이므로 \(H(f) = \dfrac{2aP/(N_0/2)}{b^2 + (2\pi f)^2}\), \(b = \sqrt{a^2 + 4aP/N_0}\).</li>
+        <li>임펄스 응답은 양쪽 지수 \(h(t) = \dfrac{2aP}{bN_0}e^{-b|t|}\). SNR이 좋을수록 \(b\)가 커져 창이 짧아진다. 믿을 만하면 조금만 평균하면 된다.</li>
+        <li>\(J_{\min} = \dfrac{aP}{b} = \dfrac{P}{\sqrt{1 + 4P/(aN_0)}}\).</li>
+        <li>\(P = 1\) V², \(a = 100\) s⁻¹, \(N_0/2 = 2.5\times10^{-3}\) V²/Hz이면 \(b = 300\) s⁻¹, \(J_{\min} = 1/3\) V². 적분을 수치로 계산해도 0.333이다.</li>
+      </ol></div>
+    <div class="sim" id="sim-ft-wiener">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>위너 이득 곡선과 파형 복원</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ft-stack">
+          <div><canvas id="ft-cv-wi-t"></canvas><span class="ft-cap">참 신호(회색) · 관측(점) · <span class="ft-a">위너</span> · <span class="ft-b">이상적 저역 통과</span></span></div>
+          <div class="split"><div><canvas id="ft-cv-wi-s"></canvas><span class="cap">PSD (dB): <span class="ft-g">신호</span> · <span class="ft-r">잡음</span></span></div><div><canvas id="ft-cv-wi-h"></canvas><span class="cap">이득 H(ν): <span class="ft-a">위너</span> · <span class="ft-b">저역 통과</span></span></div></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>신호 스펙트럼</span><div class="seg" id="ft-wi-kind"><button data-value="low" class="on">저주파형</button><button data-value="peak">봉우리형</button></div></div>
+          <label class="ctrl"><span><span>잡음 분산 σ²<sub>N</sub> (신호 = 1)</span> <output id="ft-wi-r-out"></output></span><input type="range" id="ft-wi-r" min="-1.5" max="1" step="0.05" value="0"></label>
+          <label class="ctrl"><span><span>저역 통과 차단 ν<sub>c</sub></span> <output id="ft-wi-c-out"></output></span><input type="range" id="ft-wi-c" min="0.005" max="0.5" step="0.005" value="0.05"></label>
+          <div class="btn-row"><button class="btn primary" id="ft-wi-redo">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">거르지 않은 오차</span><span class="v" id="ft-wi-raw">—</span></div>
+        <div class="stat"><span class="k">위너 MSE: 이론 / 측정</span><span class="v" id="ft-wi-w">—</span></div>
+        <div class="stat"><span class="k">저역 통과 MSE: 이론 / 측정</span><span class="v" id="ft-wi-l">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 차단 주파수를 이리저리 옮겨도 저역 통과의 오차는 위너보다 작아지지 않습니다. 좋은 차단점은 두 PSD 곡선이 만나는 곳 근처입니다. ② 잡음 분산을 줄이면 위너 이득이 넓은 대역에서 1로 붙고, 키우면 전체가 낮아집니다. 신호가 확실한 저주파만 남깁니다. ③ '봉우리형'에서는 저역 통과가 봉우리 아래의 잡음까지 들여보내지만 위너 이득은 봉우리만 골라 냅니다. 모델: 1024표본 주기 신호를 주파수 영역에서 처리, 측정 MSE는 40번 평균, PSD를 정확히 안다고 가정.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="wiener-hopf">
+    <h2>탭이 유한할 때: 위너–호프 방정식</h2>
+    <p>실시간 장치는 미래를 쓸 수 없고 과거도 무한히 저장하지 못합니다. 최근 \(M\)개의 표본만 쓰는 FIR 필터 \(\hat S[n] = \sum_{i=0}^{M-1}w_iX[n-i]\)로 줄여 봅시다. 직교 조건 \(M\)개가 그대로 연립 방정식이 됩니다.</p>
+    <div class="callout deep"><strong>정리 16.6 (위너–호프 방정식)</strong> \(\mathbf R_X\)를 성분 \(R_X[i-j]\)의 \(M\times M\) 행렬, \(\mathbf p\)를 성분 \(p_i = E[S[n]X[n-i]] = R_{SX}[i]\)의 벡터라 하면 최적 가중치와 오차는
+      <div class="formula">$$\mathbf R_X\mathbf w = \mathbf p,\qquad J_{\min} = R_S[0] - \mathbf p^{\mathsf T}\mathbf w.$$</div>
+      \(\mathbf R_X\)는 대각선마다 값이 같은 <span class="term">토플리츠 행렬</span>이고, 백색잡음이 섞여 있으면 양의 정부호라 해가 하나뿐이다.
+      <p style="margin:8px 0 0"><b>증명.</b> 정리 16.4에서 \(E\big[(S[n] - \sum_jw_jX[n-j])X[n-i]\big] = 0\)을 풀어 쓰면 \(\sum_jR_X[i-j]w_j = R_{SX}[i]\)이다. \(J_{\min} = E[eS]\)에 대입한다. ∎</p></div>
+    <p>같은 식이 여러 문제를 덮습니다. \(\mathbf p\)만 바꾸면 됩니다. 원하는 값이 \(S[n]\)이면 잡음 제거, \(X[n+1]\)이면 한 걸음 예측(음성 부호화의 선형 예측), 송신한 기호이면 등화기, 섞여 들어온 반향이면 반향 제거기입니다.</p>
+    <div class="callout"><strong>예제 16.6 (두 탭 필터)</strong> \(R_S[k] = 0.8^{|k|}\), 잡음 분산 0.5, \(M = 2\).
+      <ol>
+        <li>\(\mathbf R_X = \begin{bmatrix}1.5 &amp; 0.8\\0.8 &amp; 1.5\end{bmatrix}\), \(\mathbf p = \begin{bmatrix}1\\0.8\end{bmatrix}\). 행렬식 \(2.25 - 0.64 = 1.61\).</li>
+        <li>\(w_0 = (1.5 - 0.64)/1.61 = 0.534\), \(w_1 = (1.2 - 0.8)/1.61 = 0.248\).</li>
+        <li>\(J_{\min} = 1 - (0.534 + 0.8\times0.248) = 0.267\). 탭 하나면 \(1 - 1/1.5 = 0.333\), 네 개면 0.256, 무한히 써도 0.256이다. 상관이 짧으면 오래된 표본은 도움이 되지 않는다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="lms">
+    <h2>통계를 모를 때: LMS 한 걸음 맛보기</h2>
+    <p>위너–호프를 풀려면 \(\mathbf R_X\)와 \(\mathbf p\)를 알아야 합니다. 실제로는 모르거나 천천히 변합니다. <span class="term">LMS</span><span class="en">(least mean squares)</span> 알고리듬은 행렬을 추정하지 않고, 오차 곡면 \(J(\mathbf w)\)의 기울기를 표본 하나로 어림해 조금씩 내려갑니다.</p>
+    <div class="formula">$$e[n] = d[n] - \mathbf w_n^{\mathsf T}\mathbf x_n,\qquad \mathbf w_{n+1} = \mathbf w_n + \mu\,e[n]\,\mathbf x_n.$$
+      <div class="where">\(d[n]\)은 원하는 응답(훈련 신호), \(\mathbf x_n = (X[n],\dots,X[n-M+1])^{\mathsf T}\), \(\mu\)는 걸음 크기. \(-2e[n]\mathbf x_n\)이 \(e^2[n]\)의 기울기이고, 상수 2는 \(\mu\)에 넣었다.</div></div>
+    <p>걸음을 멈추는 조건은 평균적으로 \(E[e[n]\mathbf x_n] = \mathbf 0\), 다시 직교 원리입니다. \(\mu\)는 맞바꿈의 손잡이입니다. 크면 빨리 배우지만 최적점 둘레에서 계속 흔들려 오차가 \(J_{\min}\)보다 약 \(\frac{\mu}{2}M\,E[X^2]\)의 비율만큼 더 남고(\(\mu\)가 작을 때의 근사), 더 키우면 발산합니다. 가중치의 평균이 수렴할 조건은 \(0 \lt \mu \lt 2/\lambda_{\max}\)(\(\lambda_{\max}\)는 \(\mathbf R_X\)의 최대 고윳값)이고, 실무에서는 이보다 훨씬 작게 씁니다.</p>
+    <div class="sim" id="sim-ft-hopf">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>탭 수와 위너–호프, 그리고 LMS의 학습</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ft-stack">
+          <div class="split"><div><canvas id="ft-cv-ho-m"></canvas><span class="cap">MSE와 탭 수: <span class="ft-a">이론</span> · <span class="ft-r">측정</span></span></div><div><canvas id="ft-cv-ho-w"></canvas><span class="cap">탭 w<sub>i</sub>: <span class="ft-a">위너–호프</span> · <span class="ft-b">LMS 끝</span></span></div></div>
+          <div><canvas id="ft-cv-ho-l"></canvas><span class="ft-cap"><span class="ft-b">LMS 학습 곡선</span> (60번 평균) → <span class="ft-a">J<sub>min</sub></span></span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>탭 수 M <output id="ft-ho-m-out"></output></span><input type="range" id="ft-ho-m" min="1" max="16" step="1" value="8"></label>
+          <label class="ctrl"><span>잡음 분산 (신호 = 1) <output id="ft-ho-r-out"></output></span><input type="range" id="ft-ho-r" min="0.1" max="4" step="0.1" value="1"></label>
+          <label class="ctrl"><span>LMS 걸음 μ <output id="ft-ho-mu-out"></output></span><input type="range" id="ft-ho-mu" min="-3.3" max="-0.8" step="0.05" value="-2.3"></label>
+          <div class="btn-row"><button class="btn primary" id="ft-ho-redo">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">J<sub>min</sub>: 이론 / 측정</span><span class="v" id="ft-ho-j">—</span></div>
+        <div class="stat"><span class="k">과거를 모두 쓸 때</span><span class="v" id="ft-ho-inf">—</span></div>
+        <div class="stat"><span class="k">LMS 끝부분 MSE</span><span class="v" id="ft-ho-lms">—</span></div>
+        <div class="stat"><span class="k">안정 한계 2/λ<sub>max</sub></span><span class="v" id="ft-ho-lam">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 탭 수를 1에서 16까지 늘리면 오차가 처음 몇 개에서 크게 줄고 곧 점선(과거를 모두 쓸 때)에 붙습니다. ② μ를 0.0005로 낮추면 내려가는 데 수백 걸음이 걸립니다. 0.03쯤으로 올리면 금방 내려오지만 J<sub>min</sub>보다 높은 0.34 안팎에서 출렁입니다. ③ M = 16에서 μ를 끝까지 올리면 학습 곡선이 위로 달아납니다. 그보다 작은 0.04에서도 오차가 이미 큽니다. 2/λ<sub>max</sub>는 가중치의 <b>평균</b>이 수렴할 조건일 뿐이기 때문입니다. 모델: 신호는 φ = 0.95인 AR(1), 백색잡음을 더함. 측정 MSE는 2만 표본, LMS는 참 신호를 훈련 신호로 쓰고 훈련 쌍을 무작위 시각에서 뽑습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="kalman-scalar">
+    <h2>칼만 필터: 한 차원에서 예측과 수정</h2>
+    <div class="problem"><strong>측정이 하나씩 들어온다</strong>
+      <p>탱크의 수위를 1초마다 잽니다. 센서 오차의 표준편차는 2 cm이고, 수위 자체도 1초에 1 cm쯤 제멋대로 변합니다. 측정이 올 때마다 모든 기록을 다시 넣어 연립 방정식을 푸는 것은 낭비입니다. 지금까지의 결론을 요약해 두었다가 새 측정 하나로 고칠 수는 없을까요?</p></div>
+    <p>모형을 두 줄로 씁니다. 상태는 \(x_k = x_{k-1} + w_k\)(분산 \(Q\)), 측정은 \(y_k = x_k + v_k\)(분산 \(R\))입니다. 지금까지의 결론은 두 수, 추정값 \(\hat x_{k-1}\)과 그 오차의 분산 \(P_{k-1}\)로 충분합니다. 한 걸음은 두 단계입니다.</p>
+    <div class="callout deep"><strong>정리 16.7 (1차원 칼만 필터)</strong> 초기값, \(w_k\), \(v_k\)가 서로 독립인 가우시안이면 다음 재귀가 매 시각 평균제곱 오차가 가장 작은 추정을 준다.
+      <div class="formula">$$\begin{aligned}\text{예측:}\quad &amp;\hat x_k^- = \hat x_{k-1}, &amp;&amp; P_k^- = P_{k-1} + Q\\ \text{수정:}\quad &amp;K_k = \frac{P_k^-}{P_k^- + R}, &amp;&amp; \hat x_k = \hat x_k^- + K_k(y_k - \hat x_k^-),\quad P_k = (1 - K_k)P_k^-\end{aligned}$$</div>
+      <p style="margin:8px 0 0"><b>유도.</b> 예측 오차 \(x_k - \hat x_k^-\)는 옛 오차에 독립인 \(w_k\)를 더한 것이라 분산이 \(P_{k-1} + Q\)다. 이제 "분산 \(P_k^-\)인 사전 지식"과 "분산 \(R\)인 측정"이 하나씩 있다. 예제 16.4를 오차에 적용하면(\(\sigma_S^2 = P_k^-\), \(\sigma_N^2 = R\)) 가중치 \(K_k\)와 남은 분산 \(\frac{P_k^-R}{P_k^- + R} = (1 - K_k)P_k^-\)가 나온다. ∎</p></div>
+    <p>수정식은 <a href="gaussian-vectors.html#fusion">2장</a>의 두 센서 융합과 같습니다. \(1/P_k = 1/P_k^- + 1/R\), 즉 정밀도(분산의 역수)를 더합니다. <span class="term">칼만 이득</span><span class="en">(Kalman gain)</span> \(K_k\)는 0과 1 사이의 신뢰도 비율입니다. 예측이 불확실하면(\(P_k^- \gg R\)) 1에 가까워 측정을 따라가고, 센서가 나쁘면(\(R \gg P_k^-\)) 0에 가까워 예측을 지킵니다. 괄호 안 \(y_k - \hat x_k^-\)는 예측이 못 맞힌 몫이라 <span class="term">이노베이션</span><span class="en">(innovation)</span>이라 부릅니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 780 232" role="img" aria-label="예측 단계에서 분포가 퍼지고 수정 단계에서 측정과 합쳐 좁아지는 그림">
+        <rect x="8" y="8" width="764" height="216" rx="10" class="f-surface"/>
+        <defs><marker id="ft-m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text-dim)"/></marker></defs>
+        <g><line x1="28" y1="170" x2="206" y2="170" class="s-axis"/><text x="50" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">16</text><text x="95" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">20</text><text x="139" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">24</text><text x="184" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">28</text><path d="M28.0 169.1 L30.8 168.7 L33.6 168.1 L36.3 167.3 L39.1 166.3 L41.9 165.0 L44.7 163.3 L47.5 161.2 L50.3 158.7 L53.0 155.6 L55.8 151.9 L58.6 147.6 L61.4 142.8 L64.2 137.4 L66.9 131.6 L69.7 125.5 L72.5 119.2 L75.3 112.9 L78.1 106.8 L80.8 101.1 L83.6 96.1 L86.4 91.9 L89.2 88.8 L92.0 86.9 L94.8 86.2 L97.5 86.9 L100.3 88.8 L103.1 91.9 L105.9 96.1 L108.7 101.1 L111.4 106.8 L114.2 112.9 L117.0 119.2 L119.8 125.5 L122.6 131.6 L125.3 137.4 L128.1 142.8 L130.9 147.6 L133.7 151.9 L136.5 155.6 L139.3 158.7 L142.0 161.2 L144.8 163.3 L147.6 165.0 L150.4 166.3 L153.2 167.3 L155.9 168.1 L158.7 168.7 L161.5 169.1 L164.3 169.4 L167.1 169.6 L169.8 169.7 L172.6 169.8 L175.4 169.9 L178.2 169.9 L181.0 170.0 L183.8 170.0 L186.5 170.0 L189.3 170.0 L192.1 170.0 L194.9 170.0 L197.7 170.0 L200.4 170.0 L203.2 170.0 L206.0 170.0" fill="none" style="stroke:var(--accent);stroke-width:2.6"/><text x="117" y="34" text-anchor="middle" class="t" style="font-weight:700">지난 결론</text></g>
+        <g><line x1="276" y1="170" x2="454" y2="170" class="s-axis"/><text x="298" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">16</text><text x="343" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">20</text><text x="387" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">24</text><text x="432" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">28</text><path d="M276.0 169.1 L278.8 168.7 L281.6 168.1 L284.3 167.3 L287.1 166.3 L289.9 165.0 L292.7 163.3 L295.5 161.2 L298.3 158.7 L301.0 155.6 L303.8 151.9 L306.6 147.6 L309.4 142.8 L312.2 137.4 L314.9 131.6 L317.7 125.5 L320.5 119.2 L323.3 112.9 L326.1 106.8 L328.8 101.1 L331.6 96.1 L334.4 91.9 L337.2 88.8 L340.0 86.9 L342.8 86.2 L345.5 86.9 L348.3 88.8 L351.1 91.9 L353.9 96.1 L356.7 101.1 L359.4 106.8 L362.2 112.9 L365.0 119.2 L367.8 125.5 L370.6 131.6 L373.3 137.4 L376.1 142.8 L378.9 147.6 L381.7 151.9 L384.5 155.6 L387.3 158.7 L390.0 161.2 L392.8 163.3 L395.6 165.0 L398.4 166.3 L401.2 167.3 L403.9 168.1 L406.7 168.7 L409.5 169.1 L412.3 169.4 L415.1 169.6 L417.8 169.7 L420.6 169.8 L423.4 169.9 L426.2 169.9 L429.0 170.0 L431.8 170.0 L434.5 170.0 L437.3 170.0 L440.1 170.0 L442.9 170.0 L445.7 170.0 L448.4 170.0 L451.2 170.0 L454.0 170.0" fill="none" style="stroke:var(--text-faint);stroke-width:1.6;stroke-dasharray:5 4"/><path d="M276.0 168.0 L278.8 167.3 L281.6 166.4 L284.3 165.2 L287.1 163.8 L289.9 162.2 L292.7 160.1 L295.5 157.7 L298.3 154.9 L301.0 151.6 L303.8 148.0 L306.6 143.9 L309.4 139.5 L312.2 134.8 L314.9 129.9 L317.7 124.8 L320.5 119.8 L323.3 114.8 L326.1 110.2 L328.8 105.9 L331.6 102.2 L334.4 99.2 L337.2 96.9 L340.0 95.5 L342.8 95.1 L345.5 95.5 L348.3 96.9 L351.1 99.2 L353.9 102.2 L356.7 105.9 L359.4 110.2 L362.2 114.8 L365.0 119.8 L367.8 124.8 L370.6 129.9 L373.3 134.8 L376.1 139.5 L378.9 143.9 L381.7 148.0 L384.5 151.6 L387.3 154.9 L390.0 157.7 L392.8 160.1 L395.6 162.2 L398.4 163.8 L401.2 165.2 L403.9 166.4 L406.7 167.3 L409.5 168.0 L412.3 168.5 L415.1 168.9 L417.8 169.2 L420.6 169.4 L423.4 169.6 L426.2 169.7 L429.0 169.8 L431.8 169.9 L434.5 169.9 L437.3 169.9 L440.1 170.0 L442.9 170.0 L445.7 170.0 L448.4 170.0 L451.2 170.0 L454.0 170.0" fill="none" style="stroke:var(--accent);stroke-width:2.6"/><text x="365" y="34" text-anchor="middle" class="t" style="font-weight:700">예측</text></g>
+        <g><line x1="526" y1="170" x2="752" y2="170" class="s-axis"/><text x="554" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">16</text><text x="611" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">20</text><text x="667" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">24</text><text x="724" y="186" text-anchor="middle" class="t-mono" style="font-size:11px">28</text><path d="M526.0 168.0 L529.5 167.3 L533.1 166.4 L536.6 165.2 L540.1 163.8 L543.7 162.2 L547.2 160.1 L550.7 157.7 L554.3 154.9 L557.8 151.6 L561.3 148.0 L564.8 143.9 L568.4 139.5 L571.9 134.8 L575.4 129.9 L579.0 124.8 L582.5 119.8 L586.0 114.8 L589.6 110.2 L593.1 105.9 L596.6 102.2 L600.2 99.2 L603.7 96.9 L607.2 95.5 L610.8 95.1 L614.3 95.5 L617.8 96.9 L621.3 99.2 L624.9 102.2 L628.4 105.9 L631.9 110.2 L635.5 114.8 L639.0 119.8 L642.5 124.8 L646.1 129.9 L649.6 134.8 L653.1 139.5 L656.7 143.9 L660.2 148.0 L663.7 151.6 L667.3 154.9 L670.8 157.7 L674.3 160.1 L677.8 162.2 L681.4 163.8 L684.9 165.2 L688.4 166.4 L692.0 167.3 L695.5 168.0 L699.0 168.5 L702.6 168.9 L706.1 169.2 L709.6 169.4 L713.2 169.6 L716.7 169.7 L720.2 169.8 L723.8 169.9 L727.3 169.9 L730.8 169.9 L734.3 170.0 L737.9 170.0 L741.4 170.0 L744.9 170.0 L748.5 170.0 L752.0 170.0" fill="none" style="stroke:var(--text-faint);stroke-width:1.6;stroke-dasharray:5 4"/><path d="M526.0 170.0 L529.5 170.0 L533.1 170.0 L536.6 170.0 L540.1 170.0 L543.7 170.0 L547.2 169.9 L550.7 169.9 L554.3 169.8 L557.8 169.7 L561.3 169.6 L564.8 169.4 L568.4 169.1 L571.9 168.7 L575.4 168.1 L579.0 167.3 L582.5 166.3 L586.0 165.0 L589.6 163.3 L593.1 161.2 L596.6 158.7 L600.2 155.6 L603.7 151.9 L607.2 147.6 L610.8 142.8 L614.3 137.4 L617.8 131.6 L621.3 125.5 L624.9 119.2 L628.4 112.9 L631.9 106.8 L635.5 101.1 L639.0 96.1 L642.5 91.9 L646.1 88.8 L649.6 86.9 L653.1 86.2 L656.7 86.9 L660.2 88.8 L663.7 91.9 L667.3 96.1 L670.8 101.1 L674.3 106.8 L677.8 112.9 L681.4 119.2 L684.9 125.5 L688.4 131.6 L692.0 137.4 L695.5 142.8 L699.0 147.6 L702.6 151.9 L706.1 155.6 L709.6 158.7 L713.2 161.2 L716.7 163.3 L720.2 165.0 L723.8 166.3 L727.3 167.3 L730.8 168.1 L734.3 168.7 L737.9 169.1 L741.4 169.4 L744.9 169.6 L748.5 169.7 L752.0 169.8" fill="none" style="stroke:var(--accent-2);stroke-width:2.2;stroke-dasharray:6 4"/><path d="M526.0 170.0 L529.5 170.0 L533.1 170.0 L536.6 170.0 L540.1 170.0 L543.7 170.0 L547.2 170.0 L550.7 170.0 L554.3 169.9 L557.8 169.8 L561.3 169.7 L564.8 169.5 L568.4 169.2 L571.9 168.6 L575.4 167.7 L579.0 166.4 L582.5 164.5 L586.0 161.9 L589.6 158.2 L593.1 153.4 L596.6 147.3 L600.2 139.8 L603.7 130.9 L607.2 120.8 L610.8 109.8 L614.3 98.4 L617.8 87.3 L621.3 77.0 L624.9 68.3 L628.4 61.9 L631.9 58.3 L635.5 57.8 L639.0 60.4 L642.5 65.9 L646.1 73.9 L649.6 83.7 L653.1 94.7 L656.7 106.1 L660.2 117.2 L663.7 127.7 L667.3 137.0 L670.8 145.0 L674.3 151.5 L677.8 156.8 L681.4 160.8 L684.9 163.7 L688.4 165.9 L692.0 167.4 L695.5 168.4 L699.0 169.0 L702.6 169.4 L706.1 169.7 L709.6 169.8 L713.2 169.9 L716.7 169.9 L720.2 170.0 L723.8 170.0 L727.3 170.0 L730.8 170.0 L734.3 170.0 L737.9 170.0 L741.4 170.0 L744.9 170.0 L748.5 170.0 L752.0 170.0" fill="none" style="stroke:var(--accent);stroke-width:2.6"/><text x="639" y="34" text-anchor="middle" class="t" style="font-weight:700">수정</text></g>
+        <path d="M212 100 H262" style="stroke:var(--text-dim);stroke-width:2" marker-end="url(#ft-m4)"/><text x="237" y="90" text-anchor="middle" class="t-dim">+ Q</text>
+        <path d="M462 100 H512" style="stroke:var(--text-dim);stroke-width:2" marker-end="url(#ft-m4)"/><text x="487" y="90" text-anchor="middle" class="t-dim">측정 y</text>
+        <path d="M640 194 V210 H120 V194" fill="none" style="stroke:var(--text-faint);stroke-width:1.6;stroke-dasharray:5 4" marker-end="url(#ft-m4)"/><rect x="332" y="200" width="116" height="20" class="f-surface"/><text x="390" y="214" text-anchor="middle" class="t-dim">k를 하나 올려 반복</text>
+      </svg>
+      <figcaption><b>그림 16-4.</b> 칼만 필터 한 걸음(예제 16.7의 숫자). 왼쪽: 지난 결론 N(20, 4). 가운데: 시간이 흐르면 불확실성이 Q만큼 늘어 N(20, 5). 오른쪽: 측정 23(점선, 분산 4)과 정밀도로 가중 평균하면 N(21.67, 2.22). 합친 분포는 둘 중 어느 것보다 좁다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 16.7 (수위 두 번 재기)</strong> \(Q = 1\), \(R = 4\) cm², 처음 결론은 \(\hat x_0 = 20\), \(P_0 = 4\). 측정 \(y_1 = 23\), \(y_2 = 22\).
+      <ol>
+        <li>\(k = 1\): \(P_1^- = 5\), \(K_1 = 5/9 = 0.556\), \(\hat x_1 = 20 + 0.556\times3 = 21.67\), \(P_1 = 2.22\).</li>
+        <li>\(k = 2\): \(P_2^- = 3.22\), \(K_2 = 0.446\), \(\hat x_2 = 21.67 + 0.446\times0.33 = 21.82\), \(P_2 = 1.78\).</li>
+        <li>계속하면 이득이 멈춘다. \(P = \dfrac{P^-R}{P^-+R}\), \(P^- = P + Q\)를 풀면 \(P^- = \dfrac{Q + \sqrt{Q^2 + 4QR}}{2} = \dfrac{1 + \sqrt{17}}{2} = 2.56\), \(K_\infty = 0.390\), \(P = 1.56\). 표준편차가 센서의 2 cm에서 1.25 cm로 줄었다.</li>
+        <li>\(K_k\)와 \(P_k\)는 측정값과 상관없이 미리 계산할 수 있다. 가우시안의 조건부 분산이 관측값에 달려 있지 않기 때문이다.</li>
+      </ol></div>
+    <div class="sim" id="sim-ft-k1">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>1차원 칼만: Q와 R이 정하는 믿음</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ft-stack">
+          <div><canvas id="ft-cv-k1-t"></canvas><span class="ft-cap">참값(회색) · 측정(점) · <span class="ft-a">추정과 ±2√P 띠</span></span></div>
+          <div class="split"><div><canvas id="ft-cv-k1-k"></canvas><span class="cap"><span class="ft-a">이득 K<sub>k</sub></span> → K<sub>∞</sub></span></div><div><canvas id="ft-cv-k1-j"></canvas><span class="cap">필터가 믿는 Q와 실제 MSE</span></div></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>필터가 믿는 Q (참값 0.04) <output id="ft-k1-q-out"></output></span><input type="range" id="ft-k1-q" min="-4" max="1" step="0.05" value="-1.4"></label>
+          <label class="ctrl"><span>센서 잡음 R <output id="ft-k1-r-out"></output></span><input type="range" id="ft-k1-r" min="0.1" max="4" step="0.1" value="1"></label>
+          <div class="btn-row"><button class="btn" id="ft-k1-true">Q를 참값으로</button><button class="btn primary" id="ft-k1-redo">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">이득 K∞</span><span class="v" id="ft-k1-K">—</span></div>
+        <div class="stat"><span class="k">실제 MSE: 이론 / 측정</span><span class="v" id="ft-k1-ms">—</span></div>
+        <div class="stat"><span class="k">필터가 보고하는 P</span><span class="v" id="ft-k1-p">—</span></div>
+        <div class="stat"><span class="k">띠 안에 든 참값</span><span class="v" id="ft-k1-in">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① Q가 참값이면 실제 MSE와 보고하는 P가 일치하고 참값의 약 95%가 띠 안에 있습니다. ② Q를 0.0001까지 내리면 이득이 거의 0이 되어 추정이 측정을 무시하고 뒤처집니다. 띠는 아주 좁은데 참값은 대부분 띠 밖에 있습니다. 가장 위험한 고장입니다. ③ Q를 10까지 올리면 K가 1에 가까워져 추정이 측정을 그대로 베낍니다. 모델: 참 상태는 Q = 0.04인 랜덤 워크, 필터는 R을 정확히 안다. 측정 MSE와 띠 비율은 6000걸음에서 앞 200걸음을 뺀 값.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 10 -->
+  <section id="kalman">
+    <h2>벡터 칼만: 위치만 재고 속도까지 알기</h2>
+    <p>표적의 위치만 재지만 속도도 알고 싶습니다. 상태를 벡터로 묶으면 됩니다. 간격 \(\Delta\)마다 재는 등속 모형은</p>
+    <div class="formula">$$\mathbf x_k = \begin{bmatrix}p_k\\v_k\end{bmatrix} = \begin{bmatrix}1 &amp; \Delta\\0 &amp; 1\end{bmatrix}\mathbf x_{k-1} + \mathbf w_k,\qquad y_k = \begin{bmatrix}1 &amp; 0\end{bmatrix}\mathbf x_k + v_k,\qquad \mathbf Q = \sigma_a^2\begin{bmatrix}\Delta^4/4 &amp; \Delta^3/2\\ \Delta^3/2 &amp; \Delta^2\end{bmatrix}.$$
+      <div class="where">\(\mathbf Q\)는 "간격마다 표준편차 \(\sigma_a\)인 임의의 가속도가 걸린다"는 뜻이다. 조종사가 얼마나 거칠게 방향을 트는지를 이 수 하나에 담는다.</div></div>
+    <div class="callout deep"><strong>정리 16.8 (칼만 필터)</strong> \(\mathbf x_k = \mathbf A\mathbf x_{k-1} + \mathbf w_k\), \(\mathbf y_k = \mathbf C\mathbf x_k + \mathbf v_k\)에서 \(\mathbf w_k \sim N(\mathbf 0, \mathbf Q)\), \(\mathbf v_k \sim N(\mathbf 0, \mathbf R)\)이 시각마다 독립이면 최소 평균제곱 추정은
+      <div class="formula">$$\begin{aligned}\hat{\mathbf x}_k^- &amp;= \mathbf A\hat{\mathbf x}_{k-1}, &amp; \mathbf P_k^- &amp;= \mathbf A\mathbf P_{k-1}\mathbf A^{\mathsf T} + \mathbf Q,\\ \mathbf K_k &amp;= \mathbf P_k^-\mathbf C^{\mathsf T}(\mathbf C\mathbf P_k^-\mathbf C^{\mathsf T} + \mathbf R)^{-1}, &amp;&amp;\\ \hat{\mathbf x}_k &amp;= \hat{\mathbf x}_k^- + \mathbf K_k(\mathbf y_k - \mathbf C\hat{\mathbf x}_k^-), &amp; \mathbf P_k &amp;= (\mathbf I - \mathbf K_k\mathbf C)\mathbf P_k^-.\end{aligned}$$</div>
+      <p style="margin:8px 0 0"><b>아이디어.</b> 예측은 선형 변환의 공분산 \(\mathbf A\boldsymbol\Sigma\mathbf A^{\mathsf T}\)(1장)에 독립 잡음을 더한 것이다. 수정은 \((\mathbf x_k, \mathbf y_k)\)가 결합 가우시안이므로 조건부 평균과 슈어 보수(<a href="gaussian-vectors.html#conditional">2장</a>)를 그대로 쓴 것이다: \(\mathbf K_k = \boldsymbol\Sigma_{xy}\boldsymbol\Sigma_{yy}^{-1}\). 가우시안이 아니어도 평균과 공분산만 맞으면 선형 추정 가운데 최선이다. ∎</p></div>
+    <div class="callout"><strong>예제 16.8 (속도는 어떻게 알게 되나)</strong> \(\Delta = 1\) s, \(\mathbf Q \approx \mathbf 0\), \(R = 9\) m². 처음에는 \(\hat{\mathbf x}_0 = (0, 10)^{\mathsf T}\), \(\mathbf P_0 = \operatorname{diag}(100, 25)\)이고 1초 뒤 위치를 재니 12 m였다.
+      <ol>
+        <li>예측: \(\hat{\mathbf x}_1^- = (10, 10)^{\mathsf T}\), \(\mathbf P_1^- = \begin{bmatrix}125 &amp; 25\\25 &amp; 25\end{bmatrix}\). 처음에 없던 <b>위치–속도 공분산</b> 25가 생겼다. 속도가 빨랐다면 더 멀리 갔을 것이기 때문이다.</li>
+        <li>이득: \(\mathbf K_1 = \frac{1}{125 + 9}\begin{bmatrix}125\\25\end{bmatrix} = \begin{bmatrix}0.933\\0.187\end{bmatrix}\).</li>
+        <li>이노베이션 \(12 - 10 = 2\) m로 고치면 \(\hat{\mathbf x}_1 = (11.87,\ 10.37)^{\mathsf T}\). 위치만 쟀는데 속도도 0.37 m/s 올랐다. 속도 분산은 25에서 20.3으로 줄었다. 재지 않은 상태를 고쳐 주는 통로가 공분산의 비대각 성분이다.</li>
+      </ol></div>
+    <div class="sim" id="sim-ft-track">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>2차원 표적 추적: 경로를 직접 그려 보기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ft-stack">
+          <div><canvas id="ft-cv-tr"></canvas><span class="ft-cap">참 경로(회색) · 측정(점) · <span class="ft-a">추정</span> · <span class="ft-b">2σ 원</span></span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>경로 (또는 화면에 그리기)</span><select id="ft-tr-path"><option value="turn">직진하다 급회전</option><option value="circle">원</option><option value="s">S자</option><option value="line">직선</option></select></label>
+          <label class="ctrl"><span><span>측정 오차 σ<sub>v</sub></span> <output id="ft-tr-r-out"></output></span><input type="range" id="ft-tr-r" min="0.5" max="8" step="0.5" value="3"></label>
+          <label class="ctrl"><span><span>가정한 가속도 σ<sub>a</sub></span> <output id="ft-tr-a-out"></output></span><input type="range" id="ft-tr-a" min="-3" max="0.5" step="0.05" value="-1"></label>
+          <label class="ctrl"><span>시각 k <output id="ft-tr-k-out"></output></span><input type="range" id="ft-tr-k" min="1" max="140" step="1" value="140"></label>
+          <label class="check"><input type="checkbox" id="ft-tr-gap"> 측정 끊김 (k = 60–75)</label>
+          <div class="btn-row"><button class="btn primary" id="ft-tr-play">▶ 재생</button><button class="btn" id="ft-tr-redo">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">측정 위치 오차 RMS</span><span class="v" id="ft-tr-e0">—</span></div>
+        <div class="stat"><span class="k">필터 위치 오차 RMS</span><span class="v" id="ft-tr-e1">—</span></div>
+        <div class="stat"><span class="k">필터가 보고하는 값</span><span class="v" id="ft-tr-p">—</span></div>
+        <div class="stat"><span class="k">위치 이득 K₁ (끝)</span><span class="v" id="ft-tr-g">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '직선'에서 σ<sub>a</sub>를 최소로 낮추면 오차가 측정보다 훨씬 작아집니다. 같은 설정으로 '직진하다 급회전'을 고르면 추정이 모퉁이를 크게 지나칩니다. ② σ<sub>a</sub>를 최대로 올리면 모퉁이는 따라가지만 추정이 측정만큼 지저분해집니다. ③ '측정 끊김'을 켜고 k를 60에서 75까지 밀면 원이 점점 커지다가 측정이 돌아오는 순간 줄어듭니다. 모델: 두 축을 독립인 등속 모형으로 추적, 간격 1, 140걸음. 그린 경로는 일정한 속력으로 다시 나눕니다.</div>
+    </div>
+    <p>레이더 추적, 위성 항법, 드론의 자세 추정이 모두 이 틀입니다. 상태 방정식이나 측정식이 비선형이면 그때그때 추정값 둘레에서 선형화하는 확장 칼만 필터를 씁니다. 아폴로 항법에 쓰인 것도 이 방식입니다.</p>
+  </section>
+
+  <!-- =============================================================== 11 -->
+  <section id="compare">
+    <h2>칼만과 위너는 어떤 사이인가, 모형이 틀리면</h2>
+    <p>모형이 시간에 따라 변하지 않으면 칼만 이득은 상수 \(K_\infty\)로 수렴합니다. 그 뒤의 칼만 필터는 계수가 고정된 재귀 필터, 곧 LTI 시스템입니다. 과거의 관측만 쓰는 LTI 가운데 평균제곱 오차가 최소인 것은 <b>인과 위너 필터</b>이므로 둘은 같아야 합니다.</p>
+    <div class="callout deep"><strong>정리 16.9 (정상 상태의 칼만 = 인과 위너)</strong> \(S[n] = \varphi S[n-1] + W[n]\)(\(|\varphi| \lt 1\), 분산 1), \(X = S + N\)(백색, 분산 \(r\))일 때 정상 상태 칼만 필터는
+      <div class="formula">$$\hat S[n] = \beta\hat S[n-1] + K_\infty X[n],\qquad \beta = \varphi(1 - K_\infty)$$</div>
+      이고 가중치는 과거로 갈수록 \(K_\infty\beta^i\)로 줄어든다. 미래까지 쓰는 비인과 위너 필터의 가중치는 같은 \(\beta\)의 양쪽 지수 \(h_0\beta^{|i|}\)이며, 두 필터의 평균제곱 오차는 각각 \(rK_\infty\)와 \(rh_0\)이다.
+      <p style="margin:8px 0 0"><b>아이디어.</b> 첫 식은 수정식에 예측식을 넣어 정리한 것이다. 양쪽 지수는 \(H = S_S/(S_S + r)\)의 분모를 \((1 - \beta e^{-j2\pi\nu})(1 - \beta e^{j2\pi\nu})\) 꼴로 인수분해하면 나오고, 그 근 \(\beta\)가 칼만의 것과 일치한다. 인과 쪽은 인수 하나만 쓴 셈이다. ∎</p></div>
+    <div class="callout"><strong>예제 16.9 (미래를 볼 수 있는 값)</strong> \(\varphi = 0.95\), 신호 분산 1, 잡음 분산 1.
+      <ol>
+        <li>리카티 재귀를 돌리면 \(K_\infty = 0.238\), \(\beta = 0.95\times0.762 = 0.724\). 칼만의 MSE는 0.238.</li>
+        <li>비인과 위너는 \(h_0 = 0.156\), MSE 0.156. 미래를 기다려 주면 오차가 34% 더 준다.</li>
+        <li>연속 시간인 예제 16.5의 숫자에서는 인과 필터의 오차가 \(\frac{N_0}{2}(b - a) = 0.5\), 비인과가 \(1/3\)이었다.</li>
+        <li>그래서 실시간 추적에는 칼만을, 녹화해 둔 자료에는 앞뒤로 한 번씩 도는 <span class="term">칼만 평활기</span><span class="en">(smoother)</span>를 쓴다. 평활기가 유한한 자료에서 비인과 위너의 구실을 한다.</li>
+      </ol></div>
+    <div class="sim" id="sim-ft-compare">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>한 신호, 세 필터: 가중치와 오차</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ft-stack">
+          <div><canvas id="ft-cv-co-t"></canvas><span class="ft-cap">참 신호(회색) · 관측(점) · <span class="ft-b">칼만</span> · <span class="ft-a">비인과 위너</span></span></div>
+          <div class="split"><div><canvas id="ft-cv-co-w"></canvas><span class="cap">가중치 (음수 = 미래 표본)</span></div><div><canvas id="ft-cv-co-j"></canvas><span class="cap">MSE와 잡음 분산: <span class="ft-g">이동 평균</span></span></div></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>신호의 상관 φ <output id="ft-co-p-out"></output></span><input type="range" id="ft-co-p" min="0.5" max="0.99" step="0.01" value="0.95"></label>
+          <label class="ctrl"><span>잡음 분산 r <output id="ft-co-r-out"></output></span><input type="range" id="ft-co-r" min="-1.3" max="1" step="0.05" value="0"></label>
+          <label class="ctrl"><span>이동 평균 길이 (가운데 맞춤) <output id="ft-co-l-out"></output></span><input type="range" id="ft-co-l" min="1" max="31" step="2" value="7"></label>
+          <div class="btn-row"><button class="btn primary" id="ft-co-redo">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">칼만: 이론 / 측정</span><span class="v" id="ft-co-k">—</span></div>
+        <div class="stat"><span class="k">비인과 위너</span><span class="v" id="ft-co-w">—</span></div>
+        <div class="stat"><span class="k">이동 평균</span><span class="v" id="ft-co-m">—</span></div>
+        <div class="stat"><span class="k">K∞, β</span><span class="v" id="ft-co-b">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① φ = 0.95, r = 1에서 칼만 0.238, 비인과 위너 0.156이 나옵니다(예제 16.9). 위 그림에서 칼만 곡선이 참 신호보다 조금 늦게 따라가는 것이 보입니다. ② 이동 평균의 길이를 11로 맞추면 0.183으로 비인과 위너에 꽤 가까워지지만 넘어서지는 못합니다. ③ r을 줄이면 세 필터의 가중치가 모두 현재 표본으로 몰립니다. 모델: AR(1) + 백색잡음, 측정 MSE는 8000표본, 비인과 가중치는 ±80표본에서 자릅니다.</div>
+    </div>
+    <p>모형이 틀렸는지는 이노베이션으로 확인합니다. 모형이 맞으면 이노베이션은 평균 0의 백색 수열이고 분산은 \(P^- + R\)입니다. 새 측정에 남은 "예측 가능한 몫"이 없어야 하기 때문입니다. 현장에서는 다음 증상을 봅니다.</p>
+    <ul>
+      <li><b>이노베이션의 부호가 오래 유지된다</b>: 추정이 뒤처지고 있다. \(Q\)가 너무 작거나 운동 모형에 빠진 항(가속도, 편향)이 있다.</li>
+      <li><b>이노베이션이 매번 부호를 바꾼다</b>: 측정에 너무 휘둘린다. \(Q\)가 크거나 \(R\)이 작다.</li>
+      <li><b>이노베이션이 \(\sqrt{P^- + R}\)의 몇 배로 튄다</b>: 측정이 이상값이거나 모형이 갑자기 바뀌었다. 흔히 3–4배를 넘는 측정은 버리는 문을 둔다.</li>
+    </ul>
+    <p>\(Q\)를 0에 가깝게 두면 필터는 자신의 예측을 지나치게 믿고 새 측정에 귀를 닫습니다. 보고하는 분산은 아주 작은데 실제 오차는 큰 상태, 곧 필터의 발산입니다. 확신이 없으면 \(Q\)를 조금 넉넉히 두는 편이 안전합니다. 앞의 시뮬레이터에서 실제 MSE 곡선이 참값의 왼쪽에서 더 가파르게 오르는 것을 확인해 보세요.</p>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <div class="callout"><strong>GPS 수신기 안의 세 필터</strong> 위성 신호는 수신기의 열잡음보다 약하지만, 위성마다 정해진 부호를 알고 있으므로 상관기로 1 ms 이상 쌓아 도착 시각을 찾습니다(정합 필터). 찾은 시각은 되먹임 고리가 따라가며 갱신하고, 여러 위성까지의 거리와 관성 센서를 칼만 필터가 묶어 위치와 속도를 냅니다. 건물 사이에서 위성이 몇 초 끊겨도 위치 점이 계속 움직이는 까닭이 "예측 단계"입니다.</div>
+    <div class="uses">
+      <a href="autocorrelation.html#delay"><small>5장 · 교차상관</small>지연 추정<br><span>상관의 봉우리로 거리를 재는 일이 정합 필터다.</span></a>
+      <a href="lti-response.html#identification"><small>8장 · 시스템 식별</small>H = S_YX / S_X<br><span>위너 필터 식과 같은 꼴. 입력으로 출력을 가장 잘 맞히는 필터다.</span></a>
+      <a href="gaussian-process.html#regression"><small>10장 · 조건부 과정</small>관측 사이 채우기<br><span>OU 과정의 회귀를 시간 순서로 푼 것이 칼만 필터다.</span></a>
+      <a href="martingale.html#sprt"><small>15장 · 순차 검정</small>펄스가 있나 없나<br><span>관측을 쌓다가 확신이 서면 멈추는 검출기.</span></a>
+      <a href="nonstationary.html#tracking"><small>18장 · 적응 추적</small>통계가 변할 때<br><span>칼만 이득을 고정한 것이 지수 가중 평균이다.</span></a>
+      <a href="../../linear/chapters/orthogonality.html"><small>LINEARBOOK</small>직교 투영과 최소제곱<br><span>직교 원리의 유한 차원 판. 정규 방정식이 위너–호프다.</span></a>
+      <a href="https://computing.euiyun.com/ai/chapters/training.html"><small>AIBOOK</small>경사 하강과 학습률<br><span>LMS는 확률적 경사 하강의 가장 단순한 꼴이다.</span></a>
+      <a href="https://semi.euiyun.com/analog/chapters/noise.html"><small>ANALOGBOOK</small>회로 잡음<br><span>N₀가 어디서 오는지, 증폭기의 잡음은 어떻게 줄이는지.</span></a>
+    </div>
+  </section>
+
+  <!-- =============================================================== summary -->
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>정합 필터 \(h(t) = s(T-t)\)는 백색잡음에서 시각 \(T\)의 출력 SNR을 최대 \(2E/N_0\)로 만든다. 펄스의 모양이 아니라 에너지가 정한다. 유색 잡음에서는 먼저 백색화한다.</li>
+      <li>정합 필터는 시각 \(T\)에서 상관기와 같다. 긴 처프를 쓰면 에너지는 길이가, 분해능은 대역폭이 정하므로 둘을 따로 고를 수 있다.</li>
+      <li>비트 오류율은 두 파형의 거리로 정해진다: 대척 \(Q(\sqrt{2E_b/N_0})\), 직교 \(Q(\sqrt{E_b/N_0})\). 차이는 3 dB다.</li>
+      <li>직교 원리: 최선의 선형 추정에서 오차는 쓴 관측 모두와 직교한다. \(J_{\min} = E[S^2] - E[\hat S^2]\).</li>
+      <li>비인과 위너 필터 \(H = S_S/(S_S+S_N)\)는 주파수마다 SNR만큼 믿는다. 탭이 유한하면 \(\mathbf R_X\mathbf w = \mathbf p\)를 풀고, 통계를 모르면 LMS로 따라간다.</li>
+      <li>칼만 필터는 예측(\(P^- = P + Q\))과 수정(\(K = P^-/(P^-+R)\))의 반복이다. 이득은 예측과 측정의 신뢰도 비율이고, 상태의 공분산 덕분에 재지 않은 변수까지 고친다.</li>
+      <li>정상 상태의 칼만 필터는 인과 위너 필터다. \(Q\)를 너무 작게 두면 필터가 자기 예측만 믿고 발산한다. 이노베이션이 백색인지 늘 확인한다.</li>
+    </ol>
+  </section>
+
+  <!-- =============================================================== quiz -->
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. 백색잡음 속에서 진폭 1 V, 길이 4 μs인 펄스와 진폭 2 V, 길이 1 μs인 펄스를 각각의 정합 필터로 찾는다. 최대 출력 SNR은?</p><div class="opts">
+        <button class="opt">진폭이 큰 둘째가 6 dB 높다</button>
+        <button class="opt">긴 첫째가 6 dB 높다</button>
+        <button class="opt" data-correct>둘이 같다</button>
+        <button class="opt">필터의 이득에 따라 다르다</button>
+      </div><div class="quiz-exp">최대 SNR은 \(2E/N_0\)이고 에너지는 \(1^2\times4 = 2^2\times1 = 4\) V²·μs로 같다. 필터를 몇 배로 키워도 신호와 잡음이 함께 커지므로 SNR은 변하지 않는다. 다른 것은 지연을 얼마나 정밀하게 재는가다.</div></div>
+
+      <div class="quiz-q"><p>Q2. 펄스 \(s(t)\)(\(0 \le t \le T\))의 정합 필터가 \(h(t) = s(T-t)\)인데, 신호를 뒤집는 까닭은?</p><div class="opts">
+        <button class="opt">잡음의 PSD를 뒤집기 위해</button>
+        <button class="opt" data-correct>컨볼루션이 이미 한 번 뒤집으므로, 시각 \(T\)에 신호가 자기 자신과 겹쳐 곱해지게 하려고</button>
+        <button class="opt">필터를 안정하게 만들기 위해</button>
+        <button class="opt">출력 파형이 \(s(t)\)와 같아지게 하려고</button>
+      </div><div class="quiz-exp">\(y(T) = \int h(\tau)r(T-\tau)d\tau = \int s(T-\tau)r(T-\tau)d\tau = \int s(t)r(t)dt\). 출력 파형은 \(s(t)\)가 아니라 자기상관 모양이다.</div></div>
+
+      <div class="quiz-q"><p>Q3. BPSK가 \(E_b/N_0 = 6\) dB에서 동작한다. 같은 비트 오류율을 직교 신호로 얻으려면 \(E_b/N_0\)는 약 얼마여야 하는가?</p><div class="opts">
+        <button class="opt">3 dB</button>
+        <button class="opt">6 dB</button>
+        <button class="opt" data-correct>9 dB</button>
+        <button class="opt">12 dB</button>
+      </div><div class="quiz-exp">\(Q(\sqrt{2x})\)와 \(Q(\sqrt{x'})\)가 같으려면 \(x' = 2x\), 곧 3 dB 더. 두 경우 모두 \(P_b = Q(2.82) \approx 2.4\times10^{-3}\)이다.</div></div>
+
+      <div class="quiz-q"><p>Q4. 최적 선형 추정의 오차 \(e = S - \hat S\)에 대해 <b>옳지 않은</b> 것은?</p><div class="opts">
+        <button class="opt">추정에 쓴 모든 관측 \(X_i\)와 \(E[eX_i] = 0\)이다</button>
+        <button class="opt">\(E[e\hat S] = 0\)이다</button>
+        <button class="opt" data-correct>\(E[eS] = 0\)이다</button>
+        <button class="opt">관측을 더 써도 \(E[e^2]\)는 늘지 않는다</button>
+      </div><div class="quiz-exp">\(E[eS] = E[e(e + \hat S)] = E[e^2] = J_{\min}\)이므로 완벽한 추정이 아니면 0이 아니다. \(\hat S\)는 관측의 선형 결합이라 \(e\)와 직교한다.</div></div>
+
+      <div class="quiz-q"><p>Q5. 어떤 주파수에서 신호의 PSD가 잡음의 PSD의 4배이다. 비인과 위너 필터의 이득과, 그 주파수에서 오차 PSD의 신호 PSD에 대한 비율은?</p><div class="opts">
+        <button class="opt">이득 1, 비율 0.25</button>
+        <button class="opt">이득 0.75, 비율 0.25</button>
+        <button class="opt" data-correct>이득 0.8, 비율 0.2</button>
+        <button class="opt">이득 0.5, 비율 0.5</button>
+      </div><div class="quiz-exp">\(H = 4/(4+1) = 0.8\). 오차는 \(\frac{S_SS_N}{S_S+S_N} = S_S\cdot\frac{1}{5}\). 이득 1로 그냥 통과시키면 비율은 0.25로 더 나쁘다.</div></div>
+
+      <div class="quiz-q"><p>Q6. 1차원 칼만 필터에서 예측 오차 분산이 \(P^- = 3\), 측정 분산이 \(R = 1\)이고 예측이 10, 측정이 14이다. 수정된 추정과 분산은?</p><div class="opts">
+        <button class="opt">12, 2</button>
+        <button class="opt" data-correct>13, 0.75</button>
+        <button class="opt">11, 0.75</button>
+        <button class="opt">13, 3</button>
+      </div><div class="quiz-exp">\(K = 3/4\), \(\hat x = 10 + 0.75\times4 = 13\), \(P = (1 - 0.75)\times3 = 0.75\). 정밀도로 보면 \(1/3 + 1 = 4/3\)의 역수다.</div></div>
+
+      <div class="quiz-q"><p>Q7. 칼만 필터를 돌려 보니 이노베이션이 수십 걸음 동안 계속 양수이고, 필터가 보고하는 \(P\)는 아주 작다. 가장 먼저 의심할 것은?</p><div class="opts">
+        <button class="opt">\(R\)이 너무 작다</button>
+        <button class="opt" data-correct>\(Q\)가 너무 작거나 모형에 빠진 움직임이 있어 추정이 뒤처진다</button>
+        <button class="opt">측정이 너무 자주 들어온다</button>
+        <button class="opt">정상적인 동작이다</button>
+      </div><div class="quiz-exp">모형이 맞으면 이노베이션은 백색이라 부호가 오래 유지되지 않는다. 계속 양수라면 예측이 늘 낮게 나온다는 뜻이다. \(Q\)를 키우거나 상태(속도, 편향)를 추가한다.</div></div>
+
+      <div class="quiz-q"><p>Q8. 녹음해 둔 음성의 잡음을 지우려 한다. 정상 상태 칼만 필터(인과)보다 비인과 위너 필터의 평균제곱 오차가 작은 까닭은?</p><div class="opts">
+        <button class="opt">위너 필터는 비선형이기 때문</button>
+        <button class="opt">칼만 필터는 가우시안이 아니면 쓸 수 없기 때문</button>
+        <button class="opt" data-correct>미래의 표본까지 관측으로 쓰므로 투영하는 평면이 더 넓기 때문</button>
+        <button class="opt">위너 필터는 잡음의 PSD를 몰라도 되기 때문</button>
+      </div><div class="quiz-exp">둘 다 선형이고 기준도 같다. 다른 것은 쓸 수 있는 관측의 범위다. 직교 원리의 그림에서 평면이 넓어지면 수선은 짧아지거나 그대로다. 실시간이 아니라면 미래를 쓰는 편이 낫다.</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================================================================ 이 장의 도우미 */
+const FT = {
+  num(v, d = 3) { if (!isFinite(v)) return "—"; const s = v.toFixed(d); return (Number(s) === 0 ? (0).toFixed(d) : s).replace("-", "−"); },
+  sci(v) { if (!(v > 0)) return "0"; if (v >= 0.01) return v.toFixed(4); const e = Math.floor(Math.log10(v)); return `${(v / Math.pow(10, e)).toFixed(1)}×10<sup>−${-e}</sup>`; },
+  db: (v) => 10 * Math.log10(v),
+  /** 캡션 자리를 비운 차트 캔버스: fn(팔레트, w, h) → MB.chart 옵션(+after) */
+  cv(id, h, fn) {
+    return MB.canvas("#" + id, (ctx, w, ht) => {
+      const C = MB.palette(), o = fn(C, w, ht); if (!o) return;
+      const L = o.left == null ? 44 : o.left, b = { x: L, y: 34, w: w - L - 12, h: ht - 34 - (o.xLabel ? 44 : 24) };
+      if (o.before) { const X = (v) => b.x + ((v - o.x[0]) / (o.x[1] - o.x[0])) * b.w, Y = (v) => b.y + b.h - ((v - o.y[0]) / (o.y[1] - o.y[0])) * b.h; ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); o.before(ctx, X, Y, C); ctx.restore(); }
+      const r = MB.chart(ctx, b, o); if (o.after) o.after(ctx, r, C);
+    }, { height: h });
+  },
+  on(id, f) { document.getElementById(id).addEventListener("click", f); },
+  xy: (a, n = a.length, x0 = 0, dx = 1, from = 0) => { const o = []; for (let i = 0; i < n; i++) o.push([x0 + i * dx, a[from + i]]); return o; },
+  dots(ctx, r, pts, col, rad = 2) { ctx.save(); ctx.fillStyle = col; pts.forEach(([x, y]) => { const py = r.Y(y); if (py < r.box.y || py > r.box.y + r.box.h) return; ctx.beginPath(); ctx.arc(r.X(x), py, rad, 0, 7); ctx.fill(); }); ctx.restore(); },
+  solve(A, B) {
+    const n = B.length, M = A.map((r, i) => [...r, B[i]]);
+    for (let i = 0; i < n; i++) { for (let k = i + 1; k < n; k++) { const f = M[k][i] / M[i][i]; for (let j = i; j <= n; j++) M[k][j] -= f * M[i][j]; } }
+    const x = new Array(n); for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j]; x[i] = s / M[i][i]; } return x;
+  },
+  /** AR(1)(분산 1) + 백색잡음 r의 정상 상태 칼만 {K, P, Pm, beta} */
+  steady(phi, r) { const q = 1 - phi * phi, B = r * (1 - phi * phi) - q, Pm = (-B + Math.sqrt(B * B + 4 * q * r)) / 2, K = Pm / (Pm + r); return { K, P: r * K, Pm, beta: phi * (1 - K) }; },
+  h0(phi, r) { const s = FT.steady(phi, r); return ((1 - phi * phi) * s.beta) / (r * phi * (1 - s.beta * s.beta)); },
+};
+
+/* ================================================================ 1. 필터 모양 */
+(function () {
+  const T = 100, E2N = Math.pow(10, 1.6), PMAX = 5;
+  const S = { rect: () => 1, sine: (u) => Math.sin(Math.PI * u), exp: (u) => Math.exp(-4 * u) };
+  let pulse = "rect", filt = "rc", lp = -0.5, seed = 1, noise = RP.rng(seed).white(60000), curve = [], res = {}, cO = null, cL = null;
+  const unit = () => { const s = Float64Array.from({ length: T }, (_, i) => S[pulse]((i + 0.5) / T)); let e = 0; s.forEach((v) => (e += v * v)); return s.map((v) => v / Math.sqrt(e)); };
+  const run = (x, tau, n) => {
+    const y = new Float64Array(n), at = (i) => (i < x.length ? x[i] : 0); let s = 0;
+    if (filt === "rc") { const a = Math.exp(-1 / (tau * T)); for (let i = 0; i < n; i++) { s = a * s + at(i); y[i] = s; } return { y, g: 1 / (1 - a * a) }; }
+    const L = Math.max(1, Math.round(tau * T)); for (let i = 0; i < n; i++) { s += at(i) - (i >= L ? at(i - L) : 0); y[i] = s; } return { y, g: L };
+  };
+  const eff = (tau) => { const r = run(unit(), tau, T * 2 + 10); let m = 0; for (const v of r.y) m = Math.max(m, Math.abs(v)); return { eta: (m * m) / r.g, y: r.y, g: r.g, m }; };
+  const sweep = () => { curve = []; for (let p = -1.3; p <= 0.7001; p += 0.04) curve.push([Math.pow(10, p), FT.db(eff(Math.pow(10, p)).eta)]); };
+  const calc = () => {
+    const tau = Math.pow(10, lp), e = eff(tau), nz = run(noise, tau, noise.length).y.subarray(1500), v = RP.variance(nz);
+    res = { tau, e, ms: (e.m * e.m) / v, sd: Math.sqrt(e.g) };
+    MB.stat("ft-sh-max", FT.num(FT.db(E2N), 1) + " <small>dB</small>"); MB.stat("ft-sh-th", FT.num(FT.db(E2N * e.eta), 2) + " <small>dB</small>");
+    MB.stat("ft-sh-ms", FT.num(FT.db(E2N * res.ms), 2) + " <small>dB</small>"); MB.stat("ft-sh-loss", FT.num(-FT.db(e.eta) + 0, 2) + " <small>dB</small>");
+    if (cO) { cO.redraw(); cL.redraw(); }
+  };
+  sweep(); calc();
+  cO = FT.cv("ft-cv-sh-out", 220, (C) => {
+    const A = Math.sqrt(E2N), s = unit(), m = new Float64Array(210); for (let k = 0; k < 210; k++) for (let i = 0; i < T; i++) { const j = T - 1 - (k - i); if (j >= 0 && j < T) m[k] += s[i] * s[j]; }
+    const pk = Math.max(...s), dx = 1 / T;
+    return { x: [0, 2.1], y: [-1.6, 7.4], xLabel: "시간 ÷ T", series: [{ data: [...s].map((v, i) => [(i + 0.5) * dx, (2 * v) / pk]).concat([[1, 0], [2.1, 0]]), color: C.accent2, width: 1.6, dash: [5, 4] }, { data: [...m].map((v, i) => [(i + 1) * dx, v * A]), color: C.ok, width: 1.8 }, { data: [...res.e.y].slice(0, 210).map((v, i) => [(i + 1) * dx, (v * A) / res.sd]), color: C.accent, width: 2.6 }], hlines: [{ y: 1, label: "+σ" }, { y: -1, label: "" }] };
+  });
+  cL = FT.cv("ft-cv-sh-loss", 200, (C) => ({ x: [0.05, PMAX], y: [-9, 0.8], logX: true, xTicks: [0.05, 0.1, 0.2, 0.5, 1, 2, 5], xLabel: filt === "rc" ? "RC ÷ T" : "적분 길이 ÷ T", series: [{ data: curve, color: C.accent, width: 2.4 }], hlines: [{ y: 0, color: C.ok, label: "" }], points: [{ x: res.tau, y: FT.db(res.e.eta), color: C.accent, r: 6 }, { x: res.tau, y: FT.db(res.ms), color: C.accent2, r: 3.5 }] }));
+  const p = MB.range("ft-sh-p", (v) => Math.pow(10, v).toFixed(2), (v) => { lp = v; calc(); });
+  MB.seg("ft-sh-pulse", (v) => { pulse = v; sweep(); calc(); }); MB.seg("ft-sh-filt", (v) => { filt = v; sweep(); calc(); });
+  FT.on("ft-sh-best", () => { let b = [-9, 0]; for (let q = -1.3; q <= 0.7; q += 0.01) { const e = eff(Math.pow(10, q)).eta; if (e > b[0] + 1e-9) b = [e, q]; } p.set(b[1]); });
+  FT.on("ft-sh-redo", () => { noise = RP.rng(++seed).white(60000); calc(); });
+})();
+
+/* ================================================================ 2. 펄스 찾기 */
+(function () {
+  const N = 600, L = 104, K = N - L + 1, TR = 200, BK = [1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1];
+  const raw = { rect: () => 1, chirp: (i) => Math.cos(2 * Math.PI * (0.01 * i + (0.24 * i * i) / (2 * L))), barker: (i) => BK[Math.floor(i / 8)] };
+  let wave = "rect", snr = 17, D = 290, seed = 3, show = true, tpl, rho, noise, corr, cx = null, cy = null, st = {};
+  const setup = () => {
+    tpl = Float64Array.from({ length: L }, (_, i) => raw[wave](i)); const e = Math.sqrt(tpl.reduce((s, v) => s + v * v, 0)); tpl = tpl.map((v) => v / e);
+    rho = new Float64Array(2 * L - 1); for (let k = -L + 1; k < L; k++) for (let i = Math.max(0, -k); i < Math.min(L, L - k); i++) rho[k + L - 1] += tpl[i] * tpl[i + k];
+    noise = RP.rng(seed).white(N * TR); corr = new Float32Array(K * TR);
+    for (let t = 0; t < TR; t++) for (let k = 0; k < K; k++) { let s = 0; const o = t * N + k; for (let i = 0; i < L; i++) s += tpl[i] * noise[o + i]; corr[t * K + k] = s; }
+  };
+  const calc = () => {
+    const d = Math.pow(10, snr / 20); let ok = 0, se = 0, m = 0, q = 0;
+    for (let t = 0; t < TR; t++) {
+      let b = -1e9, bi = 0; for (let k = 0; k < K; k++) { const u = k - D, v = corr[t * K + k] + (Math.abs(u) < L ? d * rho[u + L - 1] : 0); if (v > b) { b = v; bi = k; } }
+      if (Math.abs(bi - D) <= 8) { ok++; se += (bi - D) ** 2; } const v = corr[t * K + D] + d; m += v; q += v * v;
+    }
+    m /= TR; const va = q / TR - m * m; st = { d, ok, rms: Math.sqrt(se / Math.max(1, ok)), ms: FT.db((m * m) / va) };
+    MB.stat("ft-fi-in", FT.num(snr - FT.db(L), 1) + " <small>dB</small>"); MB.stat("ft-fi-out", `${FT.num(snr, 1)} / ${FT.num(st.ms, 1)} <small>dB</small>`);
+    MB.stat("ft-fi-ok", ((100 * ok) / TR).toFixed(0) + "%"); MB.stat("ft-fi-rms", ok ? FT.num(st.rms, 2) + " <small>표본</small>" : "—");
+    if (cx) { cx.redraw(); cy.redraw(); }
+  };
+  setup(); calc();
+  cx = FT.cv("ft-cv-fi-x", 190, (C) => {
+    const x = Float64Array.from({ length: N }, (_, n) => noise[n] + (n >= D && n < D + L ? st.d * tpl[n - D] : 0)), s = [{ data: FT.xy(x), color: C.accent2, width: 1 }];
+    if (show) s.push({ data: [[0, 0], [D, 0]].concat(FT.xy(tpl.map((v) => v * st.d), L, D), [[D + L, 0], [N, 0]]), color: C.accent, width: 2.4 });
+    return { x: [0, N], y: [-4.2, 4.2], series: s };
+  });
+  cy = FT.cv("ft-cv-fi-y", 210, (C) => {
+    const y = Float64Array.from({ length: K }, (_, k) => corr[k] + (Math.abs(k - D) < L ? st.d * rho[k - D + L - 1] : 0)); let bi = 0; y.forEach((v, i) => { if (v > y[bi]) bi = i; });
+    return { x: [0, N], y: [-Math.max(5, st.d * 0.9), Math.max(6, st.d + 3)], xLabel: "지연 (표본)", series: [{ data: FT.xy(y), color: C.accent, width: 1.8 }], vlines: [{ x: D, color: C.accent2 }], points: [{ x: bi, y: y[bi], color: Math.abs(bi - D) <= 8 ? C.ok : C.bad, r: 5 }] };
+  });
+  MB.seg("ft-fi-wave", (v) => { wave = v; setup(); calc(); });
+  MB.range("ft-fi-snr", (v) => v.toFixed(1), (v) => { snr = v; calc(); }); MB.range("ft-fi-d", (v) => String(v), (v) => { D = v; calc(); });
+  MB.check("ft-fi-show", (v) => { show = v; cx.redraw(); }); FT.on("ft-fi-redo", () => { seed++; setup(); calc(); });
+})();
+
+/* ================================================================ 3. 비트 오류율 */
+(function () {
+  const N = 40000, L = 8; let kind = "anti", snr = 4, seed = 1, bits, nA, nO, ch = null, cc = null, pts = [];
+  const setup = () => {
+    const r = RP.rng(seed), k = 1 / Math.sqrt(L); bits = new Uint8Array(N); nA = new Float64Array(N); nO = new Float64Array(N);
+    for (let i = 0; i < N; i++) { bits[i] = r.u() < 0.5 ? 0 : 1; let a = 0, b = 0; for (let j = 0; j < L; j++) { const w = r.n(); a += w; b += j < L / 2 ? w : -w; } nA[i] = a * k; nO[i] = b * k; }
+  };
+  /* 판정 변수 ÷ σ: 대척은 평균 ±√(2Eb/N0), 직교는 ±√(Eb/N0) */
+  const mean = (dB) => Math.sqrt((kind === "anti" ? 2 : 1) * Math.pow(10, dB / 10));
+  const errs = (dB) => { const m = mean(dB), n = kind === "anti" ? nA : nO; let e = 0; for (let i = 0; i < N; i++) if ((bits[i] ? m : -m) + n[i] > 0 !== !!bits[i]) e++; return e; };
+  const sweep = () => { pts = []; for (let s = 0; s <= 12; s += 1) { const e = errs(s); if (e) pts.push([s, e / N]); } };
+  const upd = () => { const e = errs(snr), m = mean(snr); MB.stat("ft-be-th", FT.sci(RP.Q(m))); MB.stat("ft-be-ms", FT.sci(e / N)); MB.stat("ft-be-n", String(e)); MB.stat("ft-be-d", FT.num(2 * m, 2)); if (ch) { ch.redraw(); cc.redraw(); } };
+  setup(); sweep(); upd();
+  ch = FT.cv("ft-cv-be-h", 300, (C) => {
+    const m = mean(snr), n = kind === "anti" ? nA : nO, z = [[], []]; for (let i = 0; i < N; i++) z[bits[i]].push((bits[i] ? m : -m) + n[i]);
+    const H = (a) => { const o = []; RP.density(a, 60, -10, 10).forEach(([x, d]) => { o.push([x - 1 / 6, d], [x + 1 / 6, d]); }); return o; }, G = (mu) => Array.from({ length: 160 }, (_, i) => { const x = -10 + i / 8; return [x, RP.normPdf(x, mu, 1)]; });
+    return { x: [-10, 10], y: [0, 0.5], xLabel: "판정 변수 ÷ σ", series: [{ data: H(z[0]), color: C.accent2, width: 1.2 }, { data: H(z[1]), color: C.accent, width: 1.2 }, { data: G(-m), color: C.accent2, width: 2.4 }, { data: G(m), color: C.accent, width: 2.4 }], vlines: [{ x: 0, label: "문턱" }] };
+  });
+  cc = FT.cv("ft-cv-be-c", 300, (C) => {
+    const q = (k) => Array.from({ length: 121 }, (_, i) => [i / 10, RP.Q(Math.sqrt(k * Math.pow(10, i / 100)))]);
+    return { left: 52, x: [0, 12], y: [1e-6, 1], logY: true, xLabel: "Eb/N₀ (dB)", yFmt: (v) => "1e" + Math.round(Math.log10(v)), series: [{ data: q(2), color: C.accent, width: kind === "anti" ? 2.6 : 1.2 }, { data: q(1), color: C.accent2, width: kind === "orth" ? 2.6 : 1.2 }], vlines: [{ x: snr }], points: pts.map(([x, y]) => ({ x, y, color: C.bad, r: 3.5 })), after(ctx, r) { ctx.font = "600 12px " + getComputedStyle(document.body).getPropertyValue("--font"); ctx.fillStyle = C.accent; ctx.textAlign = "right"; ctx.fillText("대척", r.X(8.2), r.Y(2e-5)); ctx.fillStyle = C.accent2; ctx.textAlign = "left"; ctx.fillText("직교", r.X(10.6), r.Y(1.2e-3)); } };
+  });
+  MB.seg("ft-be-kind", (v) => { kind = v; sweep(); upd(); }); MB.range("ft-be-snr", (v) => v.toFixed(1), (v) => { snr = v; upd(); });
+  FT.on("ft-be-redo", () => { seed++; setup(); sweep(); upd(); });
+})();
+
+/* ================================================================ 4. 위너 필터 */
+(function () {
+  const N = 1024, RUNS = 40; let kind = "low", lr = 0, fc = 0.05, seed = 1, S, W, cT = null, cS = null, cH = null, sig, obs, wie, low;
+  const psd = () => { const a = kind === "low" ? [1, -0.95] : [1, -1.72, 0.9025], o = Float64Array.from({ length: N }, (_, k) => 1 / RP.gain2(a, [1], k / N)), m = RP.mean(o); S = o.map((v) => v / m); };
+  const draw = () => { const r = RP.rng(seed); W = []; for (let t = 0; t < RUNS; t++) { const a = r.white(N), b = r.white(N), ai = new Float64Array(N), bi = new Float64Array(N); RP.fft(a, ai); RP.fft(b, bi); W.push([a, ai, b, bi]); } };
+  const calc = () => {
+    const r = Math.pow(10, lr), H = S.map((s) => s / (s + r)), sr = Math.sqrt(r), Lp = Float64Array.from({ length: N }, (_, k) => (Math.min(k, N - k) / N <= fc ? 1 : 0));
+    let tw = 0, tl = 0, mw = 0, ml = 0; for (let k = 0; k < N; k++) { tw += (S[k] * r) / (S[k] + r) / N; tl += (Lp[k] ? r : S[k]) / N; }
+    W.forEach(([a, ai, b, bi]) => { for (let k = 0; k < N; k++) { const g = Math.sqrt(S[k]), er = (h) => ((h - 1) * g * a[k] + h * sr * b[k]) ** 2 + ((h - 1) * g * ai[k] + h * sr * bi[k]) ** 2; mw += er(H[k]); ml += er(Lp[k]); } });
+    const c = N * N * RUNS; mw /= c; ml /= c;
+    const [a, ai, b, bi] = W[0], inv = (h, onlyS) => { const x = new Float64Array(N), y = new Float64Array(N); for (let k = 0; k < N; k++) { const g = Math.sqrt(S[k]); x[k] = h[k] * (g * a[k] + (onlyS ? 0 : sr * b[k])); y[k] = h[k] * (g * ai[k] + (onlyS ? 0 : sr * bi[k])); } RP.fft(x, y, true); return x; };
+    const one = new Float64Array(N).fill(1); sig = inv(one, true); obs = inv(one); wie = inv(H); low = inv(Lp);
+    MB.stat("ft-wi-raw", FT.num(r, 3)); MB.stat("ft-wi-w", `${FT.num(tw)} / ${FT.num(mw)}`); MB.stat("ft-wi-l", `${FT.num(tl)} / ${FT.num(ml)}`);
+    if (cT) { cT.redraw(); cS.redraw(); cH.redraw(); }
+  };
+  psd(); draw(); calc();
+  cT = FT.cv("ft-cv-wi-t", 210, (C) => ({ x: [0, 160], y: [-3.8, 3.8], series: [{ data: FT.xy(sig, 160), color: C.faint, width: 4 }, { data: FT.xy(low, 160), color: C.accent2, width: 1.6 }, { data: FT.xy(wie, 160), color: C.accent, width: 2.4 }], after(ctx, r) { FT.dots(ctx, r, FT.xy(obs, 160), C.dim, 1.7); } }));
+  cS = FT.cv("ft-cv-wi-s", 200, (C) => ({ x: [0, 0.5], y: [-25, 25], xLabel: "ν (주기/표본)", series: [{ data: Array.from({ length: 513 }, (_, k) => [k / N, FT.db(S[k])]), color: C.ok, width: 2.2 }], hlines: [{ y: 10 * lr, color: C.bad, dash: [], width: 2 }] }));
+  cH = FT.cv("ft-cv-wi-h", 200, (C) => { const r = Math.pow(10, lr); return { x: [0, 0.5], y: [0, 1.1], xLabel: "ν (주기/표본)", series: [{ data: [[0, 1], [fc, 1], [fc, 0], [0.5, 0]], color: C.accent2, width: 1.8 }, { data: Array.from({ length: 513 }, (_, k) => [k / N, S[k] / (S[k] + r)]), color: C.accent, width: 2.4 }] }; });
+  MB.seg("ft-wi-kind", (v) => { kind = v; psd(); calc(); }); MB.range("ft-wi-r", (v) => MB.fmt(Math.pow(10, v), 2), (v) => { lr = v; calc(); });
+  MB.range("ft-wi-c", (v) => v.toFixed(3), (v) => { fc = v; calc(); }); FT.on("ft-wi-redo", () => { seed++; draw(); calc(); });
+})();
+
+/* ================================================================ 5. 위너–호프와 LMS */
+(function () {
+  const phi = 0.95, NT = 20000, RUNS = 60, STEPS = 1200; let M = 8, r = 1, lmu = -2.3, seed = 1, sig, nz, th = [], ms = [], w = [], wl = [], lc = [], lam = 1, cM = null, cW = null, cL = null;
+  const gen = () => { const g = RP.rng(seed); sig = RP.ar1(g, NT, phi, 1); nz = g.white(NT); };
+  const hopf = (m) => { const A = [], B = []; for (let i = 0; i < m; i++) { B.push(Math.pow(phi, i)); A.push(Array.from({ length: m }, (_, j) => Math.pow(phi, Math.abs(i - j)) + (i === j ? r : 0))); } const x = FT.solve(A, B); return { w: x, J: 1 - x.reduce((s, v, i) => s + v * B[i], 0) }; };
+  const meas = (c) => { const sr = Math.sqrt(r); let e = 0; for (let n = 16; n < NT; n++) { let y = 0; for (let i = 0; i < c.length; i++) y += c[i] * (sig[n - i] + sr * nz[n - i]); e += (sig[n] - y) ** 2; } return e / (NT - 16); };
+  const wiener = () => { th = []; ms = []; for (let m = 1; m <= 16; m++) { const h = hopf(m); th.push([m, h.J]); if (m === 1 || m % 2 === 0) ms.push([m, meas(h.w)]); } };
+  const lms = () => {
+    const mu = Math.pow(10, lmu), sr = Math.sqrt(r), acc = new Float64Array(STEPS), h = hopf(M); w = h.w; wl = new Float64Array(M);
+    /* 60번 학습을 평균. 훈련 쌍은 긴 기록의 무작위 시각에서 뽑아 서로 거의 독립이게 한다 */
+    const g = RP.rng(seed + 1000);
+    for (let t = 0; t < RUNS; t++) { const c = new Float64Array(M); for (let n = 0; n < STEPS; n++) { const o = 16 + g.int(NT - 16) - n; let y = 0; for (let i = 0; i < M; i++) y += c[i] * (sig[o + n - i] + sr * nz[o + n - i]); const e = sig[o + n] - y; acc[n] += Math.min(1e6, e * e); for (let i = 0; i < M; i++) c[i] = MB.clamp(c[i] + mu * e * (sig[o + n - i] + sr * nz[o + n - i]), -1e4, 1e4); } for (let i = 0; i < M; i++) wl[i] += c[i] / RUNS; }
+    lc = []; for (let n = 0; n < STEPS; n += 12) { let s = 0; for (let j = 0; j < 12; j++) s += acc[n + j]; lc.push([n + 6, s / 12 / RUNS]); }
+    let v = new Array(M).fill(1); for (let k = 0; k < 60; k++) { const u = v.map((_, i) => v.reduce((s, x, j) => s + x * (Math.pow(phi, Math.abs(i - j)) + (i === j ? r : 0)), 0)); lam = Math.sqrt(u.reduce((s, x) => s + x * x, 0)); v = u.map((x) => x / lam); }
+    const end = lc.slice(-25).reduce((s, p) => s + p[1], 0) / 25;
+    MB.stat("ft-ho-j", `${FT.num(h.J)} / ${FT.num(meas(h.w))}`); MB.stat("ft-ho-inf", FT.num(FT.steady(phi, r).P)); MB.stat("ft-ho-lms", end > 50 ? "발산" : FT.num(end)); MB.stat("ft-ho-lam", FT.num(2 / lam));
+    if (cM) { cM.redraw(); cW.redraw(); cL.redraw(); }
+  };
+  gen(); wiener(); lms();
+  cM = FT.cv("ft-cv-ho-m", 210, (C) => ({ x: [0.5, 16.5], y: [0, Math.max(0.3, th[0][1] * 1.15)], xTicks: [1, 4, 8, 12, 16], xLabel: "탭 수 M", series: [{ data: th, color: C.accent, width: 2.4 }], hlines: [{ y: FT.steady(phi, r).P }], points: ms.map(([x, y]) => ({ x, y, color: C.bad, r: 3 })).concat([{ x: M, y: th[M - 1][1], color: C.accent, r: 6 }]) }));
+  cW = FT.cv("ft-cv-ho-w", 210, (C) => { const big = wl.some((v) => Math.abs(v) > 3), mx = Math.max(...w); return { x: [-0.7, M - 0.3], y: [Math.min(-0.05, -0.2 * mx), mx * 1.35], xLabel: "탭 번호 i (i표본 전)", xTicks: M <= 8 ? w.map((_, i) => i) : [0, 4, 8, 12], after(ctx, R) { const bw = Math.max(4, (R.box.w / M) * 0.3); ctx.save(); ctx.beginPath(); ctx.rect(R.box.x, R.box.y, R.box.w, R.box.h); ctx.clip(); w.forEach((v, i) => { ctx.fillStyle = C.accent; ctx.fillRect(R.X(i) - bw, R.Y(Math.max(v, 0)), bw, Math.abs(R.Y(0) - R.Y(v))); if (!big) { ctx.fillStyle = C.accent2; ctx.fillRect(R.X(i) + 1, R.Y(Math.max(wl[i], 0)), bw, Math.abs(R.Y(0) - R.Y(wl[i]))); } }); ctx.restore(); } }; });
+  cL = FT.cv("ft-cv-ho-l", 200, (C) => ({ x: [0, STEPS], y: [0, 1.3], xLabel: "걸음 n", series: [{ data: lc, color: C.accent2, width: 1.8 }], hlines: [{ y: th[M - 1][1], color: C.accent, width: 2 }] }));
+  MB.range("ft-ho-m", (v) => String(v), (v) => { M = v; lms(); }); MB.range("ft-ho-r", (v) => v.toFixed(1), (v) => { r = v; wiener(); lms(); });
+  MB.range("ft-ho-mu", (v) => MB.fmt(Math.pow(10, v), 2), (v) => { lmu = v; lms(); }); FT.on("ft-ho-redo", () => { seed++; gen(); wiener(); lms(); });
+})();
+
+/* ================================================================ 6. 1차원 칼만 */
+(function () {
+  const Q0 = 0.04, N = 6000, SH = 150; let lq = -1.4, R = 1, seed = 2, x, v, est, Ps, Ks, m = {}, cT = null, cK = null, cJ = null;
+  const gen = () => { const g = RP.rng(seed); x = new Float64Array(N); v = g.white(N); for (let k = 1; k < N; k++) x[k] = x[k - 1] + g.n(0, Math.sqrt(Q0)); };
+  const inf = (q) => { const Pm = (q + Math.sqrt(q * q + 4 * q * R)) / 2; return Pm / (Pm + R); };
+  const mse = (K) => ((1 - K) ** 2 * Q0 + K * K * R) / (1 - (1 - K) ** 2);
+  const calc = () => {
+    const q = Math.pow(10, lq), sr = Math.sqrt(R); est = new Float64Array(N); Ps = new Float64Array(N); Ks = new Float64Array(N); let h = 0, P = 4, e = 0, c = 0;
+    for (let k = 0; k < N; k++) { const Pm = P + (k ? q : 0), K = Pm / (Pm + R); h += K * (x[k] + sr * v[k] - h); P = (1 - K) * Pm; est[k] = h; Ps[k] = P; Ks[k] = K; if (k >= 200) { const d = x[k] - h; e += d * d; if (Math.abs(d) < 2 * Math.sqrt(P)) c++; } }
+    m = { K: inf(q), th: mse(inf(q)), ms: e / (N - 200) }; MB.stat("ft-k1-K", FT.num(m.K)); MB.stat("ft-k1-ms", `${FT.num(m.th)} / ${FT.num(m.ms)}`); MB.stat("ft-k1-p", FT.num(P)); MB.stat("ft-k1-in", ((100 * c) / (N - 200)).toFixed(1) + "%");
+    if (cT) { cT.redraw(); cK.redraw(); cJ.redraw(); }
+  };
+  gen(); calc();
+  cT = FT.cv("ft-cv-k1-t", 230, (C) => {
+    let lo = Infinity, hi = -Infinity; for (let k = 0; k < SH; k++) { lo = Math.min(lo, x[k]); hi = Math.max(hi, x[k]); } const y = [lo - 2.2, hi + 2.2];
+    return { x: [0, SH], y, series: [{ data: FT.xy(x, SH), color: C.faint, width: 3.4 }, { data: FT.xy(est, SH), color: C.accent, width: 2.2 }], before(ctx, X, Y) { ctx.fillStyle = C.accent; ctx.globalAlpha = 0.18; ctx.beginPath(); for (let k = 0; k < SH; k++) ctx.lineTo(X(k), Y(est[k] + 2 * Math.sqrt(Ps[k]))); for (let k = SH - 1; k >= 0; k--) ctx.lineTo(X(k), Y(est[k] - 2 * Math.sqrt(Ps[k]))); ctx.fill(); }, after(ctx, r) { const sr = Math.sqrt(R); FT.dots(ctx, r, Array.from({ length: SH }, (_, k) => [k, x[k] + sr * v[k]]), C.dim, 1.8); } };
+  });
+  cK = FT.cv("ft-cv-k1-k", 200, (C) => ({ x: [0, 40], y: [0, 1.05], xLabel: "걸음 k", series: [{ data: FT.xy(Ks, 41), color: C.accent, width: 2.4 }], hlines: [{ y: m.K }] }));
+  cJ = FT.cv("ft-cv-k1-j", 200, (C) => ({ x: [1e-4, 10], y: [0, Math.max(1, R)], logX: true, xFmt: (v) => (v < 0.01 ? "1e" + Math.round(Math.log10(v)) : String(+v.toPrecision(1))), xLabel: "필터가 믿는 Q", series: [{ data: Array.from({ length: 101 }, (_, i) => { const q = Math.pow(10, -4 + i / 20); return [q, mse(inf(q))]; }), color: C.accent, width: 2.4 }], vlines: [{ x: Q0, label: "참값" }], points: [{ x: Math.pow(10, lq), y: m.ms, color: C.bad, r: 5 }] }));
+  const q = MB.range("ft-k1-q", (t) => MB.fmt(Math.pow(10, t), 2), (t) => { lq = t; calc(); }); MB.range("ft-k1-r", (t) => t.toFixed(1), (t) => { R = t; calc(); });
+  FT.on("ft-k1-true", () => { q.set(-1.4); }); FT.on("ft-k1-redo", () => { seed++; gen(); calc(); });
+})();
+
+/* ================================================================ 7. 2차원 추적 */
+(function () {
+  const N = 141; let path = "turn", sv = 3, la = -1, kk = 140, gap = false, seed = 4, tr, nz, est, sd, pl = null, playing = false, draft = null;
+  const resample = (p) => { const s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const T = s[s.length - 1]; let j = 0; return Array.from({ length: N }, (_, k) => { const u = (T * k) / (N - 1); while (j < s.length - 2 && s[j + 1] < u) j++; const f = s[j + 1] > s[j] ? (u - s[j]) / (s[j + 1] - s[j]) : 0; return [p[j][0] + f * (p[j + 1][0] - p[j][0]), p[j][1] + f * (p[j + 1][1] - p[j][1])]; }); };
+  const PATH = { turn: () => [[10, 14], [78, 26], [58, 58]], circle: () => Array.from({ length: 91 }, (_, i) => [50 + 24 * Math.cos((i * 4 * Math.PI) / 180), 34 + 24 * Math.sin((i * 4 * Math.PI) / 180)]), s: () => Array.from({ length: 81 }, (_, i) => [10 + i, 34 + 18 * Math.sin((i / 80) * 2 * Math.PI)]), line: () => [[8, 12], [92, 56]] };
+  const gen = () => { nz = RP.rng(seed).white(2 * N); };
+  const calc = () => {
+    const q = Math.pow(10, 2 * la), R = sv * sv, Q = [[q / 4, q / 2], [q / 2, q]]; est = []; sd = [];
+    const X = [0, 1].map((a) => [tr[0][a] + sv * nz[a], 0]); let P = [[R, 0], [0, 4]], K = [0, 0], e0 = 0, e1 = 0, n0 = 0, pp = 0; est.push([X[0][0], X[1][0]]); sd.push(sv);
+    for (let k = 1; k < N; k++) {
+      const p00 = P[0][0] + 2 * P[0][1] + P[1][1] + Q[0][0], p01 = P[0][1] + P[1][1] + Q[0][1], p11 = P[1][1] + Q[1][1], miss = gap && k >= 60 && k <= 75;
+      K = miss ? [0, 0] : [p00 / (p00 + R), p01 / (p00 + R)];
+      for (let a = 0; a < 2; a++) { const m = X[a][0] + X[a][1], y = tr[k][a] + sv * nz[2 * k + a], i = y - m; X[a] = [m + K[0] * i, X[a][1] + K[1] * i]; }
+      P = [[(1 - K[0]) * p00, (1 - K[0]) * p01], [(1 - K[0]) * p01, p11 - K[1] * p01]]; est.push([X[0][0], X[1][0]]); sd.push(Math.sqrt(P[0][0]));
+      if (k >= 10) { if (!miss) { e0 += (sv * nz[2 * k]) ** 2 + (sv * nz[2 * k + 1]) ** 2; n0++; } e1 += (X[0][0] - tr[k][0]) ** 2 + (X[1][0] - tr[k][1]) ** 2; pp += 2 * P[0][0]; }
+    }
+    MB.stat("ft-tr-e0", FT.num(Math.sqrt(e0 / n0), 2)); MB.stat("ft-tr-e1", FT.num(Math.sqrt(e1 / (N - 10)), 2)); MB.stat("ft-tr-p", FT.num(Math.sqrt(pp / (N - 10)), 2)); MB.stat("ft-tr-g", FT.num(K[0], 3));
+    if (pl) pl.redraw();
+  };
+  gen(); tr = resample(PATH.turn()); calc();
+  pl = MB.plane("#ft-cv-tr", {
+    x: [0, 100], y: null, cy: 34, aspect: 0.68, minHeight: 230, maxHeight: 420, gridStep: 10, axisLabels: false,
+    draw(P) {
+      const C = P.P; if (draft) { P.poly(draft, { color: C.dim, width: 3, close: false }); return; }
+      P.poly(tr, { color: C.faint, width: 4, close: false });
+      for (let k = 0; k <= kk; k++) if (!(gap && k >= 60 && k <= 75)) P.dot(tr[k][0] + sv * nz[2 * k], tr[k][1] + sv * nz[2 * k + 1], { r: 2, color: C.dim });
+      P.poly(est.slice(0, kk + 1), { color: C.accent, width: 2.6, close: false });
+      P.circle(est[kk][0], est[kk][1], 2 * sd[kk], { color: C.accent2, width: 2 }); P.dot(est[kk][0], est[kk][1], { r: 5, color: C.accent }); P.dot(tr[kk][0], tr[kk][1], { r: 4, color: C.text });
+    },
+    onPointer(x, y, t) { if (t === "down") { draft = [[x, y]]; } else if (t === "move" && draft) { draft.push([x, y]); pl.redraw(); } else if (t === "up" && draft) { const d = draft; draft = null; let len = 0; for (let i = 1; i < d.length; i++) len += Math.hypot(d[i][0] - d[i - 1][0], d[i][1] - d[i - 1][1]); if (len > 15) tr = resample(d); calc(); } },
+  });
+  document.getElementById("ft-tr-path").addEventListener("change", (e) => { path = e.target.value; tr = resample(PATH[path]()); calc(); });
+  MB.range("ft-tr-r", (v) => v.toFixed(1), (v) => { sv = v; calc(); }); MB.range("ft-tr-a", (v) => MB.fmt(Math.pow(10, v), 2), (v) => { la = v; calc(); });
+  const K = MB.range("ft-tr-k", (v) => String(v), (v) => { kk = v; pl.redraw(); }); MB.check("ft-tr-gap", (v) => { gap = v; calc(); });
+  FT.on("ft-tr-redo", () => { seed++; gen(); calc(); });
+  let t = 0; const btn = MB.playButton("ft-tr-play", () => { t = 1; playing = true; loop.start(); }, () => { playing = false; }, ["▶ 재생", "■ 멈춤"]);
+  const loop = MB.loop(document.getElementById("sim-ft-track"), (dt) => { if (!playing) return; t += dt * 22; K.set(Math.min(140, Math.round(t))); if (t >= 140) { playing = false; btn.set(false); } });
+})();
+
+/* ================================================================ 8. 비교 */
+(function () {
+  const N = 8000, W = 80; let phi = 0.95, lr = 0, L = 7, seed = 5, z, s, x, ka, nc, ma, cT = null, cW = null, cJ = null, st = {};
+  const gen = () => { const g = RP.rng(seed); z = [g.white(N), g.white(N)]; };
+  const maTh = (p, r, l) => { const h = (l - 1) / 2; let a = 0, b = 0; for (let i = -h; i <= h; i++) { b += Math.pow(p, Math.abs(i)); for (let j = -h; j <= h; j++) a += Math.pow(p, Math.abs(i - j)); } return 1 + a / l / l - (2 * b) / l + r / l; };
+  const calc = () => {
+    const r = Math.pow(10, lr), sr = Math.sqrt(r), q = Math.sqrt(1 - phi * phi), S = FT.steady(phi, r), h0 = FT.h0(phi, r); s = new Float64Array(N); s[0] = z[0][0]; for (let n = 1; n < N; n++) s[n] = phi * s[n - 1] + q * z[0][n];
+    x = s.map((v, n) => v + sr * z[1][n]); ka = new Float64Array(N); nc = new Float64Array(N); ma = new Float64Array(N); let c = 0; for (let n = 0; n < N; n++) { c = S.beta * c + S.K * x[n]; ka[n] = c; }
+    const bw = new Float64Array(N); let f = 0; for (let n = 0; n < N; n++) { f = S.beta * f + x[n]; nc[n] = h0 * f; } f = 0; for (let n = N - 1; n >= 0; n--) { nc[n] += h0 * f; f = S.beta * (f + x[n]); }
+    const h = (L - 1) / 2; for (let n = W; n < N - W; n++) { let a = 0; for (let i = -h; i <= h; i++) a += x[n + i]; ma[n] = a / L; }
+    const e = (y) => { let a = 0; for (let n = W; n < N - W; n++) a += (y[n] - s[n]) ** 2; return a / (N - 2 * W); };
+    st = { S, h0, r }; MB.stat("ft-co-k", `${FT.num(S.P)} / ${FT.num(e(ka))}`); MB.stat("ft-co-w", `${FT.num(r * h0)} / ${FT.num(e(nc))}`); MB.stat("ft-co-m", `${FT.num(maTh(phi, r, L))} / ${FT.num(e(ma))}`); MB.stat("ft-co-b", `${FT.num(S.K)}, ${FT.num(S.beta)}`);
+    if (cT) { cT.redraw(); cW.redraw(); cJ.redraw(); }
+  };
+  gen(); calc();
+  cT = FT.cv("ft-cv-co-t", 210, (C) => ({ x: [0, 160], y: [-3.8, 3.8], series: [{ data: FT.xy(s, 160, 0, 1, 200), color: C.faint, width: 4 }, { data: FT.xy(ka, 160, 0, 1, 200), color: C.accent2, width: 1.8 }, { data: FT.xy(nc, 160, 0, 1, 200), color: C.accent, width: 2.2 }], after(ctx, r) { FT.dots(ctx, r, FT.xy(x, 160, 0, 1, 200), C.dim, 1.6); } }));
+  cW = FT.cv("ft-cv-co-w", 210, (C) => {
+    const k = Array.from({ length: 41 }, (_, i) => i - 20), A = [], B = []; k.forEach((i) => { B.push([i, st.h0 * Math.pow(st.S.beta, Math.abs(i))]); }); for (let i = 0; i <= 20; i++) A.push([i, st.S.K * Math.pow(st.S.beta, i)]); const h = (L - 1) / 2;
+    return { x: [-20, 20], y: [0, Math.max(st.S.K, 1 / L) * 1.15], xLabel: "몇 표본 전", series: [{ data: [[-20, 0], [-h - 0.5, 0], [-h - 0.5, 1 / L], [h + 0.5, 1 / L], [h + 0.5, 0], [20, 0]], color: C.ok, width: 1.6 }, { data: B, color: C.accent, width: 2.2 }, { data: [[-20, 0], [0, 0]].concat(A), color: C.accent2, width: 2.2 }] };
+  });
+  cJ = FT.cv("ft-cv-co-j", 210, (C) => { const g = Array.from({ length: 47 }, (_, i) => Math.pow(10, -1.3 + i * 0.05)); return { x: [0.05, 10], y: [0, 1], logX: true, xTicks: [0.1, 1, 10], xLabel: "잡음 분산 r", series: [{ data: g.map((r) => [r, maTh(phi, r, L)]), color: C.ok, width: 1.6 }, { data: g.map((r) => [r, FT.steady(phi, r).P]), color: C.accent2, width: 2.2 }, { data: g.map((r) => [r, r * FT.h0(phi, r)]), color: C.accent, width: 2.2 }], vlines: [{ x: st.r }] }; });
+  MB.range("ft-co-p", (v) => v.toFixed(2), (v) => { phi = v; calc(); }); MB.range("ft-co-r", (v) => MB.fmt(Math.pow(10, v), 2), (v) => { lr = v; calc(); }); MB.range("ft-co-l", (v) => String(v), (v) => { L = v; calc(); });
+  FT.on("ft-co-redo", () => { seed++; gen(); calc(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>다변량 가우시안 분포: 오차 타원·마할라노비스 거리·조건부 분포·센서 융합·위크 공식 · RandomBook</title>
+<meta name="description" content="다변량 정규 밀도와 등고선 타원, k-시그마 타원 안의 확률, 선형 변환에 닫힘, 무상관이면 독립이 되는 조건과 반례, 슈어 보수로 구하는 조건부 분포, 정밀도 가중 센서 융합, 이세를리스 공식과 중심극한정리.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .gv-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); min-height: 1.6em; line-height: 1.7; overflow-wrap: anywhere; }
+  .gv-msg b { color: var(--text); }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="gaussian-vectors">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 02</div>
+    <h1 data-no-glossary>다변량 가우시안</h1>
+    <p class="definition"><dfn>다변량 가우시안 분포</dfn><span class="en">(multivariate Gaussian distribution)</span>란 서로 독립인 표준 정규 확률 변수들을 선형으로 섞고 옮겨서 만들 수 있는 랜덤 벡터의 분포입니다. 평균 벡터와 공분산 행렬만으로 분포 전체가 정해지며, 어떤 선형 변환을 해도 다시 가우시안이 됩니다.</p>
+    <p class="lead">1장의 공분산 행렬은 어떤 분포에나 있는 요약이었습니다. 요약이니 빠진 것이 있고, 무상관인데 종속인 구름처럼 요약만 보면 속는 경우도 있었습니다. 가우시안은 그 요약이 <b>전부</b>인 분포입니다. 타원 하나로 확률을 말하고, 무상관이면 독립이고, 최선의 추정이 직선이고, 4차 평균까지 공분산으로 계산됩니다. 신호·통신 이론의 공식 대부분이 이 편리함 위에 서 있습니다. 이 장에서는 그 편리함이 어디에서 오고 어디에서 깨지는지 확인합니다.</p>
+    <ul class="objectives">
+      <li>다변량 정규 밀도를 표준 정규의 선형 변환에서 유도하고 지수의 이차형식을 읽는다.</li>
+      <li>마할라노비스 거리를 계산하고 k-시그마 타원 안의 확률 \(1-e^{-k^2/2}\)를 쓴다.</li>
+      <li>특성 함수로 선형 변환에 닫혀 있음을 보이고 합·차·주변의 분포를 바로 적는다.</li>
+      <li>결합 가우시안이면 무상관과 독립이 같음을 증명하고, 주변만 가우시안인 반례를 든다.</li>
+      <li>슈어 보수로 조건부 평균과 분산을 구하고, 두 측정을 정밀도로 가중해 합친다.</li>
+      <li>이세를리스 공식으로 4차 적률을 계산하고, 중심극한정리가 말하는 것과 말하지 않는 것을 구별한다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>GPS 위치 오차 타원</b></div>
+      <div class="o-body"><p>지도 앱은 파란 점 둘레에 흐린 원을 그려 "이 안 어딘가에 있을 것"이라고 말합니다. 위성이 한쪽 하늘에 몰려 있으면 오차는 어떤 방향으로 길고 어떤 방향으로 짧습니다. 동쪽 오차와 북쪽 오차의 표준편차를 따로 적은 두 수로는 이 기울어진 모양을 말할 수 없습니다.</p>
+        <p>동·북 오차가 결합 가우시안이라고 보면 공분산 행렬 하나가 타원의 방향과 크기를 정하고, "95% 타원"이 몇 미터인지 식으로 나옵니다. 바퀴 회전수처럼 다른 센서의 타원과 겹쳐 더 작은 타원을 만드는 것도 같은 식입니다. 자율주행차와 항법 장치는 이 계산을 1초에 수십 번 되풀이합니다.</p>
+        <div class="o-chain"><span>방향마다 다른 오차</span><i>→</i><span>표준편차 두 개로는 부족</span><i>→</i><span class="tool">N(μ, Σ)와 확률 타원</span><i>→</i><span>95% 영역, 센서 융합</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="density">
+    <h2>다변량 정규 밀도와 지수의 이차형식</h2>
+    <div class="problem"><strong>종 모양을 두 축으로 늘리면 되지 않나</strong>
+      <p>한 변수의 정규 밀도는 익숙합니다. 두 변수라면 종 두 개를 곱하면 될까요? 그러면 독립인 경우밖에 못 씁니다. 동쪽으로 틀릴 때 북쪽으로도 함께 틀리는 기울어진 구름을 쓰려면, 섞는 과정을 식에 넣어야 합니다.</p></div>
+    <p>1장의 촐레스키가 길을 알려 줍니다. 독립인 표준 정규 \(\mathbf Z=(Z_1,\dots,Z_n)^{\mathsf T}\)에서 출발해 행렬로 섞고 옮기면 원하는 평균과 공분산이 됩니다. 가우시안 벡터는 <b>이렇게 만들 수 있는 것 전부</b>입니다.</p>
+    <div class="callout deep"><strong>정의 2.1 (가우시안 랜덤 벡터)</strong> 독립인 표준 정규 벡터 \(\mathbf Z\)와 상수 \(\mathbf A,\boldsymbol\mu\)로 \(\mathbf X=\mathbf A\mathbf Z+\boldsymbol\mu\)라고 쓸 수 있는 \(\mathbf X\)를 <span class="term">가우시안 랜덤 벡터</span><span class="en">(Gaussian random vector)</span>라 하고, 성분들이 <span class="term">결합 가우시안</span><span class="en">(jointly Gaussian)</span>이라고 한다. \(\boldsymbol\Sigma=\mathbf A\mathbf A^{\mathsf T}\)로 두고 \(\mathbf X\sim N(\boldsymbol\mu,\boldsymbol\Sigma)\)로 적는다.</div>
+    <div class="callout deep"><strong>정리 2.2 (다변량 정규 밀도)</strong> \(\boldsymbol\Sigma\)가 양의 정부호이면 \(\mathbf X\sim N(\boldsymbol\mu,\boldsymbol\Sigma)\)의 밀도는
+      <div class="formula">$$f(\mathbf x)=\frac{1}{(2\pi)^{n/2}\sqrt{\det\boldsymbol\Sigma}}\exp\!\Big(-\tfrac12(\mathbf x-\boldsymbol\mu)^{\mathsf T}\boldsymbol\Sigma^{-1}(\mathbf x-\boldsymbol\mu)\Big).$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(\mathbf X=\mathbf L\mathbf Z+\boldsymbol\mu\)(\(\mathbf L\)은 촐레스키 인자)로 둔다. \(\mathbf Z\)의 밀도는 종 \(n\)개의 곱 \((2\pi)^{-n/2}e^{-\mathbf z^{\mathsf T}\mathbf z/2}\). 이 변환은 부피를 \(\lvert\det\mathbf L\rvert=\sqrt{\det\boldsymbol\Sigma}\)배로 늘리므로 밀도는 그만큼 나뉘고, \(\mathbf z=\mathbf L^{-1}(\mathbf x-\boldsymbol\mu)\)를 넣으면 \(\mathbf z^{\mathsf T}\mathbf z=(\mathbf x-\boldsymbol\mu)^{\mathsf T}(\mathbf L\mathbf L^{\mathsf T})^{-1}(\mathbf x-\boldsymbol\mu)\)이다. ∎</p></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 216" role="img" aria-label="독립인 표준 정규의 원이 L로 타원이 되고 뮤만큼 옮겨지는 그림">
+        <defs><marker id="gv-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text-dim)"/></marker></defs>
+        <rect x="8" y="8" width="744" height="200" rx="10" class="f-surface"/>
+        <g transform="translate(120,96)"><line x1="-84" y1="0" x2="84" y2="0" class="s-axis"/><line x1="0" y1="72" x2="0" y2="-72" class="s-axis"/><circle r="28" class="f-acc-soft"/><circle r="56" fill="none" style="stroke:var(--accent);stroke-dasharray:5 4"/><circle cx="28" cy="0" r="4" class="f-acc"/><circle cx="0" cy="-28" r="4" style="fill:var(--accent-2)"/>
+          <text x="0" y="96" text-anchor="middle" class="t">Z: 독립인 표준 정규</text></g>
+        <path d="M222 96 H282" class="s-line" marker-end="url(#gv-ar)"/><text x="250" y="84" text-anchor="middle" class="t-acc">× L</text>
+        <g transform="translate(386,96)"><line x1="-84" y1="0" x2="84" y2="0" class="s-axis"/><line x1="0" y1="72" x2="0" y2="-72" class="s-axis"/>
+          <path d="M36 -26 L35.9 -27.6 L35.5 -29.1 L34.8 -30.3 L33.8 -31.3 L32.6 -32 L31.2 -32.5 L29.5 -32.8 L27.6 -32.8 L25.5 -32.5 L23.1 -32 L20.6 -31.3 L18 -30.3 L15.2 -29.1 L12.3 -27.7 L9.3 -26 L6.3 -24.2 L3.1 -22.2 L0 -20 L-3.1 -17.7 L-6.3 -15.2 L-9.3 -12.6 L-12.3 -9.9 L-15.2 -7.1 L-18 -4.3 L-20.6 -1.5 L-23.1 1.4 L-25.5 4.2 L-27.6 7.1 L-29.5 9.8 L-31.2 12.5 L-32.6 15.1 L-33.8 17.6 L-34.8 19.9 L-35.5 22.1 L-35.9 24.2 L-36 26 L-35.9 27.6 L-35.5 29.1 L-34.8 30.3 L-33.8 31.3 L-32.6 32 L-31.2 32.5 L-29.5 32.8 L-27.6 32.8 L-25.5 32.5 L-23.1 32 L-20.6 31.3 L-18 30.3 L-15.2 29.1 L-12.3 27.7 L-9.3 26 L-6.3 24.2 L-3.1 22.2 L0 20 L3.1 17.7 L6.3 15.2 L9.3 12.6 L12.3 9.9 L15.2 7.1 L18 4.3 L20.6 1.5 L23.1 -1.4 L25.5 -4.2 L27.6 -7.1 L29.5 -9.8 L31.2 -12.5 L32.6 -15.1 L33.8 -17.6 L34.8 -19.9 L35.5 -22.1 L35.9 -24.2 L36 -26 Z" class="f-acc-soft"/>
+          <path d="M72 -52 L71.7 -55.3 L70.9 -58.2 L69.5 -60.6 L67.7 -62.5 L65.3 -64 L62.4 -65 L59 -65.5 L55.2 -65.5 L50.9 -65.1 L46.3 -64.1 L41.3 -62.6 L36 -60.6 L30.4 -58.2 L24.6 -55.4 L18.6 -52.1 L12.5 -48.4 L6.3 -44.4 L0 -40 L-6.3 -35.3 L-12.5 -30.4 L-18.6 -25.2 L-24.6 -19.8 L-30.4 -14.3 L-36 -8.6 L-41.3 -2.9 L-46.3 2.8 L-50.9 8.5 L-55.2 14.1 L-59 19.7 L-62.4 25 L-65.3 30.2 L-67.7 35.2 L-69.5 39.9 L-70.9 44.3 L-71.7 48.3 L-72 52 L-71.7 55.3 L-70.9 58.2 L-69.5 60.6 L-67.7 62.5 L-65.3 64 L-62.4 65 L-59 65.5 L-55.2 65.5 L-50.9 65.1 L-46.3 64.1 L-41.3 62.6 L-36 60.6 L-30.4 58.2 L-24.6 55.4 L-18.6 52.1 L-12.5 48.4 L-6.3 44.4 L0 40 L6.3 35.3 L12.5 30.4 L18.6 25.2 L24.6 19.8 L30.4 14.3 L36 8.6 L41.3 2.9 L46.3 -2.8 L50.9 -8.5 L55.2 -14.1 L59 -19.7 L62.4 -25 L65.3 -30.2 L67.7 -35.2 L69.5 -39.9 L70.9 -44.3 L71.7 -48.3 L72 -52 Z" fill="none" style="stroke:var(--accent);stroke-dasharray:5 4"/>
+          <circle cx="36" cy="-26" r="4" class="f-acc"/><circle cx="0" cy="-20" r="4" style="fill:var(--accent-2)"/>
+          <text x="0" y="96" text-anchor="middle" class="t">LZ: 늘리고 섞음</text></g>
+        <path d="M488 96 H548" class="s-line" marker-end="url(#gv-ar)"/><text x="516" y="84" text-anchor="middle" class="t-acc">+ μ</text>
+        <g transform="translate(610,124)"><line x1="-44" y1="0" x2="124" y2="0" class="s-axis"/><line x1="-20" y1="44" x2="-20" y2="-100" class="s-axis"/>
+          <g transform="translate(56,-44)"><path d="M36 -26 L35.9 -27.6 L35.5 -29.1 L34.8 -30.3 L33.8 -31.3 L32.6 -32 L31.2 -32.5 L29.5 -32.8 L27.6 -32.8 L25.5 -32.5 L23.1 -32 L20.6 -31.3 L18 -30.3 L15.2 -29.1 L12.3 -27.7 L9.3 -26 L6.3 -24.2 L3.1 -22.2 L0 -20 L-3.1 -17.7 L-6.3 -15.2 L-9.3 -12.6 L-12.3 -9.9 L-15.2 -7.1 L-18 -4.3 L-20.6 -1.5 L-23.1 1.4 L-25.5 4.2 L-27.6 7.1 L-29.5 9.8 L-31.2 12.5 L-32.6 15.1 L-33.8 17.6 L-34.8 19.9 L-35.5 22.1 L-35.9 24.2 L-36 26 L-35.9 27.6 L-35.5 29.1 L-34.8 30.3 L-33.8 31.3 L-32.6 32 L-31.2 32.5 L-29.5 32.8 L-27.6 32.8 L-25.5 32.5 L-23.1 32 L-20.6 31.3 L-18 30.3 L-15.2 29.1 L-12.3 27.7 L-9.3 26 L-6.3 24.2 L-3.1 22.2 L0 20 L3.1 17.7 L6.3 15.2 L9.3 12.6 L12.3 9.9 L15.2 7.1 L18 4.3 L20.6 1.5 L23.1 -1.4 L25.5 -4.2 L27.6 -7.1 L29.5 -9.8 L31.2 -12.5 L32.6 -15.1 L33.8 -17.6 L34.8 -19.9 L35.5 -22.1 L35.9 -24.2 L36 -26 Z" class="f-acc-soft"/><circle r="3.5" style="fill:var(--text)"/></g>
+          <path d="M-20 0 L50 -40" class="s-line" marker-end="url(#gv-ar)"/><text x="22" y="-6" class="t-mono">μ</text>
+          <text x="30" y="68" text-anchor="middle" class="t">X = LZ + μ</text></g>
+      </svg>
+      <figcaption><b>그림 2-1.</b> 가우시안 벡터 만들기. 원 모양의 등고선이 선형 변환으로 타원이 된다. 원 위의 두 점(청록, 주황)이 어디로 가는지 보라. 밀도의 지수에 있는 이차형식은 이 길을 거꾸로 되짚어 원의 중심에서 잰 거리의 제곱이다.</figcaption>
+    </figure>
+    <p>2차원에서 풀어 쓰면 \(\boldsymbol\Sigma=\begin{bmatrix}\sigma_1^2&amp;\rho\sigma_1\sigma_2\\\rho\sigma_1\sigma_2&amp;\sigma_2^2\end{bmatrix}\)이고, \(z_i=(x_i-\mu_i)/\sigma_i\)로 두면</p>
+    <div class="formula">$$f(x_1,x_2)=\frac{1}{2\pi\sigma_1\sigma_2\sqrt{1-\rho^2}}\exp\!\Big(-\frac{z_1^2-2\rho z_1z_2+z_2^2}{2(1-\rho^2)}\Big).$$
+      <div class="where">\(\lvert\rho\rvert\to1\)이면 구름이 직선으로 눌리고 꼭대기는 한없이 높아진다. \(\boldsymbol\Sigma\)가 특이하면 밀도는 없지만 정의 2.1의 뜻으로는 여전히 가우시안이다.</div></div>
+
+    <div class="sim" id="sim-gv-density">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>밀도 지도와 주변 분포: σ와 ρ 돌려 보기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="gv-cv-de-h"></canvas><span class="cap">결합 밀도 (짙을수록 큼)</span></div>
+          <div><canvas id="gv-cv-de-m"></canvas><span class="cap">주변: x₁ (청록), x₂ (주황)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>상관 계수 ρ <output id="gv-de-r-out"></output></span><input type="range" id="gv-de-r" min="-0.95" max="0.95" step="0.05" value="0.6"></label>
+          <label class="ctrl"><span>σ₁ <output id="gv-de-a-out"></output></span><input type="range" id="gv-de-a" min="0.4" max="2" step="0.1" value="1"></label>
+          <label class="ctrl"><span>σ₂ <output id="gv-de-b-out"></output></span><input type="range" id="gv-de-b" min="0.4" max="2" step="0.1" value="1.5"></label>
+          <label class="check"><input type="checkbox" id="gv-de-p" checked> 표본 점 겹쳐 보기</label>
+          <div class="btn-row"><button class="btn primary" id="gv-de-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">det Σ</span><span class="v" id="gv-de-o1">—</span></div>
+        <div class="stat"><span class="k">꼭대기 밀도 1/(2π√det Σ)</span><span class="v" id="gv-de-o2">—</span></div>
+        <div class="stat"><span class="k">상관 계수: 측정 / 이론</span><span class="v" id="gv-de-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① ρ를 −0.95에서 0.95까지 움직여 보세요. 왼쪽 지도는 완전히 달라지는데 오른쪽 주변 곡선은 꿈쩍도 하지 않습니다. 주변만 재서는 관계를 알 수 없습니다. ② |ρ|가 커질수록 det Σ가 줄고 꼭대기가 높아집니다. 부피 1은 그대로이기 때문입니다. ③ σ₂만 키우면 x₂ 쪽 곡선만 넓어집니다. 모델: 표본 2000개(그림에는 500개). 등고선은 마할라노비스 거리 1, 2, 3.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="ellipse">
+    <h2>등고선 타원, 마할라노비스 거리, 타원 안의 확률</h2>
+    <div class="problem"><strong>같은 5.8 m인데 한쪽은 흔하고 한쪽은 드물다</strong>
+      <p>북동쪽으로 길쭉한 오차 구름이 있습니다. 구름의 긴 쪽으로 5.8 m 벗어난 위치와, 가로질러 5.8 m 벗어난 위치는 자로 재면 같은 거리이지만 나올 가능성은 크게 다릅니다. 구름의 모양을 고려한 자가 필요합니다.</p></div>
+    <p>밀도는 지수의 이차형식을 통해서만 \(\mathbf x\)에 의존합니다. 그 값이 같은 점은 밀도가 같으므로, 이차형식의 제곱근을 거리로 삼으면 됩니다.</p>
+    <div class="formula">$$D(\mathbf x)=\sqrt{(\mathbf x-\boldsymbol\mu)^{\mathsf T}\boldsymbol\Sigma^{-1}(\mathbf x-\boldsymbol\mu)}$$
+      <div class="where"><span class="term">마할라노비스 거리</span><span class="en">(Mahalanobis distance)</span>. 백색화한 공간에서 잰 보통 거리이고, 단위가 없으며 "몇 시그마인가"를 뜻한다. 1차원이면 \(\lvert x-\mu\rvert/\sigma\)이다.</div></div>
+    <div class="callout deep"><strong>정리 2.3 (k-시그마 타원 안의 확률)</strong> 2차원 가우시안에서 \(D\le k\)인 타원 안에 들어갈 확률은
+      <div class="formula">$$P(D\le k)=1-e^{-k^2/2}\qquad(k=1:\ 39.3\%,\quad k=2:\ 86.5\%,\quad k=3:\ 98.9\%).$$</div>
+      \(\boldsymbol\Sigma\)의 모양과는 무관하다.
+      <p style="margin:8px 0 0"><b>증명.</b> 백색화 \(\mathbf Z=\mathbf L^{-1}(\mathbf X-\boldsymbol\mu)\)를 하면 \(D^2=Z_1^2+Z_2^2\)이고 \(\mathbf Z\)는 표준 정규다. 극좌표로 적분하면 \(P(D\le k)=\int_0^k\!\int_0^{2\pi}\frac1{2\pi}e^{-r^2/2}\,r\,d\theta\,dr=\int_0^k re^{-r^2/2}dr=1-e^{-k^2/2}\). ∎</p></div>
+    <p>"±1시그마면 68%"는 1차원의 이야기입니다. 2차원에서 1시그마 타원은 39%밖에 담지 못합니다. 성분이 여러 개면 그중 하나쯤은 크게 벗어나기 쉽기 때문입니다. \(n\)차원의 \(D^2\)은 자유도 \(n\)인 카이제곱 분포를 따르고, 차원이 오를수록 같은 \(k\)에 담기는 확률이 줄어듭니다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>\(P(D\le k)\)</th><th>\(k=1\)</th><th>\(k=2\)</th><th>\(k=3\)</th><th>95%가 되는 \(k\)</th></tr></thead>
+      <tbody><tr><td>1차원 (구간)</td><td>68.27%</td><td>95.45%</td><td>99.73%</td><td>1.960</td></tr><tr><td>2차원 (타원)</td><td>39.35%</td><td>86.47%</td><td>98.89%</td><td>2.448</td></tr><tr><td>3차원 (타원체)</td><td>19.87%</td><td>73.85%</td><td>97.07%</td><td>2.795</td></tr></tbody></table></div>
+    <p>2차원의 95% 타원은 \(1-e^{-k^2/2}=0.95\)를 풀어 \(k=\sqrt{-2\ln 0.05}=2.448\), 절반이 들어가는 타원은 \(k=\sqrt{2\ln2}=1.177\)입니다. 두 방향의 \(\sigma\)가 같으면 뒤의 것이 항법에서 쓰는 원형 공산 오차<span class="en">(circular error probable, CEP)</span> \(1.177\sigma\)입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 286" role="img" aria-label="GPS 오차의 1, 2, 3시그마 타원과 담긴 확률">
+        <rect x="8" y="8" width="744" height="270" rx="10" class="f-surface"/>
+        <g transform="translate(200,144)">
+          <line x1="-165" y1="0" x2="165" y2="0" class="s-axis"/><line x1="0" y1="126" x2="0" y2="-126" class="s-axis"/>
+          <g transform="rotate(-65.8)"><ellipse rx="121.3" ry="50.1" class="f-acc-soft" style="fill-opacity:.35;stroke-width:1.2"/><ellipse rx="80.8" ry="33.4" class="f-acc-soft" style="fill-opacity:.5;stroke-width:1.4"/><ellipse rx="40.4" ry="16.7" class="f-acc-soft" style="stroke-width:1.8"/>
+            <line x1="0" y1="0" x2="40.4" y2="0" class="s-acc" style="stroke-width:2.6"/><line x1="0" y1="0" x2="0" y2="-16.7" style="stroke:var(--accent-2);stroke-width:2.6"/></g>
+          <text x="162" y="-7" text-anchor="end" class="t-mono">동(E)</text><text x="6" y="-116" class="t-mono">북(N)</text>
+          <circle cx="22.5" cy="-37.5" r="4.5" style="fill:var(--ok)"/><circle cx="22.5" cy="37.5" r="4.5" style="fill:var(--bad)"/>
+          <path d="M27 -39 L92 -66" class="s-line"/><text x="96" y="-66" class="t">(3, 5) m: D = 1.12</text>
+          <path d="M27 39 L92 62" class="s-line"/><text x="96" y="68" class="t">(3, −5) m: D = 2.24</text>
+        </g>
+        <g transform="translate(486,52)">
+          <text x="0" y="0" class="t" style="font-weight:700">Σ = [9 9; 9 25] m²</text>
+          <text x="0" y="30" class="t-dim">고유값 29.04, 4.96 → 1σ 반축 5.39 m, 2.23 m</text>
+          <text x="0" y="54" class="t-dim">긴 축은 동쪽에서 65.8° 북쪽으로</text>
+          <text x="0" y="90" class="t-acc">안쪽부터 39.3%, 86.5%, 98.9%</text>
+          <text x="0" y="118" class="t-dim">95% 타원: k = 2.448배</text>
+          <text x="0" y="136" class="t-dim">반축 13.2 m, 5.45 m</text>
+          <text x="0" y="170" class="t-dim">두 점은 원점에서 똑같이 5.83 m 떨어져</text>
+          <text x="0" y="188" class="t-dim">있지만 밀도는 e^(−0.625) : e^(−2.5), 6.5배 차이.</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 2-2.</b> 예제 2.1의 오차 타원. 마할라노비스 거리는 구름의 결을 따라가는 방향으로는 관대하고 가로지르는 방향으로는 엄격한 자다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 2.1 (GPS 오차 타원)</strong> 동·북 오차의 표준편차가 3 m, 5 m이고 \(\rho=0.6\)이다.
+      <ol>
+        <li>공분산: \(0.6\cdot3\cdot5=9\)이므로 \(\boldsymbol\Sigma=\begin{bmatrix}9&amp;9\\9&amp;25\end{bmatrix}\), \(\det=225-81=144\), \(\boldsymbol\Sigma^{-1}=\frac1{144}\begin{bmatrix}25&amp;-9\\-9&amp;9\end{bmatrix}\).</li>
+        <li>\((3,5)\): \(D^2=(25\cdot9-2\cdot9\cdot15+9\cdot25)/144=180/144=1.25\), \(D=1.12\). \((3,-5)\): \(D^2=720/144=5\), \(D=2.24\).</li>
+        <li>고유값 \(17\pm\sqrt{64+81}=29.04,\ 4.96\). 95% 타원의 반축은 \(2.448\sqrt{29.04}=13.2\) m, \(2.448\sqrt{4.96}=5.45\) m, 넓이는 \(\pi k^2\sqrt{\det}=\pi\cdot5.99\cdot12=226\) m².</li>
+      </ol></div>
+
+    <div class="sim" id="sim-gv-ellipse">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>확률 타원 안의 점 세기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="gv-cv-el-c"></canvas><span class="cap">GPS 오차 (m). 초록 점을 끌어 거리 재기</span></div>
+          <div><canvas id="gv-cv-el-p"></canvas><span class="cap">거리 k 안에 들어갈 확률</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>타원 크기 k <output id="gv-el-k-out"></output></span><input type="range" id="gv-el-k" min="0.2" max="4" step="0.01" value="1"></label>
+          <label class="ctrl"><span>상관 계수 ρ <output id="gv-el-r-out"></output></span><input type="range" id="gv-el-r" min="-0.9" max="0.9" step="0.1" value="0.6"></label>
+          <label class="ctrl"><span>표본 수 N <output id="gv-el-n-out"></output></span><input type="range" id="gv-el-n"></label>
+          <div class="btn-row"><button class="btn" id="gv-el-95">95% 타원</button><button class="btn primary" id="gv-el-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">타원 안의 비율: 측정 / 이론</span><span class="v" id="gv-el-o1">—</span></div>
+        <div class="stat"><span class="k">1차원이라면 (±kσ)</span><span class="v" id="gv-el-o2">—</span></div>
+        <div class="stat"><span class="k">초록 점: 자로 잰 거리</span><span class="v" id="gv-el-o3">—</span></div>
+        <div class="stat"><span class="k">초록 점: 마할라노비스 거리</span><span class="v" id="gv-el-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① k = 1에서 비율은 39% 근처입니다. 68%를 기대했다면 1차원과 헷갈린 것입니다. ② ρ를 바꾸면 타원은 달라져도 비율은 그대로입니다. ③ 초록 점을 타원의 결을 따라, 또 가로질러 옮기며 두 거리를 비교해 보세요. 모델: σ_E = 3 m, σ_N = 5 m로 고정. 측정값의 흔들림은 √(p(1−p)/N)쯤입니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="closure">
+    <h2>특성 함수, 선형 변환에 닫힌 분포</h2>
+    <p>가우시안을 필터에 넣으면 왜 가우시안이 나올까요? 정의 2.1에서는 거의 한 줄입니다. \(\mathbf Y=\mathbf B\mathbf X+\mathbf c=(\mathbf B\mathbf A)\mathbf Z+(\mathbf B\boldsymbol\mu+\mathbf c)\)이니 여전히 \(\mathbf Z\)의 선형 변환입니다. 더 많은 것을 얻으려면 분포를 다른 옷으로 갈아입힙니다. 밀도의 푸리에 변환입니다.</p>
+    <div class="callout deep"><strong>정의 2.4 (특성 함수)</strong> \(\varphi_{\mathbf X}(\mathbf u)=E\big[e^{j\mathbf u^{\mathsf T}\mathbf X}\big]\)를 \(\mathbf X\)의 <span class="term">특성 함수</span><span class="en">(characteristic function)</span>라 한다. 늘 존재하며, 특성 함수가 같으면 분포가 같다. 독립인 변수들의 합은 특성 함수의 곱이 된다.</div>
+    <div class="callout deep"><strong>정리 2.5 (가우시안의 특성 함수와 닫힘)</strong> \(\mathbf X\sim N(\boldsymbol\mu,\boldsymbol\Sigma)\)이면
+      <div class="formula">$$\varphi_{\mathbf X}(\mathbf u)=\exp\!\big(j\mathbf u^{\mathsf T}\boldsymbol\mu-\tfrac12\mathbf u^{\mathsf T}\boldsymbol\Sigma\mathbf u\big),\qquad \mathbf B\mathbf X+\mathbf c\sim N\big(\mathbf B\boldsymbol\mu+\mathbf c,\ \mathbf B\boldsymbol\Sigma\mathbf B^{\mathsf T}\big).$$</div>
+      또한 \(\mathbf X\)가 가우시안 벡터일 필요충분조건은 <b>모든 일차 결합 \(\mathbf a^{\mathsf T}\mathbf X\)가 (상수를 포함한) 1차원 가우시안</b>인 것이다.
+      <p style="margin:8px 0 0"><b>증명.</b> 1차원 표준 정규는 완전제곱으로 \(E[e^{juZ}]=e^{-u^2/2}\)이다. \(\mathbf u^{\mathsf T}\mathbf X=\mathbf u^{\mathsf T}\boldsymbol\mu+(\mathbf A^{\mathsf T}\mathbf u)^{\mathsf T}\mathbf Z\)에 넣고 독립을 쓰면 \(e^{j\mathbf u^{\mathsf T}\boldsymbol\mu}\prod_k e^{-(\mathbf A^{\mathsf T}\mathbf u)_k^2/2}=e^{j\mathbf u^{\mathsf T}\boldsymbol\mu-\mathbf u^{\mathsf T}\mathbf A\mathbf A^{\mathsf T}\mathbf u/2}\). 둘째 식은 앞에서 보였다. 마지막 주장: 모든 \(\mathbf u^{\mathsf T}\mathbf X\)가 가우시안이면 그 평균은 \(\mathbf u^{\mathsf T}\boldsymbol\mu\), 분산은 \(\mathbf u^{\mathsf T}\boldsymbol\Sigma\mathbf u\)이므로 \(E[e^{j\mathbf u^{\mathsf T}\mathbf X}]\)가 위 식과 같아지고, 특성 함수가 같으므로 \(N(\boldsymbol\mu,\boldsymbol\Sigma)\)이다. ∎</p></div>
+    <p>밀도식은 \(\boldsymbol\Sigma^{-1}\)을 쓰지만 특성 함수는 \(\boldsymbol\Sigma\)를 그대로 씁니다. 그래서 특이한 \(\boldsymbol\Sigma\)에서도 통하고, 성분 몇 개만 골라내는 주변 분포도 \(\boldsymbol\Sigma\)에서 해당 행과 열만 남기면 끝납니다. 적분은 필요 없습니다. 마지막 주장은 "어느 방향에서 그림자를 떠도 종 모양"이라는 뜻이고, 10장에서 가우시안 과정을 정의하는 데 다시 씁니다.</p>
+    <div class="callout"><strong>예제 2.2 (두 오차의 합)</strong> 예제 2.1의 오차에서 동·북 오차의 합이 10 m를 넘을 확률은?
+      <ol>
+        <li>\(X_1+X_2\)는 가우시안이고 분산은 \(9+25+2\cdot9=52\), 표준편차 7.21 m.</li>
+        <li>\(P(X_1+X_2>10)=Q(10/7.21)=Q(1.387)=0.083\).</li>
+        <li>상관을 잊고 \(9+25=34\)로 계산하면 \(Q(1.715)=0.043\)으로 절반밖에 안 나온다. 상관을 무시하면 위험을 과소평가한다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-gv-proj">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>어느 방향에서 보아도 종 모양인가</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="gv-cv-pr-c"></canvas><span class="cap">구름과 투영 방향 a (주황 점 끌기)</span></div>
+          <div><canvas id="gv-cv-pr-h"></canvas><span class="cap">aᵀX의 히스토그램과 N(0, aᵀΣa)</span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>같은 Σ를 가진 구름</span><div class="seg" id="gv-pr-s"><button data-value="g" class="on">가우시안</button><button data-value="u">균등을 섞음</button><button data-value="b">±1을 섞음</button></div></div>
+          <label class="ctrl"><span>방향 각도 <output id="gv-pr-t-out"></output></span><input type="range" id="gv-pr-t" min="0" max="180" step="1" value="30"></label>
+          <div class="btn-row"><button class="btn primary" id="gv-pr-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">aᵀX의 분산: 측정 / 이론</span><span class="v" id="gv-pr-o1">—</span></div>
+        <div class="stat"><span class="k">초과 첨도: 측정 / 이론</span><span class="v" id="gv-pr-o2">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '가우시안'에서 방향을 돌리면 폭만 바뀔 뿐 늘 같은 종 모양이고 초과 첨도는 0 근처입니다. ② '균등을 섞음'으로 바꾸면 분산은 여전히 aᵀΣa로 맞지만 방향에 따라 사각형, 사다리꼴, 삼각형 비슷한 모양이 나타납니다. ③ '±1을 섞음'은 점이 네 군데에만 있습니다. 공분산이 같아도 분포는 이렇게 다를 수 있습니다. 모델: X = LW, W의 성분은 독립·평균 0·분산 1. 표본 8000개, Σ = [1.44 0.9; 0.9 1].</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="independence">
+    <h2>무상관이면 독립: 결합 가우시안일 때만</h2>
+    <div class="callout deep"><strong>정리 2.6 (무상관 ⇔ 독립)</strong> \((X_1,\dots,X_n)\)이 <b>결합 가우시안</b>이면, 서로 무상관인 것과 서로 독립인 것은 같다. 벡터 묶음 \(\mathbf X_1,\mathbf X_2\)에 대해서도 \(\boldsymbol\Sigma_{12}=\mathbf 0\)이면 두 묶음이 독립이다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(\boldsymbol\Sigma\)의 비대각(블록)이 0이면 \(\mathbf u^{\mathsf T}\boldsymbol\Sigma\mathbf u\)가 묶음별 항의 합으로 갈라지고, 특성 함수가 \(\varphi_{\mathbf X_1}(\mathbf u_1)\varphi_{\mathbf X_2}(\mathbf u_2)\)로 곱해진다. 이는 독립인 경우의 특성 함수와 같다. 역은 1장에서 보았다. ∎</p></div>
+    <p>실무에서 큰 힘을 내는 정리입니다. 공분산 0은 재기 쉽지만 독립은 직접 확인할 길이 없기 때문입니다. 다만 "결합"이라는 말을 빼면 틀립니다. <b>성분 하나하나가 가우시안이라는 것만으로는 부족합니다.</b></p>
+    <div class="callout warn"><strong>반례: Y = SX</strong> \(X\)는 표준 정규, \(S\)는 동전을 던져 정한 \(\pm1\)(\(X\)와 독립)이고 \(Y=SX\)라 하자. 종 모양은 좌우 대칭이므로 부호를 뒤집어도 \(Y\)는 표준 정규다. \(E[XY]=E[S]E[X^2]=0\)이므로 무상관이다. 그런데 \(\lvert Y\rvert=\lvert X\rvert\)이니 독립일 수 없다. 결합 가우시안이 아니라는 증거는 합에 있다. \(X+Y\)는 확률 \(\tfrac12\)로 정확히 0이고 확률 \(\tfrac12\)로 \(2X\)다. 한 점에 확률이 뭉친 분포는 (분산이 2이므로 상수도 아니니) 가우시안이 아니다.</div>
+    <p>동전을 쓰지 않는 예도 있습니다. \(\lvert X\rvert\le c\)이면 \(Y=X\), 아니면 \(Y=-X\)로 정합니다. \(Y\)는 언제나 표준 정규이고, 상관 계수는 \(c\)를 키움에 따라 \(-1\)에서 \(1\)까지 이어지며 \(c\approx1.538\)에서 0이 됩니다. \(Y\)가 \(X\)의 함수인데도 무상관입니다.</p>
+
+    <div class="sim" id="sim-gv-pm">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>주변만 가우시안인 짝: X + Y가 들통낸다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="gv-cv-pm-s"></canvas><span class="cap">(X, Y) 산점도</span></div>
+          <div><canvas id="gv-cv-pm-h"></canvas><span class="cap">X + Y의 히스토그램, 점선은 N(0, 2+2ρ)</span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>짝 만들기</span><div class="seg" id="gv-pm-k"><button data-value="ind">독립</button><button data-value="s" class="on">Y = SX</button><button data-value="c">문턱에서 뒤집기</button></div></div>
+          <label class="ctrl" id="gv-pm-cw"><span>문턱 c <output id="gv-pm-c-out"></output></span><input type="range" id="gv-pm-c" min="0" max="3.5" step="0.02" value="1.54"></label>
+          <div class="btn-row"><button class="btn primary" id="gv-pm-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">ρ(X, Y): 측정 / 이론</span><span class="v" id="gv-pm-o1">—</span></div>
+        <div class="stat"><span class="k">Y의 분산, 초과 첨도</span><span class="v" id="gv-pm-o2">—</span></div>
+        <div class="stat"><span class="k">P(X + Y = 0): 측정 / 이론</span><span class="v" id="gv-pm-o3">—</span></div>
+        <div class="stat"><span class="k">ρ(X², Y²)</span><span class="v" id="gv-pm-o4">—</span></div>
+      </div>
+      <div class="gv-msg" id="gv-pm-msg"></div>
+      <div class="sim-note">해볼 것: ① 세 경우 모두 Y의 분산은 1, 초과 첨도는 0 근처입니다. Y만 보아서는 구별할 수 없습니다. ② '독립'에서는 X + Y가 점선과 맞지만 'Y = SX'에서는 0에 확률 절반이 뭉칩니다. ③ '문턱에서 뒤집기'에서 c를 1.54로 두면 ρ ≈ 0이고, 0에 뭉친 확률은 P(|X| &gt; c) ≈ 0.124입니다. 모델: 표본 10000개.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="conditional">
+    <h2>조건부 분포: 평균은 직선, 분산은 관측값과 무관</h2>
+    <div class="problem"><strong>동쪽 오차를 알게 되면 북쪽 오차는</strong>
+      <p>차가 남북으로 뻗은 도로 위에 있다는 것을 지도에서 알았습니다. 도로와 비교하니 지금 GPS의 동쪽 오차가 +3 m입니다. 북쪽 오차는 아직 모르지만, 두 오차가 상관되어 있으니 전보다는 잘 짐작할 수 있습니다. 얼마로 짐작하고, 얼마나 믿을까요?</p></div>
+    <p>1장의 LMMSE가 답의 절반입니다. \(\mathbf X_2\)로 \(\mathbf X_1\)을 추정한 오차 \(\mathbf e=\mathbf X_1-\boldsymbol\mu_1-\boldsymbol\Sigma_{12}\boldsymbol\Sigma_{22}^{-1}(\mathbf X_2-\boldsymbol\mu_2)\)는 \(\mathbf X_2\)와 무상관입니다. 가우시안에서는 정리 2.6 덕분에 무상관이 <b>독립</b>으로 올라갑니다. 오차가 관측과 독립이면 \(\mathbf X_2\)를 알든 모르든 오차의 분포는 그대로이고, 나머지 절반이 채워집니다.</p>
+    <div class="callout deep"><strong>정리 2.7 (조건부 가우시안)</strong> \(\begin{bmatrix}\mathbf X_1\\\mathbf X_2\end{bmatrix}\)가 가우시안이고 \(\boldsymbol\Sigma_{22}\)가 역행렬을 가지면, \(\mathbf X_2=\mathbf x_2\)일 때 \(\mathbf X_1\)도 가우시안이고
+      <div class="formula">$$E[\mathbf X_1\mid\mathbf x_2]=\boldsymbol\mu_1+\boldsymbol\Sigma_{12}\boldsymbol\Sigma_{22}^{-1}(\mathbf x_2-\boldsymbol\mu_2),\qquad \operatorname{Cov}(\mathbf X_1\mid\mathbf x_2)=\boldsymbol\Sigma_{11}-\boldsymbol\Sigma_{12}\boldsymbol\Sigma_{22}^{-1}\boldsymbol\Sigma_{21}.$$</div>
+      뒤의 행렬을 \(\boldsymbol\Sigma_{22}\)의 <span class="term">슈어 보수</span><span class="en">(Schur complement)</span>라 한다. 두 변수이면
+      <div class="formula">$$Y\mid X=x\ \sim\ N\!\Big(\mu_Y+\rho\frac{\sigma_Y}{\sigma_X}(x-\mu_X),\ \sigma_Y^2(1-\rho^2)\Big).$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \((\mathbf e,\mathbf X_2)\)는 가우시안의 선형 변환이므로 결합 가우시안이고 무상관이니 독립이다. \(\mathbf X_2=\mathbf x_2\)를 알 때 \(\mathbf X_1=(\text{상수})+\mathbf e\)이고 \(\mathbf e\)의 분포는 변하지 않는다. \(\operatorname{Cov}(\mathbf e)=\boldsymbol\Sigma_{11}-\boldsymbol\Sigma_{12}\boldsymbol\Sigma_{22}^{-1}\boldsymbol\Sigma_{21}\). ∎</p></div>
+    <p>여기에 가우시안의 특별함 두 가지가 있습니다. 최선의 추정 \(E[\mathbf X_1\mid\mathbf X_2]\)가 <b>일차식</b>이므로 LMMSE보다 나은 추정기가 없습니다. 그리고 남는 불확실성이 <b>무엇을 관측했는지와 무관</b>하므로, 재기 전에 미리 계산해 둘 수 있습니다. 칼만 필터가 이득을 측정값 없이 계산하는 것도 이 때문입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 262" role="img" aria-label="타원과 세로 단면, 회귀 직선이 긴 축보다 완만한 그림">
+        <rect x="8" y="8" width="744" height="246" rx="10" class="f-surface"/>
+        <g transform="translate(200,132)">
+          <line x1="-160" y1="0" x2="160" y2="0" class="s-axis"/><line x1="0" y1="112" x2="0" y2="-112" class="s-axis"/>
+          <path d="M100 -60 L99.6 -64.1 L98.5 -67.8 L96.6 -70.9 L94 -73.5 L90.6 -75.5 L86.6 -77 L81.9 -77.8 L76.6 -78.1 L70.7 -77.8 L64.3 -76.9 L57.4 -75.4 L50 -73.3 L42.3 -70.7 L34.2 -67.5 L25.9 -63.8 L17.4 -59.7 L8.7 -55 L0 -50 L-8.7 -44.6 L-17.4 -38.8 L-25.9 -32.8 L-34.2 -26.5 L-42.3 -20 L-50 -13.3 L-57.4 -6.5 L-64.3 0.3 L-70.7 7.1 L-76.6 13.8 L-81.9 20.5 L-86.6 27 L-90.6 33.2 L-94 39.3 L-96.6 45 L-98.5 50.4 L-99.6 55.4 L-100 60 L-99.6 64.1 L-98.5 67.8 L-96.6 70.9 L-94 73.5 L-90.6 75.5 L-86.6 77 L-81.9 77.8 L-76.6 78.1 L-70.7 77.8 L-64.3 76.9 L-57.4 75.4 L-50 73.3 L-42.3 70.7 L-34.2 67.5 L-25.9 63.8 L-17.4 59.7 L-8.7 55 L0 50 L8.7 44.6 L17.4 38.8 L25.9 32.8 L34.2 26.5 L42.3 20 L50 13.3 L57.4 6.5 L64.3 -0.3 L70.7 -7.1 L76.6 -13.8 L81.9 -20.5 L86.6 -27 L90.6 -33.2 L94 -39.3 L96.6 -45 L98.5 -50.4 L99.6 -55.4 L100 -60 Z" class="f-acc-soft" style="stroke-width:2"/>
+          <line x1="-125" y1="75" x2="125" y2="-75" style="stroke:var(--accent-2);stroke-width:2.4"/>
+          <line x1="-112" y1="81.4" x2="112" y2="-81.4" class="s-line" style="stroke-dasharray:5 4"/>
+          <circle cx="100" cy="-60" r="4" style="fill:var(--accent-2)"/><circle cx="-100" cy="60" r="4" style="fill:var(--accent-2)"/>
+          <line x1="50" y1="100" x2="50" y2="-108" class="s-line"/>
+          <path d="M51.2 100 L51.5 96.5 L51.7 93.1 L52.1 89.6 L52.4 86.1 L52.8 82.7 L53.3 79.2 L53.8 75.7 L54.4 72.3 L55.1 68.8 L55.8 65.3 L56.7 61.9 L57.5 58.4 L58.5 54.9 L59.5 51.5 L60.7 48 L61.9 44.5 L63.1 41.1 L64.4 37.6 L65.8 34.1 L67.2 30.7 L68.7 27.2 L70.2 23.7 L71.7 20.3 L73.2 16.8 L74.7 13.3 L76.2 9.9 L77.6 6.4 L79 2.9 L80.3 -0.5 L81.4 -4 L82.5 -7.5 L83.5 -10.9 L84.3 -14.4 L85 -17.9 L85.5 -21.3 L85.8 -24.8 L86 -28.3 L86 -31.7 L85.8 -35.2 L85.5 -38.7 L85 -42.1 L84.3 -45.6 L83.5 -49.1 L82.5 -52.5 L81.4 -56 L80.3 -59.5 L79 -62.9 L77.6 -66.4 L76.2 -69.9 L74.7 -73.3 L73.2 -76.8 L71.7 -80.3 L70.2 -83.7 L68.7 -87.2 L67.2 -90.7 L65.8 -94.1 L64.4 -97.6 L63.1 -101.1 L61.9 -104.5 L60.7 -108" style="fill:none;stroke:var(--accent);stroke-width:2.4"/>
+          <circle cx="50" cy="-30" r="4.5" class="f-acc"/>
+          <text x="50" y="116" text-anchor="middle" class="t-mono">x</text>
+          <text x="131" y="-72" class="t" style="fill:var(--accent-2);font-weight:700">E[Y|X]</text><text x="104" y="-96" class="t-dim">긴 축</text>
+        </g>
+        <g transform="translate(440,46)">
+          <text x="0" y="0" class="t" style="font-weight:700">단면에서 읽는 것</text>
+          <text x="0" y="28" class="t-dim">• 단면의 중심은 직선 위를 움직인다(회귀 직선)</text>
+          <text x="0" y="50" class="t-dim">• 단면의 폭은 어디서 잘라도 같다</text>
+          <text x="0" y="72" class="t-dim">• 직선은 타원의 세로 접점(주황 점)을 지난다</text>
+          <text x="0" y="94" class="t-dim">• 그래서 긴 축보다 완만하다</text>
+          <text x="0" y="130" class="t-acc">σ<tspan dy="3" font-size="9">Y</tspan><tspan dy="-3">²</tspan> = ρ²σ<tspan dy="3" font-size="9">Y</tspan><tspan dy="-3">²</tspan> (설명된 몫) + (1−ρ²)σ<tspan dy="3" font-size="9">Y</tspan><tspan dy="-3">²</tspan> (남은 몫)</text>
+          <rect x="0" y="146" width="104" height="20" style="fill:var(--accent-2-soft);stroke:var(--accent-2)"/><rect x="104" y="146" width="184" height="20" class="f-acc-soft"/>
+          <text x="52" y="161" text-anchor="middle" class="t-mono">9</text><text x="196" y="161" text-anchor="middle" class="t-mono">16</text>
+          <text x="0" y="184" class="t-dim">예제 2.3: 25 = 9 + 16 m²</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 2-3.</b> 결합 가우시안을 X = x에서 자른 단면. 조건부 평균은 직선, 조건부 분산은 상수다. 막대는 분산을 관측으로 설명된 몫과 남은 몫(슈어 보수)으로 나눈 것이다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 2.3 (동쪽 오차를 알았을 때)</strong> 예제 2.1에서 \(X_1=+3\) m를 알았다.
+      <ol>
+        <li>조건부 평균 \(\frac{9}{9}\cdot3=3\) m, 조건부 분산 \(25-\frac{9^2}{9}=16\). 즉 \(X_2\mid X_1=3\sim N(3,16)\)이고 표준편차가 5 m에서 4 m로 줄었다.</li>
+        <li>지도에는 북쪽으로 3 m 밀려 찍혔을 것으로 보고 되돌리면 된다. 동쪽 오차가 0이었더라도 줄어든 폭은 똑같이 4 m다.</li>
+        <li>거꾸로 \(X_2=5\) m를 알면 \(E[X_1\mid X_2=5]=\frac9{25}\cdot5=1.8\) m, 분산 \(9-\frac{81}{25}=5.76\), 표준편차 2.4 m. 두 회귀 직선은 다르다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-gv-cond">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>단면 끌기: 관측이 분포를 옮기고 좁힌다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="gv-cv-co-p"></canvas><span class="cap">동 오차 x → 북 오차 y (세로선 끌기)</span></div>
+          <div><canvas id="gv-cv-co-h"></canvas><span class="cap">북 오차: 관측 전 (점선)과 후 (실선)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>관측한 동 오차 x (m) <output id="gv-co-x-out"></output></span><input type="range" id="gv-co-x" min="-8" max="8" step="0.1" value="3"></label>
+          <label class="ctrl"><span>상관 계수 ρ <output id="gv-co-r-out"></output></span><input type="range" id="gv-co-r" min="-0.95" max="0.95" step="0.05" value="0.6"></label>
+          <label class="check"><input type="checkbox" id="gv-co-ax" checked> 타원의 긴 축도 보기</label>
+          <div class="btn-row"><button class="btn primary" id="gv-co-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">조건부 평균: 측정 / 이론</span><span class="v" id="gv-co-o1">—</span></div>
+        <div class="stat"><span class="k">조건부 표준편차: 측정 / 이론</span><span class="v" id="gv-co-o2">—</span></div>
+        <div class="stat"><span class="k">회귀 직선 / 긴 축의 기울기</span><span class="v" id="gv-co-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① x를 끌면 실선 봉우리가 평행 이동만 합니다. 폭은 그대로입니다. ② ρ = 0이면 관측해도 달라지는 것이 없고, |ρ| = 0.95이면 표준편차가 5 m에서 1.6 m로 줄어듭니다. ③ 긴 축(점선)을 추정에 쓰면 안 됩니다. x가 클수록 기울기 차이만큼 틀립니다. 모델: 표본 20000개 가운데 x ± 0.4 m 띠에 든 점으로 측정. 띠에 든 점이 적으면 측정값이 흔들립니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="fusion">
+    <h2>센서 융합: 정밀도로 가중한 평균</h2>
+    <div class="problem"><strong>두 센서가 다른 위치를 말할 때</strong>
+      <p>GPS는 14.0 m, 바퀴 회전수는 12.0 m라고 합니다. 반반으로 섞을까요, 더 좋은 쪽만 믿을까요? 둘 다 아쉽습니다. 나쁜 센서도 정보가 없지는 않습니다.</p></div>
+    <p>같은 값 \(x\)를 잰 두 측정 \(x_1=x+e_1\), \(x_2=x+e_2\)의 오차가 서로 독립이고 \(N(0,\sigma_1^2)\), \(N(0,\sigma_2^2)\)라고 합시다. \(x\)의 함수로 본 가능도는 종 두 개의 곱입니다. 종의 지수는 이차식이고 이차식의 합은 이차식이므로 곱도 종입니다. 이차항의 계수, 곧 분산의 역수가 더해집니다.</p>
+    <div class="callout deep"><strong>정리 2.8 (정밀도 가중 융합)</strong> 독립인 불편 측정 둘을 합친 최소 분산 추정은
+      <div class="formula">$$\hat x=\frac{x_1/\sigma_1^2+x_2/\sigma_2^2}{1/\sigma_1^2+1/\sigma_2^2},\quad \frac1{\sigma^2}=\frac1{\sigma_1^2}+\frac1{\sigma_2^2};\qquad \hat{\mathbf x}=\boldsymbol\Sigma\big(\boldsymbol\Sigma_1^{-1}\mathbf x_1+\boldsymbol\Sigma_2^{-1}\mathbf x_2\big),\quad \boldsymbol\Sigma^{-1}=\boldsymbol\Sigma_1^{-1}+\boldsymbol\Sigma_2^{-1}.$$</div>
+      분산의 역수를 <span class="term">정밀도</span><span class="en">(precision)</span>라 한다. 합친 분산은 어느 쪽보다도 작다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(\hat x=wx_1+(1-w)x_2\)의 오차 분산은 \(w^2\sigma_1^2+(1-w)^2\sigma_2^2\). 미분하면 \(w=\sigma_2^2/(\sigma_1^2+\sigma_2^2)\)로 위 식과 같고, 최솟값은 \(\sigma_1^2\sigma_2^2/(\sigma_1^2+\sigma_2^2)\). 가우시안이면 이것이 선형이 아닌 추정까지 통틀어 최소 분산인 불편 추정이다. 벡터의 경우도 이차형식을 완전제곱하면 같은 식이 된다. ∎</p></div>
+    <p>식을 \(\hat x=x_1+K(x_2-x_1)\), \(K=\sigma_1^2/(\sigma_1^2+\sigma_2^2)\)로 고쳐 쓰면 칼만 필터의 수정 단계가 됩니다. 앞의 믿음 \(x_1\)을, 새 측정과의 차이에 이득 \(K\)를 곱한 만큼 고친다는 뜻입니다(<a href="filters.html#kalman-scalar">16장</a>). 앞의 예측이 흐릴수록 \(K\)가 1에 가까워 측정을 믿습니다.</p>
+    <div class="callout"><strong>예제 2.4 (두 센서 합치기)</strong> \(x_1=12.0\) m(분산 4), \(x_2=15.0\) m(분산 1).
+      <ol>
+        <li>정밀도 \(0.25\)와 \(1\), 합 \(1.25\). \(\hat x=(0.25\cdot12+1\cdot15)/1.25=14.4\) m.</li>
+        <li>분산 \(1/1.25=0.8\), 표준편차 0.894 m. 좋은 센서(1 m)보다도 낫다. 반반 평균이면 분산이 \((4+1)/4=1.25\)로 오히려 좋은 센서 하나만 쓴 것보다 나쁘다.</li>
+        <li>2차원: 동쪽에 강한 센서 \(\operatorname{diag}(1,9)\)와 북쪽에 강한 센서 \(\operatorname{diag}(9,1)\)를 합치면 \(\operatorname{diag}(0.9,0.9)\). 서로 다른 방향의 약점을 메워 둥글고 작은 타원이 된다.</li>
+      </ol></div>
+    <div class="callout warn"><strong>전제가 깨지면 자신감만 커진다</strong> 정밀도를 더하려면 두 오차가 <b>독립</b>이어야 한다. 같은 위성 신호를 쓴 두 수신기처럼 공통 오차가 있으면 실제 분산은 공식이 말하는 것보다 크다. 같은 정보를 두 번 세는 셈이다. 아래 시뮬레이터의 '오차끼리의 상관'을 올려 보면 바로 보인다.</div>
+
+    <div class="sim" id="sim-gv-fusion">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>두 센서의 타원 겹치기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="gv-cv-fu-p"></canvas><span class="cap">측정 A·B를 끌기. 초록: 합친 추정</span></div>
+          <div><canvas id="gv-cv-fu-b"></canvas><span class="cap">위치 오차 RMS (m), 빨간 선: 공식</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>A의 약한 축 σ <output id="gv-fu-a-out"></output></span><input type="range" id="gv-fu-a" min="0.5" max="5" step="0.1" value="3"></label>
+          <label class="ctrl"><span>B의 약한 축 σ <output id="gv-fu-b-out"></output></span><input type="range" id="gv-fu-b" min="0.5" max="5" step="0.1" value="3"></label>
+          <label class="ctrl"><span>두 센서 축 사이 각도 <output id="gv-fu-t-out"></output></span><input type="range" id="gv-fu-t" min="0" max="90" step="5" value="90"></label>
+          <label class="ctrl"><span>오차끼리의 상관 <output id="gv-fu-r-out"></output></span><input type="range" id="gv-fu-r" min="0" max="0.95" step="0.05" value="0"></label>
+          <div class="btn-row"><button class="btn primary" id="gv-fu-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">합친 추정 (동, 북)</span><span class="v" id="gv-fu-o1">—</span></div>
+        <div class="stat"><span class="k">공식이 말하는 RMS</span><span class="v" id="gv-fu-o2">—</span></div>
+        <div class="stat"><span class="k">실제 RMS: 측정 / 이론</span><span class="v" id="gv-fu-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 두 측정을 끌어 보면 초록 점은 두 점을 잇는 직선 위가 아니라 각 센서가 강한 방향의 좌표를 골라 가진 자리로 갑니다(각도 90°일 때 뚜렷). ② A의 약한 축을 5로 키워도 합친 오차는 B보다 커지지 않습니다. ③ 상관을 0.9로 올리면 공식이 말하는 RMS(빨간 선)는 그대로인데 실제 오차는 커집니다. 모델: 강한 축 σ = 1 m, 4000번 되풀이. 상관은 같은 방향으로 틀리게 하는 백색 성분끼리 줍니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="moments">
+    <h2>가우시안의 4차 적률: 이세를리스 공식</h2>
+    <div class="problem"><strong>제곱기를 지난 잡음의 상관</strong>
+      <p>전력을 재려고 잡음 \(X(t)\)를 제곱했습니다. 제곱한 신호가 시간이 지나며 얼마나 비슷하게 유지되는지 알려면 \(E[X(t)^2X(t+\tau)^2]\) 같은 네 개짜리 곱의 평균이 필요합니다. 일반적인 분포라면 4차 통계를 따로 재야 합니다. 가우시안이면 공분산만으로 계산됩니다.</p></div>
+    <div class="callout deep"><strong>정리 2.9 (이세를리스 공식, 위크 공식)</strong> 평균 0인 결합 가우시안 \(X_1,\dots,X_4\)에 대해 \(R_{ij}=E[X_iX_j]\)라 하면
+      <div class="formula">$$E[X_1X_2X_3X_4]=R_{12}R_{34}+R_{13}R_{24}+R_{14}R_{23}.$$</div>
+      일반적으로 짝수 개의 곱의 평균은 <b>둘씩 짝짓는 모든 방법</b>에 대한 공분산 곱의 합이고, 홀수 개이면 0이다.
+      <p style="margin:8px 0 0"><b>증명.</b> 먼저 \(E[X_1g(\mathbf X)]=\sum_jR_{1j}E[\partial g/\partial x_j]\)를 보인다. 표준 정규에서는 \(ze^{-z^2/2}=-(e^{-z^2/2})'\)이므로 부분적분으로 \(E[Z_kh(\mathbf Z)]=E[\partial h/\partial z_k]\)이고, \(\mathbf X=\mathbf A\mathbf Z\)에 연쇄 법칙을 쓰면 된다. 이제 \(g=X_2X_3X_4\)를 넣으면 미분이 하나씩 지워 \(R_{12}E[X_3X_4]+R_{13}E[X_2X_4]+R_{14}E[X_2X_3]\)이 된다. 더 긴 곱은 같은 식을 되풀이한다. ∎</p></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 190" role="img" aria-label="네 변수를 둘씩 짝짓는 세 가지 방법">
+        <rect x="8" y="8" width="744" height="174" rx="10" class="f-surface"/>
+        <g transform="translate(60,42)"><line x1="0" y1="0" x2="70" y2="0" style="stroke:var(--accent);stroke-width:4"/><line x1="0" y1="66" x2="70" y2="66" style="stroke:var(--accent-2);stroke-width:4"/><circle cx="0" cy="0" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="0" y="4" text-anchor="middle" class="t-mono">1</text><circle cx="70" cy="0" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="70" y="4" text-anchor="middle" class="t-mono">2</text><circle cx="0" cy="66" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="0" y="70" text-anchor="middle" class="t-mono">3</text><circle cx="70" cy="66" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="70" y="70" text-anchor="middle" class="t-mono">4</text><text x="35" y="112" text-anchor="middle" class="t-acc">R₁₂R₃₄</text></g><text x="184" y="82" text-anchor="middle" class="t" style="font-size:20px">+</text><g transform="translate(240,42)"><line x1="0" y1="0" x2="0" y2="66" style="stroke:var(--accent);stroke-width:4"/><line x1="70" y1="0" x2="70" y2="66" style="stroke:var(--accent-2);stroke-width:4"/><circle cx="0" cy="0" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="0" y="4" text-anchor="middle" class="t-mono">1</text><circle cx="70" cy="0" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="70" y="4" text-anchor="middle" class="t-mono">2</text><circle cx="0" cy="66" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="0" y="70" text-anchor="middle" class="t-mono">3</text><circle cx="70" cy="66" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="70" y="70" text-anchor="middle" class="t-mono">4</text><text x="35" y="112" text-anchor="middle" class="t-acc">R₁₃R₂₄</text></g><text x="364" y="82" text-anchor="middle" class="t" style="font-size:20px">+</text><g transform="translate(420,42)"><line x1="0" y1="0" x2="70" y2="66" style="stroke:var(--accent);stroke-width:4"/><line x1="70" y1="0" x2="0" y2="66" style="stroke:var(--accent-2);stroke-width:4"/><circle cx="0" cy="0" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="0" y="4" text-anchor="middle" class="t-mono">1</text><circle cx="70" cy="0" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="70" y="4" text-anchor="middle" class="t-mono">2</text><circle cx="0" cy="66" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="0" y="70" text-anchor="middle" class="t-mono">3</text><circle cx="70" cy="66" r="13" class="f-elev" style="stroke:var(--text-dim)"/><text x="70" y="70" text-anchor="middle" class="t-mono">4</text><text x="35" y="112" text-anchor="middle" class="t-acc">R₁₄R₂₃</text></g>
+        <g transform="translate(548,46)">
+          <text x="0" y="0" class="t" style="font-weight:700">모두 같은 변수라면</text>
+          <text x="0" y="26" class="t-dim">세 항이 모두 σ²·σ²</text>
+          <text x="0" y="50" class="t-acc">E[X⁴] = 3σ⁴</text>
+          <text x="0" y="80" class="t-dim">6차는 짝짓기 15가지: 15σ⁶</text>
+          <text x="0" y="104" class="t-dim">(2k)차: 1·3·5···(2k−1)·σ²ᵏ</text>
+        </g>
+      </svg>
+      <figcaption><b>그림 2-4.</b> 네 개를 둘씩 짝짓는 방법은 셋뿐이다. 짝마다 공분산을 곱하고 세 경우를 더한다. 초과 첨도의 기준값 3이 여기서 나온다.</figcaption>
+    </figure>
+    <p>자주 쓰는 특별한 경우입니다. 평균이 0이고 \(c=E[XY]\)이면</p>
+    <div class="formula">$$E[X^2Y^2]=\sigma_X^2\sigma_Y^2+2c^2,\qquad \operatorname{Cov}(X^2,Y^2)=2c^2,\qquad E[X^3Y]=3\sigma_X^2\,c .$$
+      <div class="where">WSS 가우시안 과정이면 제곱한 신호의 자기상관은 \(R_{X^2}(\tau)=R_X(0)^2+2R_X(\tau)^2\). 6장에서 주기도표의 분산이 줄지 않는 까닭, 4장에서 분산 추정의 정확도를 계산할 때 쓴다.</div></div>
+    <div class="callout"><strong>예제 2.5 (제곱기)</strong> 분산 1, \(\rho=0.6\)인 결합 가우시안 \(X,Y\)에 대해
+      <ol>
+        <li>\(E[X^2Y^2]=1+2(0.36)=1.72\). 독립이라면 1이었을 값이다.</li>
+        <li>\(\operatorname{Cov}(X^2,Y^2)=0.72\)이고 \(\operatorname{Var}(X^2)=3-1=2\)이므로 \(X^2\)과 \(Y^2\)의 상관 계수는 \(0.36=\rho^2\). 제곱하면 상관이 약해지고 부호를 잃는다.</li>
+        <li>무상관(\(c=0\))이면 \(\operatorname{Cov}(X^2,Y^2)=0\). 1장의 '제곱끼리의 상관' 시험에서 가우시안만 0이 나온 이유다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-gv-moment">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>4차 적률: 공분산만으로 맞힐 수 있는가</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="gv-cv-mo-s"></canvas><span class="cap">(X, Y): 분산 1, 상관 ρ</span></div>
+          <div><canvas id="gv-cv-mo-b"></canvas><span class="cap">막대: 측정, 가로선: 이세를리스 예측</span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>재료</span><div class="seg" id="gv-mo-s"><button data-value="g" class="on">가우시안</button><button data-value="u">균등</button><button data-value="l">라플라스</button></div></div>
+          <label class="ctrl"><span>상관 계수 ρ <output id="gv-mo-r-out"></output></span><input type="range" id="gv-mo-r" min="-0.9" max="0.9" step="0.05" value="0.6"></label>
+          <div class="btn-row"><button class="btn primary" id="gv-mo-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">E[X²Y²]: 측정 / 예측 1+2ρ²</span><span class="v" id="gv-mo-o1">—</span></div>
+        <div class="stat"><span class="k">E[X³Y]: 측정 / 예측 3ρ</span><span class="v" id="gv-mo-o2">—</span></div>
+        <div class="stat"><span class="k">E[X⁴]: 측정 / 예측 3</span><span class="v" id="gv-mo-o3">—</span></div>
+        <div class="stat"><span class="k">이 재료의 참값 (차례로)</span><span class="v" id="gv-mo-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '가우시안'에서는 ρ를 어떻게 바꿔도 막대가 예측선에 닿습니다. ② '균등'에서는 E[X⁴]이 1.8, '라플라스'에서는 6으로, 공분산이 같아도 4차 적률이 전혀 다릅니다. 17장의 첨도와 고차 통계가 이 차이를 씁니다. ③ ρ의 부호를 바꾸면 E[X³Y]만 부호가 바뀝니다. 모델: Y = ρX + √(1−ρ²)W, 표본 40000개. 라플라스는 꼬리가 두꺼워 측정이 더 흔들립니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="clt">
+    <h2>왜 가우시안이 자주 나오나: 중심극한정리</h2>
+    <p>저항의 열잡음은 헤아릴 수 없이 많은 전자가 제각기 움직여 만든 작은 전압의 합입니다. 작고 독립인 요인이 많이 더해지면, 하나하나의 분포가 무엇이든 합은 종 모양에 가까워집니다.</p>
+    <div class="callout deep"><strong>정리 2.10 (중심극한정리)</strong> \(X_1,X_2,\dots\)가 독립이고 같은 분포를 따르며 평균 \(\mu\), 분산 \(\sigma^2\lt\infty\)이면
+      <div class="formula">$$\frac{X_1+\cdots+X_n-n\mu}{\sigma\sqrt n}\ \longrightarrow\ N(0,1)\quad(n\to\infty,\ \text{분포의 뜻에서}).$$</div>
+      벡터 \(\mathbf X_i\)이면 \(\frac1{\sqrt n}\sum(\mathbf X_i-\boldsymbol\mu)\to N(\mathbf 0,\boldsymbol\Sigma)\).
+      <p style="margin:8px 0 0"><b>증명의 핵심.</b> 표준화한 변수의 특성 함수는 \(\varphi(u)=1-\frac{u^2}2+(\text{더 작은 항})\)이다. 합의 특성 함수는 \(\varphi(u/\sqrt n)^n\approx\big(1-\frac{u^2}{2n}\big)^n\to e^{-u^2/2}\). 분포의 나머지 특징(비대칭, 꼬리)은 3차 이상의 항에 있고 \(n\)이 커지며 사라진다. 특성 함수의 수렴이 분포의 수렴을 뜻한다는 정리는 증명 없이 쓴다. 벡터는 모든 방향 \(\mathbf a^{\mathsf T}\mathbf X_i\)에 1차원 정리를 쓰면 정리 2.5에서 따라 나온다. ∎</p></div>
+    <p>숫자로 말하면, 합의 왜도는 \(1/\sqrt n\)배로, 초과 첨도는 \(1/n\)배로 줄어듭니다. 그런데 세 가지를 조심해야 합니다. 첫째, <b>가운데부터 맞고 꼬리는 늦게</b> 맞습니다. 비트 오류율처럼 \(10^{-6}\)의 꼬리를 볼 때는 가운데가 종 모양이라고 안심할 수 없습니다. 둘째, 분산이 무한한 분포에는 통하지 않습니다. 코시 분포는 아무리 많이 평균해도 여전히 코시입니다. 셋째, 한두 요인이 나머지를 압도하면 그 요인의 모양이 남습니다. 임펄스 잡음이 그렇습니다(17장).</p>
+    <div class="callout"><strong>예제 2.6 (저항 100개 직렬)</strong> 100 Ω 저항의 오차가 ±5% 안에서 균등하고 서로 독립이라 하자. 100개를 직렬로 이은 합이 10 kΩ에서 50 Ω 넘게 벗어날 확률은?
+      <ol>
+        <li>하나의 오차: ±5 Ω 균등, 분산 \(10^2/12=8.33\), 표준편차 2.89 Ω.</li>
+        <li>합의 표준편차: \(2.89\sqrt{100}=28.9\) Ω. 합은 거의 가우시안이다.</li>
+        <li>\(P(\lvert\text{오차}\rvert>50)\approx2Q(50/28.9)=2Q(1.732)=0.083\). 몬테카를로로도 0.083. 최악의 경우를 더한 ±500 Ω보다 훨씬 좁은 범위에 모인다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-gv-clt">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>합의 분포가 종 모양으로: 가운데와 꼬리</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="gv-cv-cl-h"></canvas><span class="cap">표준화한 합의 히스토그램과 N(0,1)</span></div>
+          <div><canvas id="gv-cv-cl-t"></canvas><span class="cap">오른쪽 꼬리 P(합 &gt; x), 로그 눈금</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>더하는 것 하나의 분포</span><select id="gv-cl-d"><option value="uni">균등</option><option value="exp" selected>지수 (한쪽으로 치우침)</option><option value="coin">동전 ±1</option><option value="imp">드문 임펄스 (5%만 0이 아님)</option><option value="cau">코시 (분산 무한)</option></select></label>
+          <label class="ctrl"><span>더하는 개수 n <output id="gv-cl-n-out"></output></span><input type="range" id="gv-cl-n"></label>
+          <div class="btn-row"><button class="btn primary" id="gv-cl-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">왜도: 측정 / 이론</span><span class="v" id="gv-cl-o1">—</span></div>
+        <div class="stat"><span class="k">초과 첨도: 측정 / 이론</span><span class="v" id="gv-cl-o2">—</span></div>
+        <div class="stat"><span class="k">P(합 &gt; 3): 측정 / 가우시안</span><span class="v" id="gv-cl-o3">—</span></div>
+      </div>
+      <div class="gv-msg" id="gv-cl-msg"></div>
+      <div class="sim-note">해볼 것: ① '균등'은 n = 5만 되어도 눈으로 구별이 안 됩니다. ② '지수'에서 n = 30이면 왼쪽 가운데는 잘 맞지만 오른쪽 꼬리 P(합 &gt; 3)은 아직 가우시안의 세 배가 넘습니다. ③ '코시'는 n을 100으로 올려도 종 모양이 되지 않습니다. 모델: 합 20000개. 코시는 표준화할 분산이 없어 n으로 나눈 뒤 사분위수가 N(0,1)과 같도록 눈금만 맞췄습니다.</div>
+    </div>
+    <p>중심극한정리는 "합의 한 시각의 값"에 대해서도, "여러 시각의 값을 묶은 벡터"에 대해서도 성립합니다. 그래서 수많은 작은 원인의 합인 잡음은 파형 전체가 결합 가우시안이 됩니다. 이것이 10장의 가우시안 과정입니다.</p>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <div class="uses">
+      <a href="gaussian-process.html"><small>10장 · 가우시안 과정</small>성분이 끝없이 많은 가우시안 벡터<br><span>조건부 분포가 곧 관측을 지나는 예측 곡선이 된다.</span></a>
+      <a href="filters.html#kalman-scalar"><small>16장 · 칼만 필터</small>융합을 시간마다 되풀이<br><span>예측과 측정을 정밀도로 가중해 합친다.</span></a>
+      <a href="noise.html#envelope"><small>9장 · 포락선</small>레일리 분포<br><span>정리 2.3의 1 − e^(−k²/2)이 포락선의 누적 분포다.</span></a>
+      <a href="https://system.euiyun.com/car/chapters/perception.html#fusion"><small>CARBOOK</small>자율주행 센서 융합과 측위<br><span>카메라·레이더·GNSS의 오차 타원을 합친다.</span></a>
+      <a href="../../probability/chapters/joint.html#bivariate"><small>PROBABILITYBOOK</small>이변량 정규와 등고선<br><span>두 변수를 손으로 만들고 회귀 직선을 읽는 연습.</span></a>
+      <a href="../../probability/chapters/limit-theorems.html#clt"><small>PROBABILITYBOOK</small>중심극한정리와 표본 크기<br><span>평균의 분포와 신뢰 구간으로 이어진다.</span></a>
+    </div>
+  </section>
+
+  <!-- =============================================================== summary -->
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>가우시안 벡터는 \(\mathbf X=\mathbf A\mathbf Z+\boldsymbol\mu\)로 만들 수 있는 것 전부이고, \(\boldsymbol\mu\)와 \(\boldsymbol\Sigma\)가 분포를 완전히 정한다.</li>
+      <li>등고선은 마할라노비스 거리가 같은 타원이다. 2차원에서 \(P(D\le k)=1-e^{-k^2/2}\): 39.3%, 86.5%, 98.9%. 95%는 \(k=2.448\).</li>
+      <li>선형 변환, 주변, 합은 모두 가우시안이다. 모든 일차 결합이 가우시안인 것과 결합 가우시안인 것은 같다.</li>
+      <li>결합 가우시안이면 무상관 ⇔ 독립. 성분이 각각 가우시안인 것만으로는 부족하다(\(Y=SX\)).</li>
+      <li>조건부 분포는 가우시안. 평균은 관측의 일차식, 분산은 슈어 보수로 관측값과 무관하다.</li>
+      <li>독립인 측정의 융합은 정밀도 가중 평균이고 정밀도가 더해진다. 오차가 상관되면 공식이 실제보다 낙관적이다.</li>
+      <li>\(E[X_1X_2X_3X_4]=R_{12}R_{34}+R_{13}R_{24}+R_{14}R_{23}\). 중심극한정리는 가운데부터 맞고 꼬리는 늦으며, 분산이 무한하면 통하지 않는다.</li>
+    </ol>
+  </section>
+
+  <!-- =============================================================== quiz -->
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. 2차원 가우시안 오차에서 1시그마 타원 안에 들어갈 확률은?</p><div class="opts">
+        <button class="opt" data-correct>약 39%</button><button class="opt">약 50%</button><button class="opt">약 68%</button><button class="opt">공분산의 모양에 따라 다르다</button>
+      </div><div class="quiz-exp">\(1-e^{-1/2}=0.393\). 68%는 1차원 구간의 값이다. 백색화하면 어떤 타원이든 원이 되므로 모양과 무관하다.</div></div>
+
+      <div class="quiz-q"><p>Q2. 동·북 오차가 독립이고 표준편차가 똑같이 4 m이다. 95%가 들어가는 원의 반지름은?</p><div class="opts">
+        <button class="opt">7.8 m</button><button class="opt">8.0 m</button><button class="opt" data-correct>9.8 m</button><button class="opt">12.0 m</button>
+      </div><div class="quiz-exp">\(k=\sqrt{-2\ln0.05}=2.448\)이므로 \(4\cdot2.448=9.8\) m. 7.8 m는 1차원의 1.96배를 잘못 쓴 값이다.</div></div>
+
+      <div class="quiz-q"><p>Q3. \(X\)와 \(Y\)가 각각 표준 정규이고 \(\operatorname{Cov}(X,Y)=0\)이다. 반드시 참인 것은?</p><div class="opts">
+        <button class="opt">\(X\)와 \(Y\)는 독립이다</button><button class="opt">\(X+Y\sim N(0,2)\)이다</button><button class="opt" data-correct>\(\operatorname{Var}(X+Y)=2\)이다</button><button class="opt">\((X,Y)\)는 결합 가우시안이다</button>
+      </div><div class="quiz-exp">분산의 덧셈은 무상관이면 언제나 성립한다. 나머지는 결합 가우시안일 때만 참이고, \(Y=SX\)가 반례다.</div></div>
+
+      <div class="quiz-q"><p>Q4. \(\boldsymbol\mu=\mathbf 0\), \(\boldsymbol\Sigma=\begin{bmatrix}4&amp;2\\2&amp;5\end{bmatrix}\)인 가우시안에서 \(X_1=2\)를 관측했다. \(X_2\)의 조건부 분포는?</p><div class="opts">
+        <button class="opt">\(N(2,5)\)</button><button class="opt" data-correct>\(N(1,4)\)</button><button class="opt">\(N(1,5)\)</button><button class="opt">\(N(0.8,3.2)\)</button>
+      </div><div class="quiz-exp">평균 \(\frac24\cdot2=1\), 분산 \(5-\frac{2^2}{4}=4\). \(N(0.8,3.2)\)는 두 변수를 바꿔 \(X_2=2\)로 \(X_1\)을 추정한 답이다.</div></div>
+
+      <div class="quiz-q"><p>Q5. 분산 9인 센서가 10, 분산 1인 센서가 20을 가리켰다(오차는 독립). 최소 분산 추정과 그 분산은?</p><div class="opts">
+        <button class="opt">15, 2.5</button><button class="opt">20, 1</button><button class="opt" data-correct>19, 0.9</button><button class="opt">19, 5</button>
+      </div><div class="quiz-exp">정밀도 \(\frac19\)와 1. \((\frac{10}9+20)/(\frac{10}9)=19\), 분산 \(\frac9{10}\). 가중치는 1 : 9다.</div></div>
+
+      <div class="quiz-q"><p>Q6. 평균 0, 분산 1인 결합 가우시안 \(X,Y\)의 상관이 \(\rho=0.5\)이다. \(E[X^2Y^2]\)는?</p><div class="opts">
+        <button class="opt">0.25</button><button class="opt">1</button><button class="opt">1.25</button><button class="opt" data-correct>1.5</button>
+      </div><div class="quiz-exp">짝짓기 세 가지: \(E[X^2]E[Y^2]+2E[XY]^2=1+2\cdot0.25=1.5\).</div></div>
+
+      <div class="quiz-q"><p>Q7. 결합 가우시안에서 조건부 분산이 관측값 \(x\)와 무관한 근본 이유는?</p><div class="opts">
+        <button class="opt">가우시안은 좌우 대칭이기 때문</button><button class="opt" data-correct>추정 오차가 관측과 무상관이고, 결합 가우시안이므로 독립이기 때문</button><button class="opt">평균이 0이기 때문</button><button class="opt">\(\boldsymbol\Sigma\)가 양의 정부호이기 때문</button>
+      </div><div class="quiz-exp">LMMSE 오차는 어떤 분포에서도 관측과 무상관이다. 이것이 독립으로 올라가는 것은 결합 가우시안일 때뿐이다. 다른 분포에서는 조건부 분산이 \(x\)에 따라 달라질 수 있다(1장의 삼각형 예).</div></div>
+
+      <div class="quiz-q"><p>Q8. 중심극한정리에 대한 설명으로 <b>틀린</b> 것은?</p><div class="opts">
+        <button class="opt">더하는 변수가 이산이어도 성립한다</button><button class="opt">합의 초과 첨도는 \(1/n\)로 줄어든다</button><button class="opt" data-correct>코시 분포도 충분히 많이 더하면 가우시안이 된다</button><button class="opt">가운데보다 꼬리가 늦게 맞는다</button>
+      </div><div class="quiz-exp">코시 분포는 분산(평균도)이 없어 정리의 조건을 만족하지 않는다. 독립인 코시 변수의 평균은 몇 개를 모아도 같은 코시 분포다.</div></div>
+    </div>
+  </section>
+</main>
+<script>
+/* ================================================================ 이 장의 도우미 */
+const GV = {
+  n(v, d = 2) {
+    if (!isFinite(v)) return "—";
+    let r = Number(v.toFixed(d)); if (Object.is(r, -0)) r = 0;
+    return r.toFixed(d).replace("-", "−");
+  },
+  small(s) { return `<span style="font-size:14px">${s}</span>`; },
+  box(w, h, label) { return { x: 46, y: 32, w: w - 46 - 14, h: h - 32 - (label ? 44 : 26) }; },
+  opt: { minHeight: 270, maxHeight: 330, aspect: 0.95 },
+  /** 점구름(빠른 사각 점) */
+  cloud(P, x, y, n, col, alpha = 0.5, s = 2.4) {
+    const c = P.ctx; c.save(); c.globalAlpha = alpha; c.fillStyle = col;
+    for (let i = 0; i < n; i++) c.fillRect(P.X(x[i]) - s / 2, P.Y(y[i]) - s / 2, s, s);
+    c.restore();
+  },
+  /** 공분산 S의 k배 타원 */
+  ell(P, S, k, o = {}) {
+    const a = Math.sqrt(Math.max(S[0][0], 0)), b = a > 1e-9 ? S[0][1] / a : 0, c = Math.sqrt(Math.max(0, S[1][1] - b * b));
+    P.param((t) => [k * a * Math.cos(t), k * (b * Math.cos(t) + c * Math.sin(t))], 0, 2 * Math.PI, Object.assign({ n: 120, close: true }, o));
+  },
+  /** 표본 공분산과 평균 */
+  cov(x, y, n = x.length) {
+    let a = 0, b = 0; for (let i = 0; i < n; i++) { a += x[i]; b += y[i]; } a /= n; b /= n;
+    let p = 0, q = 0, r = 0; for (let i = 0; i < n; i++) { const u = x[i] - a, v = y[i] - b; p += u * u; q += u * v; r += v * v; }
+    return { mx: a, my: b, S: [[p / n, q / n], [q / n, r / n]], rho: q / Math.sqrt(p * r) };
+  },
+  /** 배경색 테두리를 두른 글자(점구름 위에서도 읽히게) */
+  tag(P, t, x, y, dx, dy, col) {
+    const c = P.ctx; c.save(); c.font = "700 13px " + getComputedStyle(document.body).getPropertyValue("--font"); c.textAlign = "left"; c.textBaseline = "middle"; c.lineJoin = "round";
+    c.strokeStyle = P.P.bg; c.lineWidth = 4; c.strokeText(t, P.X(x) + dx, P.Y(y) + dy); c.fillStyle = col; c.fillText(t, P.X(x) + dx, P.Y(y) + dy); c.restore();
+  },
+  bars(ctx, c, data, col, alpha = 0.35) {
+    if (data.length < 2) return; const w = data[1][0] - data[0][0]; ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.rect(c.box.x, c.box.y, c.box.w, c.box.h); ctx.clip();
+    data.forEach(([x, v]) => { if (v > 0) ctx.fillRect(c.X(x - w / 2) + 0.5, c.Y(v), Math.max(1, c.X(x + w / 2) - c.X(x - w / 2) - 1), c.Y(0) - c.Y(v)); });
+    ctx.restore();
+  },
+  /** CSS 색 → [r,g,b] */
+  hex(c) { const e = document.createElement("canvas").getContext("2d"); e.fillStyle = c; const s = e.fillStyle; return [1, 3, 5].map((p) => parseInt(s.slice(p, p + 2), 16)); },
+  /** 0~1 값을 배경 → 강조색으로 */
+  ramp(C) { const a = GV.hex(C.bg), b = GV.hex(C.accent); return (v) => a.map((q, i) => Math.round(q + (b[i] - q) * MB.clamp(v, 0, 1))); },
+  f2(x, y, S) { const d = S[0][0] * S[1][1] - S[0][1] * S[0][1]; return Math.exp(-0.5 * (S[1][1] * x * x - 2 * S[0][1] * x * y + S[0][0] * y * y) / d) / (2 * Math.PI * Math.sqrt(d)); },
+  pdf(m, s, a, b, n = 240) { const o = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; o.push([x, RP.normPdf(x, m, s)]); } return o; },
+  /** 대칭 2×2의 함수: V f(Λ) Vᵀ */
+  fun(S, f) { const e = MB.mat.eigSym(S), [u, v] = e.vectors, a = f(e.values[0]), b = f(e.values[1]); return [[a * u[0] * u[0] + b * v[0] * v[0], a * u[0] * u[1] + b * v[0] * v[1]], [a * u[0] * u[1] + b * v[0] * v[1], a * u[1] * u[1] + b * v[1] * v[1]]]; },
+};
+
+/* ================================================================ 1. 밀도 지도 */
+(function () {
+  const NM = 2000; let rho = 0.6, a = 1, b = 1.5, pts = true, seed = 2, Z = [], X = new Float64Array(NM), Y = new Float64Array(NM);
+  const gen = () => { const r = RP.rng(seed); Z = [r.white(NM), r.white(NM)]; }; gen();
+  const S = () => [[a * a, rho * a * b], [rho * a * b, b * b]];
+  const calc = () => { const s = Math.sqrt(1 - rho * rho); for (let i = 0; i < NM; i++) { X[i] = a * Z[0][i]; Y[i] = b * (rho * Z[0][i] + s * Z[1][i]); } }; calc();
+  const V = 5.2;
+  const pl = MB.plane("#gv-cv-de-h", Object.assign({
+    x: [-V, V], y: null, grid: false, axes: false, draw(P) {
+      const C = P.P, q = S(), n = 110, d = new Float64Array(n * n), top = GV.f2(0, 0, q);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) d[i * n + j] = Math.sqrt(GV.f2(P.ix(((j + 0.5) * P.w) / n), P.iy(((i + 0.5) * P.h) / n), q) / top) * 0.8;
+      MB.drawGray(P.ctx, d, n, n, 0, 0, P.w, P.h, { map: GV.ramp(C), smooth: true });
+      P.grid({ alpha: 0.5 }); P.axes();
+      if (pts) GV.cloud(P, X, Y, 500, C.text, 0.4, 2);
+      [1, 2, 3].forEach((k) => GV.ell(P, q, k, { color: C.accent2, width: k === 1 ? 2.2 : 1.4, dash: k === 1 ? [] : [5, 4] }));
+    },
+  }, GV.opt));
+  const cv = MB.canvas("#gv-cv-de-m", (ctx, w, h) => {
+    const C = MB.palette(), top = 1.12 * Math.max(RP.normPdf(0, 0, a), RP.normPdf(0, 0, b), 0.4), o = { x: [-V, V], y: [0, top] };
+    const c = MB.chart(ctx, GV.box(w, h, 1), Object.assign({ xLabel: "x₁ 또는 x₂", series: [] }, o));
+    GV.bars(ctx, c, RP.density(X, 40, -V, V), C.accent, 0.3); GV.bars(ctx, c, RP.density(Y, 40, -V, V), C.accent2, 0.3);
+    MB.chart(ctx, c.box, Object.assign({ xTicks: [], yTicks: [], series: [{ data: GV.pdf(0, a, -V, V), color: C.accent, width: 2.4 }, { data: GV.pdf(0, b, -V, V), color: C.accent2, width: 2.4 }] }, o));
+    const q = S(), d = q[0][0] * q[1][1] - q[0][1] ** 2;
+    MB.stat("gv-de-o1", GV.n(d, 3)); MB.stat("gv-de-o2", GV.n(1 / (2 * Math.PI * Math.sqrt(d)), 3)); MB.stat("gv-de-o3", `${GV.n(GV.cov(X, Y).rho)} / ${GV.n(rho)}`);
+  }, GV.opt);
+  const upd = () => { calc(); pl.redraw(); cv.redraw(); };
+  MB.range("gv-de-r", (v) => GV.n(v), (v) => { rho = v; upd(); });
+  MB.range("gv-de-a", (v) => v.toFixed(1), (v) => { a = v; upd(); });
+  MB.range("gv-de-b", (v) => v.toFixed(1), (v) => { b = v; upd(); });
+  MB.check("gv-de-p", (v) => { pts = v; pl.redraw(); });
+  document.getElementById("gv-de-re").addEventListener("click", () => { seed++; gen(); upd(); });
+})();
+
+/* ================================================================ 2. 확률 타원 */
+(function () {
+  const NM = 10000; let k = 1, rho = 0.6, N = 1000, seed = 5, Z = [], X = new Float64Array(NM), Y = new Float64Array(NM), D = new Float64Array(NM), cv = null;
+  const gen = () => { const r = RP.rng(seed); Z = [r.white(NM), r.white(NM)]; }; gen();
+  const S = () => [[9, 15 * rho], [15 * rho, 25]];
+  const calc = () => { const s = Math.sqrt(1 - rho * rho); for (let i = 0; i < NM; i++) { X[i] = 3 * Z[0][i]; Y[i] = 5 * (rho * Z[0][i] + s * Z[1][i]); D[i] = Math.hypot(Z[0][i], Z[1][i]); } }; calc();
+  const pt = { x: 3, y: -5, r: 8 };
+  const maha = (x, y) => { const q = S(), d = q[0][0] * q[1][1] - q[0][1] ** 2; return Math.sqrt((q[1][1] * x * x - 2 * q[0][1] * x * y + q[0][0] * y * y) / d); };
+  const pl = MB.plane("#gv-cv-el-c", Object.assign({
+    x: [-17, 17], y: null, gridStep: 5, points: [pt], draw(P) {
+      const C = P.P, n = Math.min(N, 3000); pt.color = C.ok; const c = P.ctx; c.save(); c.globalAlpha = 0.55;
+      for (let i = 0; i < n; i++) { c.fillStyle = D[i] <= k ? C.accent : C.dim; c.fillRect(P.X(X[i]) - 1.2, P.Y(Y[i]) - 1.2, 2.4, 2.4); } c.restore();
+      GV.ell(P, S(), k, { color: C.accent2, width: 2.4 });
+      P.line(0, 0, pt.x, pt.y, { color: C.ok, width: 1.6, dash: [4, 4] });
+      MB.stat("gv-el-o3", `${GV.n(Math.hypot(pt.x, pt.y))} m`); MB.stat("gv-el-o4", GV.n(maha(pt.x, pt.y)));
+      if (cv) cv.redraw();
+    },
+  }, GV.opt));
+  cv = MB.canvas("#gv-cv-el-p", (ctx, w, h) => {
+    const C = MB.palette(), p2 = [], p1 = [], em = []; for (let i = 0; i <= 160; i++) { const q = i / 40; p2.push([q, 1 - Math.exp((-q * q) / 2)]); p1.push([q, 1 - 2 * RP.Q(q)]); }
+    const cnt = new Float64Array(41); for (let i = 0; i < N; i++) for (let j = Math.max(0, Math.ceil(D[i] * 10)); j <= 40; j++) cnt[j]++;
+    for (let j = 0; j <= 40; j++) em.push([j / 10, cnt[j] / N]);
+    const c = MB.chart(ctx, GV.box(w, h, 1), { x: [0, 4], y: [0, 1.02], yTicks: [0, 0.25, 0.5, 0.75, 1], xLabel: "k (시그마 배수)", vlines: [{ x: k, color: C.accent2 }], series: [{ data: p1, color: C.dim, width: 1.6, dash: [5, 4] }, { data: em, color: C.accent, width: 5 }, { data: p2, color: C.accent2, width: 2 }], points: [{ x: k, y: 1 - Math.exp((-k * k) / 2), color: C.accent2, r: 5 }] });
+    ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--font"); ctx.textAlign = "left"; ctx.textBaseline = "middle"; const lx = c.X(1.95), ly = c.Y(0.3); ctx.fillStyle = C.bg; ctx.fillRect(lx - 6, ly - 11, 112, 60);
+    [["2차원 이론", C.accent2, []], ["2차원 측정", C.accent, []], ["1차원 ±kσ", C.dim, [5, 4]]].forEach(([t, q, d], i) => { ctx.strokeStyle = q; ctx.lineWidth = i === 1 ? 5 : 2; ctx.setLineDash(d); ctx.beginPath(); ctx.moveTo(lx, ly + i * 19); ctx.lineTo(lx + 20, ly + i * 19); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = C.dim; ctx.fillText(t, lx + 26, ly + i * 19); });
+    let n = 0; for (let i = 0; i < N; i++) if (D[i] <= k) n++;
+    MB.stat("gv-el-o1", `${GV.n((100 * n) / N, 1)}% / ${GV.n(100 * (1 - Math.exp((-k * k) / 2)), 1)}%`); MB.stat("gv-el-o2", `${GV.n(100 * (1 - 2 * RP.Q(k)), 1)}%`);
+  }, GV.opt);
+  const gk = MB.range("gv-el-k", (v) => v.toFixed(2), (v) => { k = v; pl.redraw(); });
+  MB.range("gv-el-r", (v) => GV.n(v, 1), (v) => { rho = v; calc(); pl.redraw(); });
+  MB.steps("gv-el-n", [100, 300, 1000, 3000, 10000], (v) => String(v), 1000, (v) => { N = v; pl.redraw(); });
+  document.getElementById("gv-el-95").addEventListener("click", () => gk.set(2.45));
+  document.getElementById("gv-el-re").addEventListener("click", () => { seed++; gen(); calc(); pl.redraw(); });
+})();
+
+/* ================================================================ 3. 투영 */
+(function () {
+  const NM = 8000, L = [[1.2, 0], [0.75, Math.sqrt(1 - 0.5625)]], S = MB.mat.mul(L, MB.mat.transpose(L)); let src = "g", th = 30, seed = 3, X = new Float64Array(NM), Y = new Float64Array(NM), cv = null;
+  const gen = () => { const r = RP.rng(seed), f = src === "g" ? () => r.n() : src === "u" ? () => Math.sqrt(3) * (2 * r.u() - 1) : () => r.sign(); for (let i = 0; i < NM; i++) { const a = f(), b = f(); X[i] = L[0][0] * a; Y[i] = L[1][0] * a + L[1][1] * b; } }; gen();
+  const R = 3.2, pt = { x: R * Math.cos(Math.PI / 6), y: R * Math.sin(Math.PI / 6), r: 8 }; let gt = null;
+  pt.constrain = (p) => { let a = Math.atan2(p.y, p.x); if (a < 0) a = p.x < 0 ? Math.PI : 0; p.x = R * Math.cos(a); p.y = R * Math.sin(a); th = (a * 180) / Math.PI; };
+  const pl = MB.plane("#gv-cv-pr-c", Object.assign({
+    x: [-4.3, 4.3], y: null, points: [pt], onDrag() { if (gt) gt.set(Math.round(th)); }, draw(P) {
+      const C = P.P, c = Math.cos((th * Math.PI) / 180), s = Math.sin((th * Math.PI) / 180); pt.color = C.accent2;
+      P.line(-4.5 * c, -4.5 * s, 4.5 * c, 4.5 * s, { color: C.accent2, width: 1.6 });
+      GV.cloud(P, X, Y, src === "b" ? 300 : 1800, C.accent, 0.45, src === "b" ? 9 : 2.2);
+      for (let i = 0; i < 6; i++) { const d = X[i] * c + Y[i] * s; P.line(X[i], Y[i], d * c, d * s, { color: C.dim, width: 1.2, dash: [3, 3] }); P.dot(d * c, d * s, { r: 3, color: C.accent2 }); }
+      if (cv) cv.redraw();
+    },
+  }, GV.opt));
+  cv = MB.canvas("#gv-cv-pr-h", (ctx, w, h) => {
+    const C = MB.palette(), t = (th * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t), d = new Float64Array(NM); for (let i = 0; i < NM; i++) d[i] = c * X[i] + s * Y[i];
+    const v = c * c * S[0][0] + 2 * c * s * S[0][1] + s * s * S[1][1], sd = Math.sqrt(v), o = { x: [-4.3, 4.3], y: [0, Math.max(0.6, 1.5 * RP.normPdf(0, 0, sd))] };
+    const ch = MB.chart(ctx, GV.box(w, h, 1), Object.assign({ xLabel: "aᵀX", series: [] }, o)); GV.bars(ctx, ch, RP.density(d, 50, -4.3, 4.3), C.accent, 0.45);
+    MB.chart(ctx, ch.box, Object.assign({ xTicks: [], yTicks: [], series: [{ data: GV.pdf(0, sd, -4.3, 4.3), color: C.accent2, width: 2.4 }] }, o));
+    const a = c * L[0][0] + s * L[1][0], b = s * L[1][1], ex = ((src === "g" ? 0 : src === "u" ? -1.2 : -2) * (a ** 4 + b ** 4)) / (a * a + b * b) ** 2;
+    MB.stat("gv-pr-o1", `${GV.n(RP.variance(d), 3)} / ${GV.n(v, 3)}`); MB.stat("gv-pr-o2", `${GV.n(RP.shape(d).kurt)} / ${GV.n(ex)}`);
+  }, GV.opt);
+  gt = MB.range("gv-pr-t", (v) => v + "°", (v) => { th = v; pt.x = R * Math.cos((v * Math.PI) / 180); pt.y = R * Math.sin((v * Math.PI) / 180); pl.redraw(); });
+  MB.seg("gv-pr-s", (v) => { src = v; gen(); pl.redraw(); });
+  document.getElementById("gv-pr-re").addEventListener("click", () => { seed++; gen(); pl.redraw(); });
+})();
+
+/* ================================================================ 4. 반례 */
+(function () {
+  const NM = 10000; let k = "s", c = 1.54, seed = 7, X = new Float64Array(NM), Y = new Float64Array(NM);
+  const F3 = (t) => 1 - 2 * RP.Q(t) - Math.sqrt(2 / Math.PI) * t * Math.exp((-t * t) / 2);
+  const gen = () => { const r = RP.rng(seed), W = r.white(NM), V = r.white(NM); for (let i = 0; i < NM; i++) { X[i] = W[i]; Y[i] = k === "ind" ? V[i] : k === "s" ? (V[i] > 0 ? W[i] : -W[i]) : Math.abs(W[i]) <= c ? W[i] : -W[i]; } }; gen();
+  const th = () => (k === "ind" ? { r: 0, p: 0 } : k === "s" ? { r: 0, p: 0.5 } : { r: 2 * F3(c) - 1, p: 2 * RP.Q(c) });
+  const pl = MB.plane("#gv-cv-pm-s", Object.assign({ x: [-4.2, 4.2], y: null, draw(P) { GV.cloud(P, X, Y, 1500, P.P.accent, 0.5, 2.6); } }, GV.opt));
+  const cv = MB.canvas("#gv-cv-pm-h", (ctx, w, h) => {
+    const C = MB.palette(), t = th(), s = new Float64Array(NM); let z = 0; const rest = []; for (let i = 0; i < NM; i++) { s[i] = X[i] + Y[i]; if (Math.abs(s[i]) < 1e-12) z++; else rest.push(s[i]); }
+    const o = { x: [-6, 6], y: [0, 0.55] }, ch = MB.chart(ctx, GV.box(w, h, 1), Object.assign({ xLabel: "X + Y", series: [] }, o));
+    GV.bars(ctx, ch, RP.density(rest, 48, -6, 6).map(([x, v]) => [x, (v * rest.length) / NM]), C.accent, 0.45);
+    const sd = Math.sqrt(2 + 2 * t.r); if (sd > 0.05) MB.chart(ctx, ch.box, Object.assign({ xTicks: [], yTicks: [], series: [{ data: GV.pdf(0, sd, -6, 6), color: C.dim, width: 2, dash: [5, 4] }] }, o));
+    if (z > 0) { ctx.strokeStyle = C.bad; ctx.fillStyle = C.bad; ctx.lineWidth = 4; const y1 = ch.box.y + 26; ctx.beginPath(); ctx.moveTo(ch.X(0), ch.Y(0)); ctx.lineTo(ch.X(0), y1 + 8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ch.X(0), y1 - 3); ctx.lineTo(ch.X(0) - 7, y1 + 10); ctx.lineTo(ch.X(0) + 7, y1 + 10); ctx.fill(); ctx.font = "700 12px " + getComputedStyle(document.body).getPropertyValue("--font"); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(`0에 확률 ${GV.n(z / NM, 3)}`, ch.X(0) + 12, y1 + 2); }
+    const q = GV.cov(X, Y), a = X.map((v) => v * v), b = Y.map((v) => v * v);
+    MB.stat("gv-pm-o1", `${GV.n(q.rho)} / ${GV.n(t.r)}`); MB.stat("gv-pm-o2", `${GV.n(q.S[1][1])}, ${GV.n(RP.shape(Y).kurt)}`); MB.stat("gv-pm-o3", `${GV.n(z / NM, 3)} / ${GV.n(t.p, 3)}`); MB.stat("gv-pm-o4", GV.n(GV.cov(a, b).rho));
+    document.getElementById("gv-pm-msg").innerHTML = k === "ind" ? "정말 결합 가우시안인 경우입니다. X + Y도 가우시안이고 제곱끼리도 무상관입니다." : k === "s" ? "점이 두 직선 y = x, y = −x 위에만 있습니다. <b>Y만 보면 완벽한 표준 정규</b>이지만 짝으로는 가우시안과 거리가 멉니다." : "Y는 X의 함수입니다(동전도 없습니다). c를 옮기면 Y의 분포는 그대로인데 상관만 바뀝니다.";
+  }, GV.opt);
+  const upd = () => { gen(); pl.redraw(); cv.redraw(); document.getElementById("gv-pm-cw").style.opacity = k === "c" ? 1 : 0.4; };
+  MB.seg("gv-pm-k", (v) => { k = v; upd(); });
+  MB.range("gv-pm-c", (v) => v.toFixed(2), (v) => { c = v; upd(); });
+  document.getElementById("gv-pm-re").addEventListener("click", () => { seed++; upd(); });
+  upd();
+})();
+
+/* ================================================================ 5. 조건부 단면 */
+(function () {
+  const NM = 20000, HW = 0.4; let x0 = 3, rho = 0.6, ax = true, seed = 2, Z = [], X = new Float64Array(NM), Y = new Float64Array(NM), gx = null, cv = null;
+  const gen = () => { const r = RP.rng(seed); Z = [r.white(NM), r.white(NM)]; }; gen();
+  const calc = () => { const s = Math.sqrt(1 - rho * rho); for (let i = 0; i < NM; i++) { X[i] = 3 * Z[0][i]; Y[i] = 5 * (rho * Z[0][i] + s * Z[1][i]); } }; calc();
+  const slope = () => (rho * 5) / 3, axis = () => 0.5 * Math.atan2(30 * rho, 9 - 25);
+  const pl = MB.plane("#gv-cv-co-p", Object.assign({
+    x: [-13, 13], y: [-16, 16], gridStep: 4, onPointer(x) { if (gx) gx.set(MB.clamp(x, -8, 8)); }, draw(P) {
+      const C = P.P, S = [[9, 15 * rho], [15 * rho, 25]]; GV.cloud(P, X, Y, 1500, C.dim, 0.4, 2.2);
+      GV.ell(P, S, 1, { color: C.accent, width: 2 }); GV.ell(P, S, 2, { color: C.accent, width: 1.3, dash: [5, 4] });
+      if (ax) { const t = axis(), c = Math.cos(t), s = Math.sin(t); P.line(-30 * c, -30 * s, 30 * c, 30 * s, { color: C.text, width: 1.6, dash: [6, 5] }); }
+      P.line(-14, -14 * slope(), 14, 14 * slope(), { color: C.accent2, width: 2.4 });
+      P.ctx.save(); P.ctx.globalAlpha = 0.25; P.ctx.fillStyle = C.accent2; P.ctx.fillRect(P.X(x0 - HW), 0, P.X(x0 + HW) - P.X(x0 - HW), P.h); P.ctx.restore();
+      P.dot(x0, slope() * x0, { r: 6, color: C.accent2, stroke: C.bg });
+      if (cv) cv.redraw();
+    },
+  }, GV.opt));
+  cv = MB.canvas("#gv-cv-co-h", (ctx, w, h) => {
+    const C = MB.palette(), m = slope() * x0, s = 5 * Math.sqrt(1 - rho * rho), sel = []; for (let i = 0; i < NM; i++) if (Math.abs(X[i] - x0) < HW) sel.push(Y[i]);
+    const o = { x: [-18, 18], y: [0, Math.max(0.12, 1.25 * RP.normPdf(0, 0, s))] }, ch = MB.chart(ctx, GV.box(w, h, 1), Object.assign({ xLabel: "북 오차 y (m)", series: [] }, o));
+    if (sel.length > 20) GV.bars(ctx, ch, RP.density(sel, 36, -18, 18), C.accent2, 0.35);
+    MB.chart(ctx, ch.box, Object.assign({ xTicks: [], yTicks: [], series: [{ data: GV.pdf(0, 5, -18, 18), color: C.dim, width: 1.8, dash: [5, 4] }, { data: GV.pdf(m, s, -18, 18, 500), color: C.accent2, width: 2.6 }] }, o));
+    const ok = sel.length > 20; MB.stat("gv-co-o1", `${ok ? GV.n(RP.mean(sel)) : "—"} / ${GV.n(m)}`); MB.stat("gv-co-o2", `${ok ? GV.n(Math.sqrt(RP.variance(sel))) : "—"} / ${GV.n(s)}`);
+    MB.stat("gv-co-o3", `${GV.n(slope())} / ${Math.abs(rho) < 1e-9 ? "수직" : GV.n(Math.tan(axis()))}`);
+  }, GV.opt);
+  gx = MB.range("gv-co-x", (v) => GV.n(v, 1), (v) => { x0 = v; pl.redraw(); });
+  MB.range("gv-co-r", (v) => GV.n(v), (v) => { rho = v; calc(); pl.redraw(); });
+  MB.check("gv-co-ax", (v) => { ax = v; pl.redraw(); });
+  document.getElementById("gv-co-re").addEventListener("click", () => { seed++; gen(); calc(); pl.redraw(); });
+})();
+
+/* ================================================================ 6. 센서 융합 */
+(function () {
+  const NM = 4000; let a = 3, b = 3, th = 90, r = 0, seed = 6, Z = [], cv = null, F = null;
+  const gen = () => { const g = RP.rng(seed); Z = [0, 1, 2, 3].map(() => g.white(NM)); }; gen();
+  const cov = (s, t) => { const c = Math.cos(t), q = Math.sin(t); return [[c * c + s * s * q * q, c * q * (1 - s * s)], [c * q * (1 - s * s), q * q + s * s * c * c]]; }; // 강한 축(σ = 1)의 각도 t
+  const pA = { x: -2.2, y: 2.4, r: 8 }, pB = { x: 2.4, y: -1.6, r: 8 };
+  const M = MB.mat, add = (A, B) => A.map((u, i) => u.map((v, j) => v + B[i][j])), tr = (A) => A[0][0] + A[1][1];
+  const calc = () => {
+    const SA = cov(a, 0), SB = cov(b, (th * Math.PI) / 180), iA = M.inv(SA), iB = M.inv(SB), S = M.inv(add(iA, iB)), WA = M.mul(S, iA), WB = M.mul(S, iB), hA = GV.fun(SA, Math.sqrt), hB = GV.fun(SB, Math.sqrt), s = Math.sqrt(1 - r * r);
+    let ea = 0, eb = 0, em = 0, ef = 0;
+    for (let i = 0; i < NM; i++) {
+      const u = Z[0][i], v = Z[1][i], p = r * u + s * Z[2][i], q = r * v + s * Z[3][i], ax = hA[0][0] * u + hA[0][1] * v, ay = hA[1][0] * u + hA[1][1] * v, bx = hB[0][0] * p + hB[0][1] * q, by = hB[1][0] * p + hB[1][1] * q;
+      ea += ax * ax + ay * ay; eb += bx * bx + by * by; em += ((ax + bx) ** 2 + (ay + by) ** 2) / 4;
+      ef += (WA[0][0] * ax + WA[0][1] * ay + WB[0][0] * bx + WB[0][1] * by) ** 2 + (WA[1][0] * ax + WA[1][1] * ay + WB[1][0] * bx + WB[1][1] * by) ** 2;
+    }
+    const cr = M.mul(M.mul(WA, M.mul(hA, hB)), M.transpose(WB));
+    F = { SA, SB, S, WA, WB, rms: [ea, eb, em, ef].map((v) => Math.sqrt(v / NM)), claim: Math.sqrt(tr(S)), real: Math.sqrt(tr(S) + 2 * r * tr(cr)) };
+  }; calc();
+  const ellAt = (P, p, S, k, o) => { const A = Math.sqrt(S[0][0]), B = S[0][1] / A, D = Math.sqrt(Math.max(0, S[1][1] - B * B)); P.param((t) => [p.x + k * A * Math.cos(t), p.y + k * (B * Math.cos(t) + D * Math.sin(t))], 0, 2 * Math.PI, Object.assign({ n: 120, close: true }, o)); };
+  const pl = MB.plane("#gv-cv-fu-p", Object.assign({
+    x: [-8.4, 8.4], y: null, gridStep: 2, points: [pA, pB], draw(P) {
+      const C = P.P; pA.color = C.accent; pB.color = C.accent2;
+      ellAt(P, pA, F.SA, 1, { color: C.accent, width: 2 }); ellAt(P, pB, F.SB, 1, { color: C.accent2, width: 2 });
+      P.line(pA.x, pA.y, pB.x, pB.y, { color: C.faint, width: 1.2, dash: [4, 4] });
+      const f = { x: F.WA[0][0] * pA.x + F.WA[0][1] * pA.y + F.WB[0][0] * pB.x + F.WB[0][1] * pB.y, y: F.WA[1][0] * pA.x + F.WA[1][1] * pA.y + F.WB[1][0] * pB.x + F.WB[1][1] * pB.y };
+      ellAt(P, f, F.S, 1, { color: C.ok, width: 2.8 }); P.dot(f.x, f.y, { r: 6, color: C.ok, stroke: C.bg });
+      GV.tag(P, "A", pA.x, pA.y, 11, -12, C.accent); GV.tag(P, "B", pB.x, pB.y, 11, -12, C.accent2); GV.tag(P, "융합", f.x, f.y, 11, 13, C.ok);
+      MB.stat("gv-fu-o1", `(${GV.n(f.x)}, ${GV.n(f.y)})`); if (cv) cv.redraw();
+    },
+  }, GV.opt));
+  cv = MB.canvas("#gv-cv-fu-b", (ctx, w, h) => {
+    const C = MB.palette(), nm = ["A만", "B만", "반반", "융합"], col = [C.accent, C.accent2, C.dim, C.ok], top = Math.max(...F.rms) * 1.2, x = { x: 46, y: 32, w: w - 60, h: h - 62 };
+    const c = MB.chart(ctx, x, { x: [0, 4], y: [0, top], xTicks: [], series: [] });
+    ctx.textAlign = "center"; ctx.font = "13px " + getComputedStyle(document.body).getPropertyValue("--font");
+    F.rms.forEach((v, i) => { const a0 = c.X(i + 0.2), a1 = c.X(i + 0.8); ctx.globalAlpha = 0.7; ctx.fillStyle = col[i]; ctx.fillRect(a0, c.Y(v), a1 - a0, c.Y(0) - c.Y(v)); ctx.globalAlpha = 1; ctx.fillStyle = C.text; ctx.textBaseline = "bottom"; ctx.fillText(GV.n(v), (a0 + a1) / 2, c.Y(v) - 3); ctx.textBaseline = "top"; ctx.fillText(nm[i], (a0 + a1) / 2, c.Y(0) + 7); });
+    ctx.strokeStyle = C.bad; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(c.X(3.08), c.Y(F.claim)); ctx.lineTo(c.X(3.92), c.Y(F.claim)); ctx.stroke();
+    MB.stat("gv-fu-o2", GV.n(F.claim) + " m"); MB.stat("gv-fu-o3", `${GV.n(F.rms[3])} / ${GV.n(F.real)} m`);
+  }, GV.opt);
+  const upd = () => { calc(); pl.redraw(); };
+  MB.range("gv-fu-a", (v) => v.toFixed(1), (v) => { a = v; upd(); }); MB.range("gv-fu-b", (v) => v.toFixed(1), (v) => { b = v; upd(); });
+  MB.range("gv-fu-t", (v) => v + "°", (v) => { th = v; upd(); }); MB.range("gv-fu-r", (v) => v.toFixed(2), (v) => { r = v; upd(); });
+  document.getElementById("gv-fu-re").addEventListener("click", () => { seed++; gen(); upd(); });
+})();
+
+/* ================================================================ 7. 4차 적률 */
+(function () {
+  const NM = 40000; let src = "g", rho = 0.6, seed = 4, W = [], X = new Float64Array(NM), Y = new Float64Array(NM);
+  const K = { g: 3, u: 1.8, l: 6 };
+  const gen = () => { const r = RP.rng(seed), f = src === "g" ? () => r.n() : src === "u" ? () => Math.sqrt(3) * (2 * r.u() - 1) : () => r.lap(Math.SQRT1_2); W = [new Float64Array(NM), new Float64Array(NM)]; for (let i = 0; i < NM; i++) { W[0][i] = f(); W[1][i] = f(); } }; gen();
+  const calc = () => { const s = Math.sqrt(1 - rho * rho); for (let i = 0; i < NM; i++) { X[i] = W[0][i]; Y[i] = rho * W[0][i] + s * W[1][i]; } }; calc();
+  const pl = MB.plane("#gv-cv-mo-s", Object.assign({ x: [-4.6, 4.6], y: null, draw(P) { GV.cloud(P, X, Y, 2500, P.P.accent, 0.4, 2.2); } }, GV.opt));
+  const cv = MB.canvas("#gv-cv-mo-b", (ctx, w, h) => {
+    const C = MB.palette(); let a = 0, b = 0, d = 0; for (let i = 0; i < NM; i++) { const x = X[i], y = Y[i], x2 = x * x; a += x2 * y * y; b += x2 * x * y; d += x2 * x2; } a /= NM; b /= NM; d /= NM;
+    const m = [a, b, d], p = [1 + 2 * rho * rho, 3 * rho, 3], k = K[src], t = [rho * rho * k + 1 - rho * rho, rho * k, k], nm = ["E[X²Y²]", "E[X³Y]", "E[X⁴]"];
+    const lo = Math.min(-0.4, p[1] * 1.25, t[1] * 1.25), hi = Math.max(3.6, k * 1.15), c = MB.chart(ctx, { x: 40, y: 32, w: w - 54, h: h - 62 }, { x: [0, 3], y: [lo, hi], xTicks: [], hlines: [{ y: 0, color: C.dim, dash: [] }], series: [] });
+    ctx.font = "13px " + getComputedStyle(document.body).getPropertyValue("--font"); ctx.textAlign = "center"; ctx.textBaseline = "top";
+    m.forEach((v, i) => { const x0 = c.X(i + 0.22), x1 = c.X(i + 0.78); ctx.globalAlpha = 0.6; ctx.fillStyle = C.accent; ctx.fillRect(x0, Math.min(c.Y(v), c.Y(0)), x1 - x0, Math.abs(c.Y(v) - c.Y(0))); ctx.globalAlpha = 1; ctx.strokeStyle = C.accent2; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(c.X(i + 0.1), c.Y(p[i])); ctx.lineTo(c.X(i + 0.9), c.Y(p[i])); ctx.stroke(); ctx.fillStyle = C.text; ctx.fillText(nm[i], (x0 + x1) / 2, h - 24); });
+    MB.stat("gv-mo-o1", `${GV.n(a)} / ${GV.n(p[0])}`); MB.stat("gv-mo-o2", `${GV.n(b)} / ${GV.n(p[1])}`); MB.stat("gv-mo-o3", `${GV.n(d)} / 3.00`); MB.stat("gv-mo-o4", GV.small(t.map((v) => GV.n(v)).join(", ")));
+  }, GV.opt);
+  const upd = () => { calc(); pl.redraw(); cv.redraw(); };
+  MB.range("gv-mo-r", (v) => GV.n(v), (v) => { rho = v; upd(); });
+  MB.seg("gv-mo-s", (v) => { src = v; gen(); upd(); });
+  document.getElementById("gv-mo-re").addEventListener("click", () => { seed++; gen(); upd(); });
+})();
+
+/* ================================================================ 8. 중심극한정리 */
+(function () {
+  const NM = 20000, P = 0.05, S3 = Math.sqrt(12); let k = "exp", n = 3, seed = 12, S = new Float64Array(NM), so = null;
+  const D = {
+    uni: { f: (r) => (r.u() - 0.5) * S3, sk: 0, ku: -1.2, msg: "대칭이고 꼬리가 짧아 아주 빨리 가까워집니다. 균등 12개의 합에서 6을 빼 정규 난수로 쓰던 옛 방법이 이 성질에 기댄 것입니다." },
+    exp: { f: (r) => r.exp(1) - 1, sk: 2, ku: 6, msg: "한쪽으로 치우친 분포라 왜도 2가 1/√n로 천천히 줄어듭니다. 오른쪽 꼬리는 가우시안보다 두껍고 왼쪽 꼬리는 얇습니다." },
+    coin: { f: (r) => r.sign(), sk: 0, ku: -2, msg: "이산 분포의 합은 끝까지 이산입니다. 값이 2/√n 간격으로만 나옵니다. 막대 하나의 넓이가 그 값의 확률이고, 누적 확률은 계단으로 종 모양을 따라갑니다." },
+    imp: { f: (r) => (r.u() < P ? r.n() / Math.sqrt(P) : 0), sk: 0, ku: 3 / P - 3, msg: "드물지만 큰 값이 섞인 분포입니다. n이 1/0.05 = 20보다 작으면 임펄스가 하나도 없거나 하나뿐인 경우가 많아 종 모양과 거리가 멉니다." },
+    cau: { f: (r) => Math.tan(Math.PI * (r.u() - 0.5)), sk: NaN, ku: NaN, msg: "분산이 무한해 정리의 조건을 만족하지 않습니다. n을 바꿔도 모양이 그대로이고 꼬리는 1/x로만 줄어듭니다." },
+  };
+  const gen = () => { const r = RP.rng(seed), f = D[k].f, q = k === "cau" ? 0.6744898 / n : 1 / Math.sqrt(n); for (let i = 0; i < NM; i++) { let s = 0; for (let j = 0; j < n; j++) s += f(r); S[i] = s * q; } so = Float64Array.from(S).sort(); }; gen();
+  const tail = (x) => { let a = 0, b = NM; while (a < b) { const m = (a + b) >> 1; if (so[m] > x) b = m; else a = m + 1; } return (NM - a) / NM; };
+  const ch = MB.canvas("#gv-cv-cl-h", (ctx, w, h) => {
+    const C = MB.palette(), wd = 2 / Math.sqrt(n), den = k === "coin" ? Array.from({ length: n + 1 }, (_, j) => (2 * j - n) / Math.sqrt(n)).map((x) => [x, (tail(x - wd / 2) - tail(x + wd / 2)) / wd]) : RP.density(S, 60, -4.5, 4.5), o = { x: [-4.5, 4.5], y: [0, MB.clamp(1.1 * Math.max(...den.map((d) => d[1])), 0.55, 1.1)] }, c = MB.chart(ctx, GV.box(w, h, 1), Object.assign({ xLabel: "표준화한 합", series: [] }, o));
+    GV.bars(ctx, c, den, C.accent, 0.45); MB.chart(ctx, c.box, Object.assign({ xTicks: [], yTicks: [], series: [{ data: GV.pdf(0, 1, -4.5, 4.5), color: C.accent2, width: 2.4 }] }, o));
+  }, GV.opt);
+  const ct = MB.canvas("#gv-cv-cl-t", (ctx, w, h) => {
+    const C = MB.palette(), e = [], g = []; for (let i = 0; i <= 100; i++) { const x = i / 20, t = tail(x); if (t > 0) e.push([x, t]); g.push([x, RP.Q(x)]); }
+    MB.chart(ctx, GV.box(w, h, 1), { x: [0, 5], y: [1e-4, 1], logY: true, yFmt: (v) => ({ 1: "1", 0.1: "0.1", 0.01: "0.01" }[Number(v.toPrecision(2))] || (v < 5e-4 ? "10⁻⁴" : "10⁻³")), xLabel: "x", series: [{ data: g, color: C.accent2, width: 2.4 }, { data: e, color: C.accent, width: 2.6 }], vlines: [{ x: 3, color: C.faint }] });
+    const q = RP.shape(S), d = D[k], na = k === "cau"; MB.stat("gv-cl-o1", na ? "정의되지 않음" : `${GV.n(q.skew)} / ${GV.n(d.sk / Math.sqrt(n))}`); MB.stat("gv-cl-o2", na ? "정의되지 않음" : `${GV.n(q.kurt)} / ${GV.n(d.ku / n)}`); MB.stat("gv-cl-o3", `${GV.n(tail(3), 4)} / ${GV.n(RP.Q(3), 4)}`);
+    document.getElementById("gv-cl-msg").textContent = d.msg;
+  }, GV.opt);
+  const upd = MB.throttle(() => { gen(); ch.redraw(); ct.redraw(); });
+  MB.steps("gv-cl-n", [1, 2, 3, 5, 10, 30, 100], (v) => String(v), 3, (v) => { n = v; upd(); });
+  document.getElementById("gv-cl-d").addEventListener("change", (e) => { k = e.target.value; upd(); });
+  document.getElementById("gv-cl-re").addEventListener("click", () => { seed++; upd(); });
+})();
+</script>
+</body>
+</html>

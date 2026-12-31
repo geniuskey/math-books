@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>정상성과 에르고딕성: 광의 정상(WSS) 판정·주기 정상·시간 평균과 앙상블 평균 · RandomBook</title>
+<meta name="description" content="한 번의 긴 측정으로 잡음 규격을 만들어도 되는 까닭. 협의 정상과 광의 정상의 판정법, 주기 정상, 에르고딕성과 평균 에르고딕 정리, 상관 시간과 유효 표본 수, 정상이지만 에르고딕이 아닌 랜덤 직류를 시뮬레이터로 배웁니다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .st-two { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .st-two > div { position: relative; min-width: 0; }
+  .st-two > div + div { border-top: 1px solid var(--border); }
+  .st-cap { position: absolute; left: 8px; top: 6px; font: 600 11.5px var(--mono); color: var(--text-dim); pointer-events: none; background: color-mix(in srgb, var(--canvas-bg) 82%, transparent); padding: 1px 5px; border-radius: 4px; max-width: calc(100% - 16px); }
+  .st-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); line-height: 1.65; overflow-wrap: anywhere; min-height: 3.3em; }
+  .st-msg b { color: var(--text); }
+  .st-msg .ok { color: var(--ok); font-weight: 700; }
+  .st-msg .bad { color: var(--bad); font-weight: 700; }
+  #st-jd-no button { padding: 5px 8px; }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="stationarity">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 04</div>
+    <h1 data-no-glossary>정상성과 에르고딕성</h1>
+    <p class="definition"><dfn>정상성</dfn><span class="en">(stationarity)</span>이란 시간의 원점을 옮겨도 랜덤 프로세스의 통계가 변하지 않는 성질이고, <dfn>에르고딕성</dfn><span class="en">(ergodicity)</span>이란 경로 하나를 길게 본 시간 평균이 앙상블 평균과 같아지는 성질입니다. 앞의 것은 상자의 성질이고, 뒤의 것은 상자에서 뽑은 종이 한 장이 상자 전체를 대표하는가에 대한 답입니다.</p>
+    <p class="lead"><a href="ensemble.html">3장</a>에서 통계는 언제나 세로 방향, 즉 경로 수백 개에 걸친 평균이었습니다. 그런데 실험실에는 똑같은 증폭기 수백 대가 없습니다. 있는 것은 한 대와 긴 시간입니다. 이 장은 "세로 평균을 가로 평균으로 바꿔도 되는가"라는 질문 하나를 두 단계로 나눕니다. 먼저 통계가 시각에 따라 달라지지 않아야 하고(정상성), 그다음 한 경로가 가능한 모든 모습을 두루 거쳐야 합니다(에르고딕성). 두 번째는 첫 번째에서 저절로 나오지 않습니다. 얼마나 오래 재야 하는지도 공식 하나로 계산합니다.</p>
+    <ul class="objectives">
+      <li>협의 정상과 광의 정상(WSS)을 구별하고, 평균과 자기상관을 계산해 WSS인지 판정한다.</li>
+      <li>협의 정상과 광의 정상의 포함 관계를 말하고, 가우시안 과정에서 둘이 같아지는 까닭을 설명한다.</li>
+      <li>추세·분산 변화·랜덤 워크·진폭 변조가 정상이 아닌 까닭과, 랜덤 위상이 이를 정상으로 바꾸는 원리를 유도한다.</li>
+      <li>시간 평균의 분산 공식을 유도하고, 시간 평균이 앙상블 평균으로 수렴하는 조건을 판정한다.</li>
+      <li>상관 시간으로 유효 표본 수를 구해 원하는 정밀도에 필요한 측정 시간을 계산한다.</li>
+      <li>정상이지만 에르고딕이 아닌 과정을 들고, 기록 하나로 무엇을 알 수 없는지 말한다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>센서의 잡음 규격서</b></div>
+      <div class="o-body"><p>가속도계나 배터리 전압 측정 칩의 규격서에는 잡음의 실효값이 적혀 있습니다. 정의대로라면 똑같은 칩 수천 개를 같은 순간에 재서 표준편차를 내야 합니다. 실제로는 칩 하나를 책상에 올려놓고 몇 초에서 몇 시간 동안 기록한 다음, 그 기록 하나의 표준편차를 적습니다. 왜 그래도 될까요?</p>
+        <p>같은 규격서의 오프셋 항목은 사정이 다릅니다. 칩 하나를 1년 동안 재도 그 칩의 오프셋만 알 수 있을 뿐, 다른 칩의 오프셋이 얼마나 퍼져 있는지는 알 수 없습니다. 그래서 오프셋은 칩 여러 개를 재서 적습니다. 둘 다 "시간이 지나도 통계가 변하지 않는" 양인데 하나는 시간 평균으로 알 수 있고 하나는 알 수 없습니다. 이 차이를 가르는 것이 에르고딕성입니다.</p>
+        <div class="o-chain"><span>칩 하나, 긴 기록</span><i>→</i><span>시간 평균</span><i>→</i><span class="tool">정상 + 에르고딕</span><i>→</i><span>상자 전체의 통계</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="strict">
+    <h2>협의 정상: 자를 밀어도 같은 분포</h2>
+    <div class="problem"><strong>언제 잰 값인지 적지 않아도 되는가</strong>
+      <p>잡음의 표준편차를 어제는 1.2 mV, 오늘은 1.2 mV로 쟀습니다. 규격서에는 측정 시각을 적지 않습니다. 시각이 중요하지 않다고 믿기 때문입니다. 이 믿음을 정확히 쓰면 무엇이 될까요? 표준편차만 같으면 될까요, 분포 전체가 같아야 할까요, 두 시각의 관계까지 같아야 할까요?</p></div>
+    <p>가장 강한 답은 "통계로 물을 수 있는 모든 것이 같다"입니다. 시각 몇 개를 표시한 자를 시간 축에 대고, 자를 통째로 \(h\)만큼 밀었을 때 읽히는 값들의 결합 분포가 그대로라는 뜻입니다.</p>
+    <div class="callout deep"><strong>정의 4.1 (협의 정상)</strong> 모든 \(n\), 모든 시각 \(t_1,\dots,t_n\), 모든 이동 \(h\)에 대해
+      <div class="formula">$$\big(X(t_1+h),\dots,X(t_n+h)\big)\ \text{와}\ \big(X(t_1),\dots,X(t_n)\big)\ \text{의 결합 분포가 같으면}$$</div>
+      \(X(t)\)를 <span class="term">협의 정상</span><span class="en">(strict-sense stationary, SSS)</span>이라 한다.</div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 236" role="img" aria-label="세 시각을 표시한 자를 시간 축을 따라 h만큼 밀어도 읽히는 값들의 결합 분포가 같다는 그림">
+        <rect x="10" y="10" width="740" height="216" rx="10" class="f-surface"/>
+        <line x1="36" y1="98" x2="724" y2="98" class="s-axis"/>
+        <path d="M36 92 C52 60 66 130 84 104 S112 62 130 88 S156 138 176 110 S204 58 224 84 S252 128 272 104 S300 70 318 92 S346 134 366 106 S394 60 414 86 S442 130 462 108 S490 64 510 90 S538 136 558 108 S586 62 606 84 S634 126 654 106 S690 74 724 96" fill="none" class="s-acc" style="stroke-width:2.2"/>
+        <text x="36" y="38" class="t-dim">경로 하나 (실제로는 앙상블 전체에 자를 댄다)</text>
+        <g style="stroke:var(--accent-2);stroke-width:1.6;stroke-dasharray:4 3"><path d="M100 52 V160 M160 52 V160 M256 52 V160"/></g>
+        <g style="stroke:var(--ok);stroke-width:1.6;stroke-dasharray:4 3"><path d="M430 52 V160 M490 52 V160 M586 52 V160"/></g>
+        <rect x="82" y="160" width="194" height="20" rx="4" class="f-acc2-soft"/><rect x="412" y="160" width="194" height="20" rx="4" style="fill:color-mix(in srgb,var(--ok) 14%,transparent);stroke:var(--ok)"/>
+        <g class="t-mono" text-anchor="middle"><text x="100" y="174">t₁</text><text x="160" y="174">t₂</text><text x="256" y="174">t₃</text><text x="430" y="174">t₁+h</text><text x="490" y="174">t₂+h</text><text x="586" y="174">t₃+h</text></g>
+        <path d="M284 170 H404" style="stroke:var(--text-dim);stroke-width:1.6"/><path d="M398 165 L405 170 L398 175" fill="none" style="stroke:var(--text-dim);stroke-width:1.6"/>
+        <text x="344" y="163" text-anchor="middle" class="t">h만큼 민다</text>
+        <text x="380" y="210" text-anchor="middle" class="t-acc">눈금 사이의 간격은 그대로, 절대 시각만 바뀐다 → 읽은 값들의 결합 분포가 같으면 정상</text>
+      </svg>
+      <figcaption><b>그림 4-1.</b> 협의 정상의 뜻. 같은 경로에서 같은 값이 읽힌다는 말이 아니라, 앙상블에 대해 두 자리에서 읽은 값 묶음의 <b>분포</b>가 같다는 말이다.</figcaption>
+    </figure>
+    <p>눈금이 하나인 자(\(n=1\))로 재면 1차 분포가 시각과 무관하다는 결론이, 눈금이 둘인 자(\(n=2\))로 재면 결합 분포가 시각 차 \(\tau=t_2-t_1\)에만 달려 있다는 결론이 나옵니다. 앞 장의 과정 중에서 랜덤 위상 사인파는 협의 정상입니다. 시간을 \(h\)만큼 밀면 위상에 \(2\pi f_0h\)가 더해지는데, 원 위에서 고르게 분포한 각도는 돌려도 고르게 분포하기 때문입니다. 서로 독립이고 분포가 같은 수열도 협의 정상입니다.</p>
+    <p>정상이라고 해서 경로가 평평하거나 잔잔한 것은 아닙니다. 경로는 얼마든지 출렁입니다. 변하지 않는 것은 <b>상자</b>입니다. 아래에서 두 자리에 자를 대고 비교해 보세요.</p>
+
+    <div class="sim" id="sim-st-window">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>자를 밀어 통계 비교하기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view st-two">
+          <div><canvas id="st-cv-win"></canvas><span class="st-cap">눈금 간격 τ인 자를 t(주황)와 t + h(초록)에</span></div>
+          <div class="split"><div><canvas id="st-cv-win2"></canvas><span class="cap">1차 분포: X(t)와 X(t + h)</span></div><div><canvas id="st-cv-win3"></canvas><span class="cap">2차: (값, τ 뒤의 값)</span></div></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>과정</span><select id="st-win-proc"></select></label>
+          <label class="ctrl"><span>자의 위치 t <output id="st-win-t-out"></output></span><input type="range" id="st-win-t" min="0" max="8" step="0.05" value="1"></label>
+          <label class="ctrl"><span>미는 거리 h <output id="st-win-h-out"></output></span><input type="range" id="st-win-h" min="0" max="8" step="0.05" value="5"></label>
+          <label class="ctrl"><span>눈금 간격 τ <output id="st-win-k-out"></output></span><input type="range" id="st-win-k" min="0" max="2" step="0.05" value="0.5"></label>
+          <div class="btn-row"><button class="btn primary" id="st-win-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균: t / t + h</span><span class="v" id="st-win-m">—</span></div>
+        <div class="stat"><span class="k">분산: t / t + h</span><span class="v" id="st-win-v">—</span></div>
+        <div class="stat"><span class="k">E[X(·+τ)X(·)]: t / t + h</span><span class="v" id="st-win-r">—</span></div>
+        <div class="stat"><span class="k">이론에서 정상?</span><span class="v" id="st-win-s">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '지수 상관 잡음'은 h를 어디로 옮겨도 두 히스토그램과 두 점구름이 겹칩니다. ② '추세'는 히스토그램의 가운데가, '분산 증가'와 '랜덤 워크'는 폭이 어긋납니다. ③ '랜덤 진폭 사인파'(주기 5 s)에서 h = 5로 밀면 우연히 같아 보이지만 h = 1.25로 밀면 전혀 다릅니다. 한 가지 h에서 같다고 정상은 아니고, 모든 h에서 같아야 합니다. 모델: 경로 1000개, 0–10 s. 표본값은 분산 1 기준으로 대략 ±0.03(평균), ±0.05(분산)만큼 흔들립니다. t + h + τ가 10 s를 넘으면 10 s에 맞춰 h를 줄여 계산합니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="wide">
+    <h2>광의 정상: 평균과 자기상관만 본다</h2>
+    <p>협의 정상을 확인하려면 모든 차수의 결합 분포가 필요합니다. 실제로는 불가능에 가깝습니다. 다행히 필터의 출력 전력, 스펙트럼, 평균제곱 오차는 2차까지의 통계만으로 정해집니다. 그래서 요구를 2차까지로 낮춥니다.</p>
+    <div class="callout deep"><strong>정의 4.2 (광의 정상)</strong> \(E[X(t)^2]\lt\infty\)이고
+      <div class="formula">$$\text{(i)}\ \ m_X(t)=m\ \ (\text{상수}),\qquad\text{(ii)}\ \ R_X(t+\tau,\,t)=R_X(\tau)\ \ (\text{시각 차 }\tau\text{만의 함수})$$</div>
+      이면 \(X(t)\)를 <span class="term">광의 정상</span><span class="en">(wide-sense stationary, WSS)</span>이라 한다. 약정상, 공분산 정상이라고도 한다. 두 과정이 각각 WSS이고 \(E[X(t+\tau)Y(t)]\)도 \(\tau\)만의 함수이면 <b>결합 WSS</b>라 한다.</div>
+    <p>WSS이면 \(R_X(0)=E[X(t)^2]\), 즉 평균 전력이 시각과 무관하고, 분산 \(\sigma^2=R_X(0)-m^2\)도 상수입니다. 두 시각의 지도 \(R_X(t_1,t_2)\)는 대각선과 나란한 띠가 되어, 종이 한 장짜리 함수 \(R_X(\tau)\)로 줄어듭니다. 변수가 둘에서 하나로 줄어든 것이 이 책 후반 전체를 가능하게 합니다. 변수가 하나라야 푸리에 변환해서 스펙트럼을 말할 수 있습니다(<a href="psd.html#wiener-khinchin">6장</a>).</p>
+    <div class="callout tip"><strong>판정 순서</strong> ① \(E[X(t)]\)를 계산한다. \(t\)가 남으면 끝, WSS가 아니다. ② \(E[X(t_1)X(t_2)]\)를 계산하고 \(t_1=t+\tau,\ t_2=t\)를 넣어 정리한다. ③ \(t\)가 모두 사라지고 \(\tau\)만 남으면 WSS이다. \(t_1+t_2\), \(\min(t_1,t_2)\), \(t_1t_2\)가 남으면 아니다. 빠른 탈락 검사로 \(R(t,t)\)가 상수인지 먼저 본다.</div>
+    <div class="callout"><strong>예제 4.1 (판정 네 가지)</strong>
+      <ol>
+        <li>\(X(t)=A\cos\omega t+B\sin\omega t\)(\(\omega=2\pi f_0\)), \(A,B\)는 평균 0, 분산 \(\sigma^2\), 서로 무상관. 평균은 0. \(R=\sigma^2(\cos\omega t_1\cos\omega t_2+\sin\omega t_1\sin\omega t_2)=\sigma^2\cos\omega(t_1-t_2)\). <b>WSS</b>. 분산이 서로 다르거나 \(E[AB]\ne0\)이면 \(t_1+t_2\)가 든 항이 남아 탈락한다.</li>
+        <li>\(X[n]=W[n]+W[n-1]\), \(W\)는 평균 0, 분산 \(\sigma^2\)인 백색. 평균 0. \(R[0]=2\sigma^2\), \(R[\pm1]=\sigma^2\)(\(W\) 하나를 공유), 그 밖은 0. \(n\)이 남지 않으므로 <b>WSS</b>.</li>
+        <li>포아송 과정 \(N(t)\): 평균 \(\lambda t\). 첫 단계에서 <b>탈락</b>.</li>
+        <li>지난 1초의 도착 수 \(D(t)=N(t)-N(t-1)\): 평균 \(\lambda\). 두 구간이 겹친 길이가 \((1-|\tau|)^+\)이므로 공분산은 \(\lambda(1-|\tau|)^+\), \(R_D(\tau)=\lambda^2+\lambda(1-|\tau|)^+\). <b>WSS</b>. 비정상 과정의 증분이 정상이 되는 전형이다(<a href="ensemble.html#increments">3장</a>).</li>
+      </ol></div>
+
+    <div class="sim" id="sim-st-judge">
+      <div class="sim-head"><span class="sim-tag">GAME</span><h3>WSS 판정 놀이: 경로와 통계만 보고 맞히기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view st-two">
+          <div><canvas id="st-cv-jd"></canvas><span class="st-cap" id="st-jd-cap"></span></div>
+          <div class="split"><div><canvas id="st-cv-jd2"></canvas><span class="cap">m(t)와 분산(점선)</span></div><div><canvas id="st-cv-jd3"></canvas><span class="cap">E[X(t+τ)X(t)], t = 1, 2.5, 4 s</span></div></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>문제</span><div class="seg" id="st-jd-no"><button data-value="0" class="on">1</button><button data-value="1">2</button><button data-value="2">3</button><button data-value="3">4</button><button data-value="4">5</button><button data-value="5">6</button><button data-value="6">7</button><button data-value="7">8</button></div></div>
+          <div class="btn-row"><button class="btn primary" id="st-jd-yes">WSS이다</button><button class="btn primary" id="st-jd-no2">아니다</button></div>
+          <div class="btn-row"><button class="btn" id="st-jd-new">경로 다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">맞힌 문제</span><span class="v" id="st-jd-score">—</span></div>
+        <div class="stat"><span class="k">평균의 변동 폭</span><span class="v" id="st-jd-a">—</span></div>
+        <div class="stat"><span class="k">분산의 최소 / 최대</span><span class="v" id="st-jd-b">—</span></div>
+      </div>
+      <div class="st-msg" id="st-jd-msg"></div>
+      <div class="sim-note">해볼 것: ① 위 그림의 경로만 보고 먼저 답을 정한 다음 아래 두 그림을 보세요. 왼쪽의 두 선이 모두 수평이고 오른쪽의 세 곡선이 겹쳐야 WSS입니다. ② 경로가 주기적이거나 완전히 평평한데 WSS인 문제와, 자기상관은 세 곡선이 겹치는데 평균 때문에 탈락하는 문제가 섞여 있습니다. 모델: 문제마다 경로 2000개의 앙상블 평균. 세 곡선은 표본 오차 때문에 전력의 몇 % 정도는 벌어집니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="relation">
+    <h2>두 정상의 관계, 그리고 가우시안</h2>
+    <div class="callout deep"><strong>정리 4.3 (포함 관계)</strong>
+      <ol style="margin:6px 0 0">
+        <li>협의 정상이고 \(E[X(t)^2]\lt\infty\)이면 광의 정상이다.</li>
+        <li>역은 일반적으로 성립하지 않는다.</li>
+        <li>가우시안 과정이면 역도 성립한다. 즉 <b>가우시안이면 WSS ⇔ SSS</b>.</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명.</b> 1. 1차 분포가 시각과 무관하니 평균도 상수이다. \((X(t+\tau),X(t))\)의 분포는 \((X(\tau),X(0))\)의 분포와 같으니 곱의 평균도 같고, 이 값은 \(\tau\)만의 함수다. 2는 예제 4.2. 3. 가우시안 벡터의 결합 분포는 평균 벡터와 공분산 행렬이 전부 정한다(<a href="gaussian-vectors.html#density">2장</a>). WSS이면 시각을 모두 \(h\)만큼 밀어도 평균 벡터는 그대로이고 공분산의 원소 \(C_X(t_i-t_j)\)도 그대로이므로 결합 분포가 그대로다. ∎</p></div>
+    <p>1에서 2차 적률이 유한하다는 조건은 필요합니다. 서로 독립이고 모두 코시 분포를 따르는 수열은 협의 정상이지만 평균조차 없어서 광의 정상을 말할 수 없습니다.</p>
+    <div class="callout"><strong>예제 4.2 (WSS이지만 SSS가 아닌 과정)</strong> 예제 4.1의 1번에서 \(A\)와 \(B\)를 독립인 동전, 즉 각각 \(\pm1\)이 반반이라 하자. \(\theta=2\pi f_0t\)로 쓴다.
+      <ol>
+        <li>평균 0, 분산 1, 무상관이므로 WSS이고 \(R(\tau)=\cos2\pi f_0\tau\)이다. 모든 시각에서 분산은 1이다.</li>
+        <li>\(\theta=0\)이면 \(X=A\in\{-1,1\}\), 각각 1/2. \(\theta=\pi/4\)이면 \(X=(A+B)/\sqrt2\in\{-\sqrt2,0,\sqrt2\}\), 확률 1/4, 1/2, 1/4. 1차 분포가 시각에 따라 다르므로 SSS가 아니다.</li>
+        <li>숫자로 잡으려면 4차 적률을 본다: \(E[X^4]=\cos^4\theta+\sin^4\theta+6\cos^2\theta\sin^2\theta=1+\sin^22\theta\). 1과 2 사이를 오간다. 2차 통계는 이 변화를 볼 수 없다.</li>
+        <li>\(A,B\)가 독립인 정규이면 \(X\)는 언제나 \(N(0,1)\)이고 \(E[X^4]=3\)으로 일정하다. 정리 4.3의 3과 맞는다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-st-moment">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>분산은 그대로인데 분포는 변한다: X = A cos θ + B sin θ</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split"><div><canvas id="st-cv-mo"></canvas><span class="cap">시각 t에서 X(t)의 분포</span></div><div><canvas id="st-cv-mo2"></canvas><span class="cap">E[X²](청록)와 E[X⁴](주황)</span></div></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>A와 B의 분포</span><div class="seg" id="st-mo-kind"><button data-value="coin" class="on">동전 ±1</button><button data-value="uni">균등</button><button data-value="gauss">정규</button></div></div>
+          <label class="ctrl"><span>시각 t (주기 1 s) <output id="st-mo-t-out"></output></span><input type="range" id="st-mo-t" min="0" max="1" step="0.005" value="0.04"></label>
+          <div class="btn-row"><button class="btn primary" id="st-mo-play">▶ 시간 흐르기</button><button class="btn" id="st-mo-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">E[X²]: 표본 / 이론</span><span class="v" id="st-mo-2">—</span></div>
+        <div class="stat"><span class="k">E[X⁴]: 표본 / 이론</span><span class="v" id="st-mo-4">—</span></div>
+        <div class="stat"><span class="k">판정</span><span class="v" id="st-mo-j">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '동전'에서 시간을 흘리면 막대 네 개가 모였다 흩어지지만 E[X²]는 1에서 움직이지 않습니다. t = 0.125 s에서는 가운데 두 막대가 합쳐져 세 개가 됩니다. ② '균등'은 사각형과 삼각형 사이를 오가고 E[X⁴]가 1.8과 2.4 사이에서 물결칩니다. ③ '정규'에서는 분포도 4차 적률도 변하지 않습니다(점은 표본 오차로 조금 흔들립니다). 모델: 경로 8000개. A, B는 모두 평균 0, 분산 1로 맞췄습니다.</div>
+    </div>
+    <p>이 책의 뒷부분에서 따로 말이 없으면 "정상"은 WSS를 뜻합니다. 가우시안을 가정하는 자리에서는 둘을 구별할 필요가 없고, <a href="non-gaussian.html">17장</a>의 비가우시안 신호에서는 다시 구별합니다.</p>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="nonstationary-examples">
+    <h2>정상이 아닌 것들, 그리고 랜덤 위상의 마술</h2>
+    <p>정상성이 깨지는 방식은 몇 가지로 정리됩니다. \(W(t)\)를 평균 0인 WSS 잡음이라 합시다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>모양</th><th>모형</th><th>어디서 깨지나</th><th>고치는 법</th></tr></thead>
+      <tbody>
+        <tr><td>추세</td><td>\(X(t)=ct+W(t)\)</td><td>평균 \(ct\)</td><td>추세를 맞춰 빼거나 차분</td></tr>
+        <tr><td>분산 변화</td><td>\(X(t)=g(t)W(t)\)</td><td>\(R(t,t)=g(t)^2R_W(0)\)</td><td>\(g(t)\)를 추정해 나눔</td></tr>
+        <tr><td>랜덤 워크</td><td>\(X[n]=X[n-1]+W[n]\)</td><td>분산 \(n\sigma^2\)</td><td>차분하면 백색</td></tr>
+        <tr><td>진폭 변조</td><td>\(X(t)=W(t)\cos2\pi f_0t\)</td><td>\(R(t,t)=R_W(0)\cos^22\pi f_0t\)</td><td>다음 정리, 또는 5절</td></tr>
+        <tr><td>과도 구간</td><td>\(t=0\)에 켠 필터의 출력</td><td>켠 직후 분산이 자람</td><td>기다린 뒤부터 사용(<a href="lti-response.html#gaussian-transient">8장</a>)</td></tr>
+      </tbody></table></div>
+    <p>진폭 변조를 봅시다. 통신에서는 느린 신호 \(W(t)\)에 반송파를 곱해 보냅니다. \(\cos\)이 0인 순간에는 어떤 \(W\)가 와도 출력이 0이니 분명히 정상이 아닙니다. 그런데 수신기는 반송파의 위상을 모릅니다. 모른다는 사실을 모형에 넣으면 상황이 달라집니다.</p>
+    <div class="callout deep"><strong>정리 4.4 (랜덤 위상 변조)</strong> \(W(t)\)가 WSS이고 \(\Theta\)가 \([-\pi,\pi)\)에서 균등하며 \(W\)와 독립이면, \(X(t)=W(t)\cos(2\pi f_0t+\Theta)\)는 WSS이고
+      <div class="formula">$$m_X=0,\qquad R_X(\tau)=\tfrac12R_W(\tau)\cos2\pi f_0\tau.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 독립이므로 기댓값이 곱으로 갈라진다. \(m_X=m_W\,E[\cos(2\pi f_0t+\Theta)]=0\)이고, \(R_X(t+\tau,t)=R_W(\tau)\cdot E[\cos(2\pi f_0(t+\tau)+\Theta)\cos(2\pi f_0t+\Theta)]\)의 뒤 인수는 <a href="ensemble.html#random-phase">3장</a>의 랜덤 위상 사인파에서 계산한 \(\frac12\cos2\pi f_0\tau\)이다. ∎</p></div>
+    <p>무엇이 바뀐 것일까요? 발진기는 그대로입니다. 바뀐 것은 앙상블입니다. 위상을 아는 상자에서는 모든 종이의 0점이 같은 시각에 있었고, 위상을 모르는 상자에서는 0점이 종이마다 다른 곳에 있습니다. 상자를 섞으면 특별한 시각이 사라집니다. <b>정상성은 신호의 성질이라기보다 우리가 무엇을 모른다고 가정했는지에 대한 성질</b>입니다. 대신 잃는 것도 있습니다. 위상을 평균해 버린 모형으로는 "반송파의 꼭대기에서 표본을 뽑으면 신호가 가장 크다"는, 동기 수신기가 쓰는 정보를 말할 수 없습니다.</p>
+    <div class="callout"><strong>예제 4.3 (변조된 잡음의 숫자)</strong> \(R_W(\tau)=4e^{-|\tau|/1\,\text{ms}}\) V², \(f_0=10\) kHz이면
+      <ol>
+        <li>위상을 알 때: \(E[X(t)^2]=4\cos^2(2\pi f_0t)\) V², 0과 4 사이를 초당 2만 번 오간다.</li>
+        <li>위상을 모를 때: \(R_X(\tau)=2e^{-|\tau|/1\,\text{ms}}\cos(2\pi\cdot10^4\tau)\) V². 평균 전력은 2 V²로 일정하다.</li>
+        <li>\(\tau=0.1\) ms(반송파 한 주기)이면 \(2e^{-0.1}\approx1.81\) V², \(\tau=0.05\) ms(반 주기)이면 \(-2e^{-0.05}\approx-1.90\) V².</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="cyclo">
+    <h2>주기 정상: 통계가 박자를 가진다</h2>
+    <div class="problem"><strong>매 비트마다 되풀이되는 통계</strong>
+      <p>디지털 통신 파형은 비트 하나마다 같은 펄스 모양을 씁니다. 비트 경계에서는 값이 바뀔 수 있고 비트 한가운데서는 안정합니다. 회전하는 기계의 진동 잡음은 한 바퀴 도는 동안 세졌다 약해집니다. 정상은 아니지만 아무렇게나 변하는 것도 아닙니다. 통계 자체가 주기를 가집니다.</p></div>
+    <div class="callout deep"><strong>정의 4.5 (주기 정상)</strong> 어떤 \(T_0>0\)에 대해 \(m_X(t+T_0)=m_X(t)\)이고 \(R_X(t_1+T_0,t_2+T_0)=R_X(t_1,t_2)\)이면 \(X(t)\)를 주기 \(T_0\)의 (광의) <span class="term">주기 정상</span><span class="en">(cyclostationary)</span>이라 한다.</div>
+    <p>자를 아무 데나 밀면 안 되지만 <b>한 주기씩</b> 밀면 됩니다. WSS는 모든 이동에 대해 같고, 주기 정상은 \(T_0\)의 배수에 대해서만 같습니다. 경로가 주기적이라는 뜻이 아님을 주의하세요. 파형은 되풀이되지 않고 분산 같은 통계만 되풀이됩니다. 랜덤 위상으로 정상을 만든 요령은 여기서도 통합니다.</p>
+    <div class="callout deep"><strong>정리 4.6 (시작 시각을 모르면 WSS)</strong> \(X(t)\)가 주기 \(T_0\)의 주기 정상이고 \(D\)가 \([0,T_0)\)에서 균등하며 \(X\)와 독립이면 \(Y(t)=X(t+D)\)는 WSS이고
+      <div class="formula">$$m_Y=\frac1{T_0}\int_0^{T_0}m_X(t)\,dt,\qquad R_Y(\tau)=\frac1{T_0}\int_0^{T_0}R_X(t+\tau,\,t)\,dt.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(D=d\)로 고정하면 \(E[Y(t+\tau)Y(t)\,|\,D=d]=R_X(t+\tau+d,\,t+d)\). \(d\)에 대해 평균하면 \(\frac1{T_0}\int_0^{T_0}R_X(t+d+\tau,t+d)\,dd\)이고, 피적분 함수가 \(d\)에 대해 주기 \(T_0\)이므로 한 주기 적분은 시작점 \(t\)와 무관하다. 평균도 같다. ∎</p></div>
+    <p>스펙트럼 분석기로 디지털 신호의 스펙트럼을 말할 때는 언제나 이 정리를 쓰고 있는 셈입니다. 분석기는 비트 경계를 모르므로 한 주기에 걸쳐 평균한 자기상관을 봅니다. 반대로 비트 경계를 알아내는 회로(클록 복원)는 평균해 버리면 사라지는 바로 그 주기성을 씁니다. 랜덤 이진 신호에 이 정리를 쓰면 삼각형 자기상관이 나오며, <a href="autocorrelation.html#models">5장</a>에서 계산합니다.</p>
+
+    <div class="sim" id="sim-st-cyclo">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>주기 정상 신호의 분산 물결</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view st-two">
+          <div><canvas id="st-cv-cy"></canvas><span class="st-cap">경로 X(t) = g(t)W(t) 30개, 점선은 ±2g(t)</span></div>
+          <div><canvas id="st-cv-cy2"></canvas><span class="st-cap">세로 분산: 표본(점)과 이론(선)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>변조 깊이 a <output id="st-cy-a-out"></output></span><input type="range" id="st-cy-a" min="0" max="1" step="0.05" value="0.8"></label>
+          <label class="ctrl"><span>주기 T₀ <output id="st-cy-p-out"></output></span><input type="range" id="st-cy-p" min="1" max="5" step="0.25" value="2.5"></label>
+          <label class="check"><input type="checkbox" id="st-cy-r"> 시작 시각을 모른다 (D 균등)</label>
+          <div class="btn-row"><button class="btn primary" id="st-cy-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">분산의 최소 / 최대 (이론)</span><span class="v" id="st-cy-mm">—</span></div>
+        <div class="stat"><span class="k">표본 분산의 시간 평균</span><span class="v" id="st-cy-av">—</span></div>
+        <div class="stat"><span class="k">이론 1 + a²/2</span><span class="v" id="st-cy-th">—</span></div>
+        <div class="stat"><span class="k">판정</span><span class="v" id="st-cy-j">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 상자를 켜지 않으면 분산이 주기 T₀로 물결칩니다. 잡음의 폭이 숨 쉬는 것처럼 보입니다. ② '시작 시각을 모른다'를 켜면 경로 하나하나는 여전히 세졌다 약해지는데, 세로 분산은 1 + a²/2의 수평선이 됩니다. ③ a = 0이면 두 경우가 같습니다. 모델: g(t) = 1 + a cos(2πt/T₀), W는 상관 시간 0.1 s, 분산 1인 가우시안 잡음. 표본은 경로 1500개.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="ergodic">
+    <h2>시간 평균과 에르고딕성</h2>
+    <div class="problem"><strong>한 장으로 상자를 알 수 있는가</strong>
+      <p>통계가 시각과 무관하다는 것까지 확인했습니다. 이제 칩 하나를 1초 동안 재서 평균을 냈습니다. 이 숫자는 확률 변수입니다. 다른 기록이었다면 다른 숫자가 나왔을 테니까요. 재는 시간을 늘리면 이 숫자가 기댓값 \(m\)으로 모일까요?</p></div>
+    <div class="callout deep"><strong>정의 4.7 (시간 평균과 에르고딕성)</strong> WSS 과정의 길이 \(T\)인 <span class="term">시간 평균</span>을
+      <div class="formula">$$\overline X_T=\frac1T\int_0^TX(t)\,dt$$</div>
+      라 하자. \(T\to\infty\)일 때 \(E[(\overline X_T-m)^2]\to0\)이면 \(X\)는 <span class="term">평균 에르고딕</span><span class="en">(mean-ergodic)</span>이라 한다. 마찬가지로 \(\frac1T\int_0^TX(t+\tau)X(t)\,dt\)가 \(R_X(\tau)\)로 수렴하면 <b>자기상관 에르고딕</b>이라 하고, 모든 통계에 대해 그러하면 그냥 <span class="term">에르고딕</span>이라 한다.</div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 250" role="img" aria-label="경로 네 개가 쌓인 앙상블에서 세로 화살표는 앙상블 평균, 가로 화살표는 시간 평균">
+        <rect x="10" y="10" width="740" height="230" rx="10" class="f-surface"/>
+        <g class="s-axis"><line x1="70" y1="50" x2="470" y2="50"/><line x1="70" y1="94" x2="470" y2="94"/><line x1="70" y1="138" x2="470" y2="138"/><line x1="70" y1="182" x2="470" y2="182"/></g>
+        <g fill="none" style="stroke:var(--text-dim);stroke-width:1.6">
+          <path d="M70 46 C90 30 104 66 124 52 S156 34 176 50 S210 68 230 48 S262 32 282 54 S316 66 336 46 S368 36 388 54 S430 62 470 46"/>
+          <path d="M70 180 C92 196 108 168 128 178 S162 196 182 184 S214 166 236 182 S268 198 288 180 S322 166 342 186 S376 194 396 176 S436 172 470 186"/>
+          <path d="M70 142 C88 156 106 124 126 136 S158 154 178 140 S212 122 232 138 S264 154 284 136 S318 126 338 142 S370 152 390 134 S432 126 470 142"/></g>
+        <path d="M70 98 C90 112 106 80 126 90 S160 110 180 96 S212 78 234 92 S266 110 286 94 S318 80 340 96 S372 108 392 90 S434 82 470 98" fill="none" class="s-acc" style="stroke-width:2.6"/>
+        <text x="40" y="54" text-anchor="middle" class="t-mono">ζ₁</text><text x="40" y="98" text-anchor="middle" class="t-mono">ζ₂</text><text x="40" y="142" text-anchor="middle" class="t-mono">ζ₃</text><text x="40" y="186" text-anchor="middle" class="t-mono">ζ₄</text>
+        <rect x="292" y="26" width="16" height="178" rx="6" style="fill:var(--accent-2-soft);stroke:var(--accent-2);stroke-width:1.6"/>
+        <rect x="62" y="76" width="416" height="38" rx="8" fill="none" style="stroke:var(--accent);stroke-width:1.6;stroke-dasharray:6 4"/>
+        <text x="300" y="224" text-anchor="middle" class="t" style="fill:var(--accent-2);font-weight:700">세로: 앙상블 평균 E[X(t)]</text>
+        <text x="500" y="100" class="t-acc">가로: 시간 평균</text>
+        <text x="500" y="142" class="t-dim">정상 → 세로 평균이 위치와 무관</text>
+        <text x="500" y="166" class="t-dim">에르고딕 → 가로 평균이</text>
+        <text x="500" y="184" class="t-dim">경로와 무관하고 세로와 같다</text>
+      </svg>
+      <figcaption><b>그림 4-2.</b> 두 평균. 정상성은 세로 띠를 좌우로 밀어도 결과가 같다는 말이고, 에르고딕성은 가로 띠를 위아래로 옮겨도 결과가 같고 그 값이 세로 평균이라는 말이다.</figcaption>
+    </figure>
+    <p>시간 평균이 앙상블 평균이 되려면 경로 하나가 <b>새로운 표본을 계속 만들어 내야</b> 합니다. 지금의 값과 한참 뒤의 값이 거의 무관하다면, 긴 경로를 토막 내어 서로 독립에 가까운 실험 여러 번으로 볼 수 있습니다. 긴 종이 한 장이 짧은 종이 여러 장을 대신하는 것입니다. 반대로 경로가 처음 정해진 무언가를 영원히 기억하면, 아무리 길게 봐도 그 하나의 기억만 되풀이해 볼 뿐입니다.</p>
+
+    <div class="sim" id="sim-st-conv">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>시간 평균은 어디로 가는가: 경로 여섯 개의 누적 평균</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view st-two">
+          <div><canvas id="st-cv-co"></canvas><span class="st-cap">경로 6개의 처음 20 s</span></div>
+          <div><canvas id="st-cv-co2"></canvas><span class="st-cap">0부터 T까지의 시간 평균. 띠는 이론 ±2 표준편차</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>과정</span><select id="st-co-proc"></select></label>
+          <label class="ctrl"><span>평균 시간 T <output id="st-co-t-out"></output></span><input type="range" id="st-co-t"></label>
+          <div class="btn-row"><button class="btn primary" id="st-co-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">시간 평균의 표준편차: 표본 / 이론</span><span class="v" id="st-co-s">—</span></div>
+        <div class="stat"><span class="k">세로 평균 (경로 300개, t = T)</span><span class="v" id="st-co-e">—</span></div>
+        <div class="stat"><span class="k">평균 에르고딕?</span><span class="v" id="st-co-j">—</span></div>
+      </div>
+      <div class="st-msg" id="st-co-msg"></div>
+      <div class="sim-note">해볼 것: ① '지수 상관 잡음'은 여섯 선이 모두 0으로 모입니다. T를 30 s에서 300 s로 10배 늘리면 표준편차가 약 1/3(1/√10)이 됩니다. ② '랜덤 직류 + 잡음'은 잡음은 사라지지만 선이 제각기 다른 높이에서 멈춥니다. ③ '랜덤 위상 사인파'는 상관이 끝내 사라지지 않는데도 0으로, 그것도 가장 빨리 모입니다. 한 주기 안에서 양과 음이 정확히 지워지기 때문입니다. ④ '랜덤 워크'는 정상이 아니어서 시간 평균이 오히려 퍼집니다. 모델: 간격 0.1 s, 표본 표준편차는 경로 300개로 계산.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="mean-ergodic">
+    <h2>평균 에르고딕 정리와 유효 표본 수</h2>
+    <p>시간 평균의 기댓값은 언제나 옳습니다. \(E[\overline X_T]=\frac1T\int_0^Tm\,dt=m\)이므로, 문제는 흔들림의 크기뿐입니다. 분산을 계산합니다.</p>
+    <div class="callout deep"><strong>정리 4.8 (시간 평균의 분산)</strong> WSS 과정의 자기공분산이 \(C(\tau)\)이면
+      <div class="formula">$$\operatorname{Var}\big(\overline X_T\big)=\frac1T\int_{-T}^{T}\Big(1-\frac{|\tau|}{T}\Big)C(\tau)\,d\tau.$$</div>
+      따라서 \(X\)가 평균 에르고딕일 필요충분조건은 이 적분이 \(T\to\infty\)에서 0으로 가는 것이다. \(C(\tau)\to0\)이면 충분하다.
+      <p style="margin:8px 0 0"><b>증명.</b> 평균을 뺀 적분의 제곱을 이중 적분으로 쓰면 \(\operatorname{Var}=\frac1{T^2}\int_0^T\!\int_0^TC(s-t)\,ds\,dt\). 피적분 함수가 \(\tau=s-t\)만의 함수이므로, 정사각형 \([0,T]^2\)을 대각선과 나란한 띠로 잘라 더한다. \(s-t\)가 \(\tau\)와 \(\tau+d\tau\) 사이인 띠의 넓이는 \((T-|\tau|)\,d\tau\)이다. 이를 \(T^2\)으로 나누면 식이 나온다. 충분조건: \(\varepsilon>0\)에 대해 \(|\tau|>L\)이면 \(|C|\lt\varepsilon\)인 \(L\)을 잡으면 \(\operatorname{Var}\le\frac{2L\,C(0)}{T}+2\varepsilon\)이고, \(T\)를 키우면 \(2\varepsilon\)까지 내려간다. ∎</p></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 236" role="img" aria-label="정사각형 적분 영역을 대각선 띠로 자르면 띠의 길이가 T 빼기 절댓값 타우에 비례한다는 그림과, 자기공분산에 삼각 가중치를 곱해 적분한다는 그림">
+        <rect x="10" y="10" width="740" height="216" rx="10" class="f-surface"/>
+        <rect x="70" y="36" width="150" height="150" class="f-elev"/>
+        <path d="M70 186 L220 36" style="stroke:var(--accent);stroke-width:9;opacity:.45"/>
+        <path d="M126 186 L220 92 V80 L114 186 Z" style="fill:var(--accent-2);opacity:.55"/>
+        <text x="145" y="206" text-anchor="middle" class="t-mono">s: 0 → T</text><text x="56" y="115" text-anchor="middle" class="t-mono" transform="rotate(-90 56 115)">t: 0 → T</text>
+        <text x="236" y="52" class="t-acc">τ = 0: 가장 긴 띠</text><text x="236" y="92" class="t" style="fill:var(--accent-2);font-weight:700">τ만큼 어긋난 띠</text><text x="236" y="112" class="t-dim">넓이 (T − |τ|) dτ</text>
+        <line x1="430" y1="176" x2="722" y2="176" class="s-axis"/><line x1="576" y1="40" x2="576" y2="182" class="s-axis"/>
+        <path d="M446 176 L576 70 L706 176" fill="none" style="stroke:var(--text-dim);stroke-width:1.8;stroke-dasharray:6 4"/>
+        <path d="M446 174 C520 172 556 150 576 56 C596 150 632 172 706 174" fill="none" class="s-acc" style="stroke-width:2.6"/>
+        <text x="446" y="194" text-anchor="middle" class="t-mono">−T</text><text x="706" y="194" text-anchor="middle" class="t-mono">T</text><text x="576" y="196" text-anchor="middle" class="t-mono">0</text>
+        <text x="640" y="104" class="t-dim">1 − |τ|/T</text><text x="590" y="58" class="t-acc">C(τ)</text>
+        <text x="576" y="216" text-anchor="middle" class="t-dim">곱해서 적분하고 T로 나눈다</text>
+      </svg>
+      <figcaption><b>그림 4-3.</b> 정리 4.8의 그림. 왼쪽: 두 시각의 모든 짝을 시각 차 τ별로 모으면 띠의 넓이가 T − |τ|에 비례한다. 오른쪽: C(τ)가 T보다 훨씬 좁으면 삼각 가중치는 거의 1이고, 분산은 C의 넓이를 T로 나눈 값이 된다.</figcaption>
+    </figure>
+    <p>\(C(\tau)\)가 \(T\)보다 훨씬 좁으면 삼각 가중치를 1로 놓아도 됩니다. 이때 남는 \(C\)의 넓이를 \(\sigma^2\)으로 나눈 값이 중요한 역할을 합니다.</p>
+    <div class="callout deep"><strong>정리 4.9 (유효 표본 수)</strong> \(\rho(\tau)=C(\tau)/\sigma^2\)이 적분 가능하고 <span class="term">적분 상관 시간</span>을 \(\tau_{\text{int}}=\int_{-\infty}^{\infty}\rho(\tau)\,d\tau\)라 하면, \(T\gg\tau_{\text{int}}\)일 때
+      <div class="formula">$$\operatorname{Var}\big(\overline X_T\big)\approx\frac{\sigma^2}{N_{\text{eff}}},\qquad N_{\text{eff}}=\frac{T}{\tau_{\text{int}}}.$$</div>
+      이산 시간이면 \(\operatorname{Var}(\overline X_N)=\frac{\sigma^2}{N}\Big[1+2\sum_{k=1}^{N-1}\big(1-\tfrac kN\big)\rho[k]\Big]\)이고, AR(1)(\(\rho[k]=\phi^{|k|}\))이면 \(N_{\text{eff}}\approx N\,\frac{1-\phi}{1+\phi}\)이다.</div>
+    <p>\(N_{\text{eff}}\)는 "같은 정밀도를 주는 독립 표본의 수", 곧 <span class="term">유효 표본 수</span><span class="en">(effective sample size)</span>입니다. 독립 표본 \(N\)개의 평균이 \(\sigma^2/N\)인 것과 똑같은 꼴이고, 새 정보가 \(\tau_{\text{int}}\)마다 하나씩 들어온다고 읽으면 됩니다. 지수 상관 \(\rho=e^{-|\tau|/\tau_c}\)이면 \(\tau_{\text{int}}=2\tau_c\)이고, 정확한 식은 \(\operatorname{Var}=\frac{2\sigma^2\tau_c}{T}\Big[1-\frac{\tau_c}{T}\big(1-e^{-T/\tau_c}\big)\Big]\)입니다.</p>
+    <div class="callout warn"><strong>표본화를 촘촘히 해도 소용없다</strong> 같은 1초를 1천 번 재나 100만 번 재나, 상관 시간이 1 ms이면 유효 표본 수는 약 500입니다. 이웃한 표본이 거의 같은 값이어서 새 정보가 없기 때문입니다. 표본의 표준편차를 \(\sqrt N\)으로 나누는 계산기는 \(N\)이 100만이면 오차를 약 45배 작게 보고합니다. 정밀도를 사는 것은 표본 수가 아니라 <b>측정 시간</b>입니다.</div>
+    <div class="callout"><strong>예제 4.4 (얼마나 오래 재야 하나)</strong> 센서 잡음의 자기공분산이 \(C(\tau)=\sigma^2e^{-|\tau|/\tau_c}\), \(\sigma=1\) mV, \(\tau_c=1\) ms이다.
+      <ol>
+        <li>\(T=1\) s: \(\tau_{\text{int}}=2\) ms, \(N_{\text{eff}}=500\), 표준편차 \(1/\sqrt{500}=0.0447\) mV. 정확한 식도 0.0447 mV이다.</li>
+        <li>\(T=10\) ms이면 근사는 \(\sqrt{2/10}=0.447\) mV, 정확한 식은 \(0.424\) mV. \(T\)가 \(\tau_c\)의 10배만 되어도 오차가 5% 남짓이다.</li>
+        <li>평균의 표준편차를 0.01 mV(\(\sigma\)의 1%)로 하려면 \(N_{\text{eff}}=10^4\), \(T=10^4\times2\) ms \(=20\) s가 필요하다.</li>
+      </ol></div>
+    <div class="callout"><strong>예제 4.5 (느린 온도 기록)</strong> 1초 간격으로 잰 온도가 \(\phi=0.9\)인 AR(1)을 따른다. 1000개를 평균하면 \(N_{\text{eff}}=1000\times0.1/1.9\approx52.6\)이고, 평균의 표준편차는 \(\sigma/\sqrt{52.6}\approx0.138\sigma\)이다. 정확한 합으로 계산하면 \(0.137\sigma\). 독립이라 믿었다면 \(0.032\sigma\)라고 보고했을 것이다. 더 많은 사례는 <a href="../../probability/chapters/stochastic.html#autocorrelation">확률과 통계 15장</a>에 있다.</div>
+
+    <div class="sim" id="sim-st-neff">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>상관 시간과 유효 표본 수</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view st-two">
+          <div><canvas id="st-cv-ne"></canvas><span class="st-cap">기록 하나. 세로 눈금 간격이 τ_int = 2τ_c</span></div>
+          <div class="split"><div><canvas id="st-cv-ne2"></canvas><span class="cap">시간 평균 500번의 분포</span></div><div><canvas id="st-cv-ne3"></canvas><span class="cap">평균의 표준편차 vs T</span></div></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>상관 시간 τ_c (ms) <output id="st-ne-c-out"></output></span><input type="range" id="st-ne-c"></label>
+          <label class="ctrl"><span>측정 시간 T (ms) <output id="st-ne-t-out"></output></span><input type="range" id="st-ne-t"></label>
+          <div class="btn-row"><button class="btn primary" id="st-ne-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균의 표준편차: 표본</span><span class="v" id="st-ne-s">—</span></div>
+        <div class="stat"><span class="k">이론: 정확 / 근사</span><span class="v" id="st-ne-th">—</span></div>
+        <div class="stat"><span class="k">N_eff = T/τ_int</span><span class="v" id="st-ne-n">—</span></div>
+        <div class="stat"><span class="k">독립으로 착각한 값 (1 ms 간격)</span><span class="v" id="st-ne-w">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① τ_c를 4배로 늘리면 표준편차가 약 2배가 됩니다. T를 4배로 늘리면 다시 돌아옵니다. 둘은 비 T/τ_c로만 들어갑니다. ② T를 τ_c 정도로 줄이면 근사식(점선)이 1을 넘어 어긋나고 정확한 식은 1 아래에 머뭅니다. 평균하기 전의 표준편차가 1이니 그보다 커질 수는 없습니다. ③ τ_c가 클 때 '독립으로 착각한 값'이 실제보다 몇 배 작은지 보세요. 모델: σ = 1, 지수 상관 가우시안 잡음을 1 ms 간격으로 만들었습니다. 표본 표준편차는 500번 반복이라 약 3% 흔들립니다.</div>
+    </div>
+    <p>\(C(\tau)\to0\)은 충분조건일 뿐입니다. 랜덤 위상 사인파는 \(C(\tau)=\frac{A^2}2\cos2\pi f_0\tau\)가 0으로 가지 않지만, 시간 평균의 분산은 \(\frac{A^2}{2}\operatorname{sinc}^2(f_0T)\)라서 \(1/T^2\)으로 줄어듭니다. 필요충분조건은 \(C\)의 <b>평균</b> \(\frac1T\int_0^TC(\tau)\,d\tau\)가 0으로 가는 것입니다(슬루츠키의 정리). 한편 평균이 아니라 전력이나 자기상관을 시간 평균으로 재려면 \(X(t+\tau)X(t)\)라는 새 과정에 정리 4.8을 적용해야 하고, 4차 통계가 필요합니다. 평균 0인 정상 가우시안이면 4차가 2차로 풀리므로(<a href="gaussian-vectors.html#moments">2장</a>) \(C(\tau)\to0\)이 자기상관 에르고딕의 충분조건도 됩니다.</p>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="counterexample">
+    <h2>정상이지만 에르고딕이 아닌 과정</h2>
+    <p>랜덤 직류 \(X(t)=A\)를 봅시다. 시간을 밀어도 값이 그대로이니 분포도 그대로여서 협의 정상입니다. 정상성으로는 이보다 더 좋을 수 없습니다. 그런데 시간 평균은 \(\overline X_T=A\)입니다. 1년을 평균해도 \(A\)이고, 분산은 \(\operatorname{Var}(A)\)에서 한 치도 줄지 않습니다. 정리 4.8에 \(C(\tau)=\sigma_A^2\)을 넣어도 같은 답이 나옵니다.</p>
+    <p>\(A\)와 무관한 잡음이 더해진 \(X(t)=A+W(t)\)가 실제 센서에 가깝습니다. \(C_X(\tau)=\sigma_A^2+C_W(\tau)\)는 멀리 가도 \(\sigma_A^2\)에서 멈추고</p>
+    <div class="formula">$$\operatorname{Var}\big(\overline X_T\big)=\sigma_A^2+\frac{\sigma_W^2}{N_{\text{eff}}}\;\xrightarrow{T\to\infty}\;\sigma_A^2.$$
+      <div class="where">시간 평균은 \(m\)이 아니라 <b>그 경로의 \(A\)</b>로 수렴한다. 자기공분산이 0으로 내려가지 않고 바닥이 남으면, 경로마다 정해진 무언가가 있다는 신호다.</div></div>
+    <div class="callout"><strong>예제 4.6 (온도 센서 100개)</strong> 센서의 오프셋은 개체마다 달라 표준편차 0.3 ℃, 측정 잡음은 표준편차 0.1 ℃이고 상관 시간은 \(\tau_{\text{int}}=2\) s이다. 실제 온도는 일정하다.
+      <ol>
+        <li>센서 하나를 200 s 평균: \(N_{\text{eff}}=100\), 잡음은 \(0.1/\sqrt{100}=0.01\) ℃로 줄지만 전체 표준편차는 \(\sqrt{0.3^2+0.01^2}\approx0.300\) ℃. 거의 나아지지 않았다.</li>
+        <li>센서 100개를 한 번씩 읽어 평균: \(\sqrt{(0.3^2+0.1^2)/100}=0.0316\) ℃. 약 10배 좋다.</li>
+        <li>센서 하나를 기준 온도계와 비교해 오프셋을 한 번 빼 주면(보정) 1번의 0.01 ℃가 비로소 의미를 가진다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-st-dc">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>오래 재기와 여러 개 재기: 센서 40개</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split"><div><canvas id="st-cv-dc"></canvas><span class="cap">센서 6개의 기록 X(t) = A + W(t)</span></div><div><canvas id="st-cv-dc2"></canvas><span class="cap">센서 40개 각각의 시간 평균</span></div></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>오프셋의 표준편차 σ_A <output id="st-dc-a-out"></output></span><input type="range" id="st-dc-a" min="0" max="2" step="0.1" value="1"></label>
+          <label class="ctrl"><span>잡음의 표준편차 σ_W <output id="st-dc-w-out"></output></span><input type="range" id="st-dc-w" min="0" max="2" step="0.1" value="1"></label>
+          <label class="ctrl"><span>평균 시간 T (τ_int의 배수) <output id="st-dc-t-out"></output></span><input type="range" id="st-dc-t"></label>
+          <label class="check"><input type="checkbox" id="st-dc-c"> 오프셋을 보정(센서마다 A를 뺌)</label>
+          <div class="btn-row"><button class="btn primary" id="st-dc-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">시간 평균의 표준편차: 표본 / 이론</span><span class="v" id="st-dc-s">—</span></div>
+        <div class="stat"><span class="k">줄지 않는 바닥</span><span class="v" id="st-dc-f">—</span></div>
+        <div class="stat"><span class="k">센서 하나, 순간값 하나의 오차</span><span class="v" id="st-dc-1">—</span></div>
+        <div class="stat"><span class="k">40개를 한 번씩 읽어 평균한 오차</span><span class="v" id="st-dc-40">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① T를 끝까지 늘려도 오른쪽 점들의 퍼짐이 σ_A 아래로 내려가지 않습니다. ② σ_A = 0이면 점들이 0으로 모이는 에르고딕 과정이 됩니다. ③ '오프셋을 보정'을 켜면 σ_A가 커도 T를 늘린 만큼 좋아집니다. 비에르고딕 부분을 다른 방법으로 없앤 것입니다. 모델: 참값 0, W는 지수 상관 가우시안(τ_c = 1, τ_int = 2). 뒤의 두 오차는 이론 RMS입니다. 센서가 40개뿐이라 표본 표준편차는 이론에서 10% 남짓 흔들립니다.</div>
+    </div>
+    <p>평균은 에르고딕인데 전력은 아닌 경우도 있습니다. 진폭 \(A\)와 위상 \(\Theta\)가 모두 랜덤인 사인파는 시간 평균이 0으로 수렴하지만, 한 경로의 시간 평균 전력은 그 경로의 \(A^2/2\)이지 \(E[A^2]/2\)가 아닙니다. "에르고딕"이라고 말할 때는 <b>무엇의 평균인지</b>를 함께 말해야 합니다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>과정</th><th>WSS</th><th>평균 에르고딕</th><th>전력 에르고딕</th><th>까닭</th></tr></thead>
+      <tbody>
+        <tr><td>지수 상관 가우시안 잡음</td><td>예</td><td>예</td><td>예</td><td>\(C(\tau)\to0\)</td></tr>
+        <tr><td>랜덤 위상 사인파(\(A\) 고정)</td><td>예</td><td>예</td><td>예</td><td>모든 경로의 전력이 \(A^2/2\)</td></tr>
+        <tr><td>랜덤 진폭·랜덤 위상 사인파</td><td>예</td><td>예</td><td>아니요</td><td>경로마다 전력이 다름</td></tr>
+        <tr><td>랜덤 직류</td><td>예</td><td>아니요</td><td>아니요</td><td>경로마다 값이 정해짐</td></tr>
+        <tr><td>잡음 크기가 칩마다 다른 잡음</td><td>예</td><td>예</td><td>아니요</td><td>경로마다 분산이 다름</td></tr>
+        <tr><td>랜덤 워크</td><td>아니요</td><td colspan="2">해당 없음</td><td>수렴할 상수가 없음</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="practice">
+    <h2>실무: 정상성을 의심하는 법</h2>
+    <div class="problem"><strong>기록 하나로 정상성을 증명할 수 있는가</strong>
+      <p>손에 든 것은 기록 하나입니다. 정상성도 에르고딕성도 앙상블의 성질이라, 엄밀히 말해 기록 하나로는 증명할 수 없습니다. 할 수 있는 일은 <b>모순을 찾는 것</b>입니다. 기록을 토막 내어 토막마다 통계를 내고, 그 차이가 우연으로 설명되는 크기인지 봅니다.</p></div>
+    <p>토막 비교에서 가장 흔한 실수는 우연의 크기를 잘못 잡는 것입니다. 길이 \(L\)인 토막의 평균은 정상이어도 표준편차 \(\sigma/\sqrt{L_{\text{eff}}}\)로 흔들립니다. 상관을 무시하고 \(\sigma/\sqrt L\)로 비교하면 멀쩡한 기록을 비정상이라고 부르게 됩니다. 분산을 비교할 때도 같습니다. 가우시안 AR(1)에서 토막 분산의 로그는 표준편차가 약 \(\sqrt{\frac2L\cdot\frac{1+\phi^2}{1-\phi^2}}\)입니다.</p>
+    <ol>
+      <li><b>그려 본다.</b> 추세, 계단, 폭의 변화는 눈이 먼저 찾는다. 전체 기록을 한 화면에 줄여서 한 번, 확대해서 한 번.</li>
+      <li><b>토막 내어 평균과 분산을 비교한다.</b> 허용 폭은 유효 표본 수로 계산한다. 토막은 상관 시간의 수십 배 이상으로 길게 잡는다.</li>
+      <li><b>원인을 안다면 없앤다.</b> 예열 구간을 버리고, 온도 추세를 빼고, 전원 주기는 동기 평균으로 분리한다.</li>
+      <li><b>고칠 수 없으면 짧게 본다.</b> 짧은 구간에서는 거의 정상이라고 보고 구간마다 통계를 낸다(<a href="nonstationary.html#local">18장</a>).</li>
+      <li><b>에르고딕성은 개체를 바꿔 확인한다.</b> 다른 칩, 다른 날, 다시 켠 뒤의 기록과 비교한다. 기록 안에서는 원리적으로 보이지 않는다.</li>
+    </ol>
+
+    <div class="sim" id="sim-st-seg">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>토막 내어 정상성 의심하기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view st-two">
+          <div><canvas id="st-cv-sg"></canvas><span class="st-cap">기록 4096점과 8개 토막의 평균</span></div>
+          <div class="split"><div><canvas id="st-cv-sg2"></canvas><span class="cap">토막 평균과 허용 띠 ±2 표준오차</span></div><div><canvas id="st-cv-sg3"></canvas><span class="cap">토막 표준편차와 허용 띠</span></div></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>잡음의 상관 φ <output id="st-sg-p-out"></output></span><input type="range" id="st-sg-p" min="0" max="0.95" step="0.05" value="0.8"></label>
+          <label class="ctrl"><span>숨은 추세 (전체 변화 / σ) <output id="st-sg-d-out"></output></span><input type="range" id="st-sg-d" min="0" max="2" step="0.1" value="0"></label>
+          <label class="ctrl"><span>숨은 폭 변화 (끝 / 처음) <output id="st-sg-g-out"></output></span><input type="range" id="st-sg-g" min="1" max="2" step="0.05" value="1"></label>
+          <label class="check"><input type="checkbox" id="st-sg-e" checked> 유효 표본 수로 띠 계산</label>
+          <div class="btn-row"><button class="btn primary" id="st-sg-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">추정한 φ</span><span class="v" id="st-sg-ph">—</span></div>
+        <div class="stat"><span class="k">띠 밖의 평균</span><span class="v" id="st-sg-om">—</span></div>
+        <div class="stat"><span class="k">띠 밖의 표준편차</span><span class="v" id="st-sg-os">—</span></div>
+        <div class="stat"><span class="k">평균의 카이제곱 / 자유도 7</span><span class="v" id="st-sg-q">—</span></div>
+      </div>
+      <div class="st-msg" id="st-sg-msg"></div>
+      <div class="sim-note">해볼 것: ① 추세와 폭 변화를 0(1배)에 두고 '유효 표본 수'를 끄면, 정상인 기록인데도 평균 여덟 개 중 서너 개가 좁은 띠를 벗어납니다. 켜면 대부분 들어옵니다. ② 추세를 0.5σ까지 올려 보세요. 위 그림에서는 눈에 잘 띄지 않는데 토막 평균은 비스듬히 늘어섭니다. 다시 뽑으면 카이제곱이 한계를 넘는 것은 절반 남짓이고, 1σ까지 올리면 거의 언제나 넘습니다. ③ φ를 0.95로 올리면 0.5σ의 추세는 대개 띠 안에 숨습니다. 느린 잡음과 추세는 짧은 기록에서 구별하기 어렵습니다. 모델: AR(1) 가우시안에 직선 추세와 직선 폭 변화. 카이제곱은 유효 표본 수(또는 독립 가정)로 계산하고, 정상이면 평균 7, 95% 한계는 14.1입니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <p>정상성은 스펙트럼과 필터 이론의 입장권이고, 에르고딕성은 측정값을 이론에 넣어도 된다는 허가증입니다.</p>
+    <div class="callout"><strong>측정 시간 정하기</strong> 측정 계획은 대개 "몇 번 잴까"로 시작하지만, 정리 4.9에 따르면 물어야 할 것은 "상관 시간의 몇 배를 잴까"입니다. 순서는 이렇습니다. 짧게 시험 기록을 뜬다 → 자기상관으로 상관 시간을 추정한다(<a href="autocorrelation.html#correlation-time">5장</a>) → 원하는 오차에서 \(N_{\text{eff}}\)를 정한다 → \(T=N_{\text{eff}}\tau_{\text{int}}\). 1/f 잡음처럼 느린 성분이 계속 커지는 잡음에서는 \(\tau_{\text{int}}\)가 유한하지 않아 이 계산이 깨지고, 오래 평균해도 잘 줄지 않습니다(<a href="noise.html#colored">9장</a>).</div>
+    <div class="uses">
+      <a href="autocorrelation.html"><small>5장 · 자기상관</small>R(τ)를 기록 하나에서<br><span>에르고딕성을 믿고 시간 평균으로 자기상관을 추정한다.</span></a>
+      <a href="psd.html"><small>6장 · 전력스펙트럼밀도</small>WSS라야 S(f)<br><span>변수가 τ 하나이기 때문에 푸리에 변환할 수 있다.</span></a>
+      <a href="nonstationary.html"><small>18장 · 비정상 신호</small>정상이 아닐 때<br><span>추세 제거, 국소 정상, 스펙트로그램, 변화점.</span></a>
+      <a href="https://semi.euiyun.com/sensor/chapters/noise.html#fpn"><small>SENSORBOOK</small>고정 패턴 잡음<br><span>화소마다 다른 오프셋. 여러 장을 평균해도 줄지 않는 비에르고딕 부분.</span></a>
+      <a href="https://semi.euiyun.com/analog/chapters/noise.html#chop"><small>ANALOGBOOK</small>초핑<br><span>오래 평균해도 줄지 않는 느린 잡음과 오프셋을 주파수로 옮겨 없앤다.</span></a>
+      <a href="https://computing.euiyun.com/stat/chapters/timeseries.html"><small>STATBOOK</small>시계열 분석<br><span>추세와 계절성, 상관된 자료의 신뢰구간.</span></a>
+    </div>
+  </section>
+
+  <!-- =============================================================== summary -->
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>협의 정상은 모든 결합 분포가, 광의 정상은 평균(상수)과 자기상관(\(\tau\)만의 함수)이 시간 이동에 변하지 않는 것이다.</li>
+      <li>SSS이고 2차 적률이 유한하면 WSS이다. 역은 거짓이지만 가우시안이면 참이다.</li>
+      <li>판정은 \(E[X(t)]\)와 \(E[X(t+\tau)X(t)]\)에서 \(t\)가 사라지는지를 보는 일이다. 추세, 분산 변화, 랜덤 워크, 고정 위상 변조는 탈락한다.</li>
+      <li>위상이나 시작 시각을 균등한 랜덤으로 두면 특별한 시각이 사라져 WSS가 된다: \(R_X(\tau)=\frac12R_W(\tau)\cos2\pi f_0\tau\), 주기 정상이면 한 주기 평균.</li>
+      <li>시간 평균의 분산은 \(\frac1T\int_{-T}^{T}(1-\frac{|\tau|}T)C(\tau)d\tau\)이다. \(C(\tau)\to0\)이면 평균 에르고딕이다.</li>
+      <li>\(N_{\text{eff}}=T/\tau_{\text{int}}\), \(\tau_{\text{int}}=\int\rho\,d\tau\). 지수 상관이면 \(2\tau_c\)마다 독립 표본 하나다. 정밀도는 표본 수가 아니라 측정 시간이 정한다.</li>
+      <li>랜덤 직류는 정상이지만 에르고딕이 아니다. 경로마다 정해지는 양은 오래 재서가 아니라 여러 개를 재거나 보정해서 다룬다. 기록 하나로는 이것을 알아챌 수 없다.</li>
+    </ol>
+  </section>
+
+  <!-- =============================================================== quiz -->
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. 다음 자기상관 중 WSS 과정의 것이 될 수 있는 꼴은? (평균은 모두 0)</p><div class="opts">
+        <button class="opt">\(\min(t_1,t_2)\)</button>
+        <button class="opt">\(\cos t_1\cos t_2\)</button>
+        <button class="opt" data-correct>\(\cos t_1\cos t_2+\sin t_1\sin t_2\)</button>
+        <button class="opt">\(1+t_1t_2\)</button>
+      </div><div class="quiz-exp">덧셈 정리로 \(\cos(t_1-t_2)\)이다. 시각 차만의 함수다. 나머지는 \(t_1=t_2=t\)로 놓으면 \(t\), \(\cos^2t\), \(1+t^2\)이 되어 전력이 시각에 따라 변한다.</div></div>
+
+      <div class="quiz-q"><p>Q2. \(W[n]\)이 분산 1인 백색 수열일 때 \(X[n]=W[n]-W[n-1]\)의 \(R_X[1]\)은?</p><div class="opts">
+        <button class="opt">2</button>
+        <button class="opt">1</button>
+        <button class="opt">0</button>
+        <button class="opt" data-correct>−1</button>
+      </div><div class="quiz-exp">\(E[(W[n+1]-W[n])(W[n]-W[n-1])]=-E[W[n]^2]=-1\). \(R_X[0]=2\)이고 \(|k|\ge2\)에서 0이다. \(n\)에 의존하지 않으므로 WSS이다.</div></div>
+
+      <div class="quiz-q"><p>Q3. 옳은 문장은?</p><div class="opts">
+        <button class="opt">WSS이면 항상 SSS이다</button>
+        <button class="opt">WSS이면 항상 평균 에르고딕이다</button>
+        <button class="opt" data-correct>가우시안 과정이 WSS이면 SSS이다</button>
+        <button class="opt">정상 증분을 가지면 WSS이다</button>
+      </div><div class="quiz-exp">가우시안의 결합 분포는 평균과 공분산이 전부 정하기 때문이다. 첫째의 반례는 예제 4.2, 둘째의 반례는 랜덤 직류, 넷째의 반례는 랜덤 워크다.</div></div>
+
+      <div class="quiz-q"><p>Q4. \(W(t)\)는 \(R_W(\tau)=6e^{-|\tau|}\)인 WSS 잡음이고 \(\Theta\)는 이와 독립인 균등 위상이다. \(X(t)=W(t)\cos(10\pi t+\Theta)\)의 평균 전력은?</p><div class="opts">
+        <button class="opt">6</button>
+        <button class="opt" data-correct>3</button>
+        <button class="opt">1.5</button>
+        <button class="opt">시각에 따라 0과 6 사이에서 변한다</button>
+      </div><div class="quiz-exp">\(R_X(0)=\frac12R_W(0)\cos0=3\). 위상을 안다면 마지막 보기가 맞다. 무엇을 모른다고 가정하느냐가 정상성을 정한다.</div></div>
+
+      <div class="quiz-q"><p>Q5. 자기공분산이 \(C(\tau)=4e^{-|\tau|/0.5\,\text{ms}}\) mV²인 잡음을 100 ms 동안 평균했다. 평균의 표준편차는 대략?</p><div class="opts">
+        <button class="opt">2 mV</button>
+        <button class="opt" data-correct>0.2 mV</button>
+        <button class="opt">0.14 mV</button>
+        <button class="opt">0.02 mV</button>
+      </div><div class="quiz-exp">\(\tau_{\text{int}}=2\times0.5=1\) ms, \(N_{\text{eff}}=100\), \(\sigma=2\) mV이므로 \(2/\sqrt{100}=0.2\) mV. \(\tau_{\text{int}}\)를 0.5 ms로 잘못 쓰면 0.14 mV가 된다.</div></div>
+
+      <div class="quiz-q"><p>Q6. 같은 1초를 1 kHz 대신 100 kHz로 표본화했다. 잡음의 상관 시간은 10 ms이다. 평균의 표준편차는?</p><div class="opts">
+        <button class="opt">1/10로 줄어든다</button>
+        <button class="opt">1/100로 줄어든다</button>
+        <button class="opt" data-correct>거의 그대로다</button>
+        <button class="opt">커진다</button>
+      </div><div class="quiz-exp">1 ms 간격도 이미 상관 시간보다 훨씬 촘촘하다. 유효 표본 수 \(T/\tau_{\text{int}}\approx50\)은 표본화 주파수와 무관하다. 줄이려면 더 오래 재야 한다.</div></div>
+
+      <div class="quiz-q"><p>Q7. \(X(t)=A+W(t)\), \(\operatorname{Var}(A)=9\), \(W\)는 분산 16이고 상관이 빨리 사라진다. \(T\to\infty\)에서 시간 평균의 분산은?</p><div class="opts">
+        <button class="opt">0</button>
+        <button class="opt" data-correct>9</button>
+        <button class="opt">16</button>
+        <button class="opt">25</button>
+      </div><div class="quiz-exp">잡음 부분은 \(16/N_{\text{eff}}\to0\)이지만 \(A\)는 경로 안에서 변하지 않아 평균으로 없앨 수 없다. \(C_X(\tau)\to9\ne0\)이 비에르고딕의 표시다.</div></div>
+
+      <div class="quiz-q"><p>Q8. 기록 하나를 토막 내어 비교했더니 토막마다 평균과 분산이 우연의 범위 안에서 같았다. 내릴 수 있는 결론은?</p><div class="opts">
+        <button class="opt">과정이 에르고딕임이 증명되었다</button>
+        <button class="opt">과정이 협의 정상임이 증명되었다</button>
+        <button class="opt" data-correct>이 기록 안에서는 비정상의 증거가 없다. 개체마다 다른 오프셋이 있는지는 알 수 없다</button>
+        <button class="opt">앙상블 평균이 이 기록의 평균과 같다</button>
+      </div><div class="quiz-exp">랜덤 직류에 잡음이 더해진 기록도 이 검사를 완벽하게 통과한다. 에르고딕성은 다른 개체의 기록과 비교해야 의심할 수 있다.</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================================================================ 이 장의 도우미 */
+const ST = {
+  /** 소수 d자리, 음수 부호는 − */
+  n(v, d = 2) { if (!isFinite(v)) return "—"; const s = v.toFixed(d); return (Number(s) === 0 ? s.replace("-", "") : s).replace("-", "−"); },
+  $: (id) => document.getElementById(id),
+  font: (px, mono) => `${px}px ` + getComputedStyle(document.body).getPropertyValue(mono ? "--mono" : "--font"),
+  /** 캡션 자리를 비운 차트 상자 */
+  box: (w, h, o = {}) => { const l = o.l ?? 46, t = o.t ?? 30, r = o.r ?? 14, b = o.b ?? 36; return { x: l, y: t, w: w - l - r, h: h - t - b }; },
+  chart(ctx, box, o) { const c = MB.chart(ctx, box, { ...o, xLabel: null }); c.x = o.x; c.y = o.y; if (o.xLabel) ST.text(ctx, o.xLabel, box.x + box.w, box.y + box.h + 21, { align: "right", size: 11 }); return c; },
+  text(ctx, s, x, y, o = {}) { ctx.save(); ctx.font = (o.bold ? "700 " : "") + ST.font(o.size || 12); ctx.fillStyle = o.color || MB.palette().dim; ctx.textAlign = o.align || "left"; ctx.textBaseline = o.base || "top"; ctx.fillText(s, x, y); ctx.restore(); },
+  clip(ctx, b, fn) { ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y - 1, b.w + 1, b.h + 2); ctx.clip(); fn(); ctx.restore(); },
+  /** 경로 하나: y[i]를 시각 x0 + i·dx에. step이면 계단 */
+  line(ctx, c, y, x0, dx, o = {}) {
+    ctx.save(); ctx.globalAlpha = o.alpha ?? 1; ctx.strokeStyle = o.color; ctx.lineWidth = o.width || 1.4; ctx.setLineDash(o.dash || []); ctx.beginPath();
+    const a = o.from || 0, b = o.to == null ? y.length : o.to;
+    for (let i = a; i < b; i++) { const X = c.X(x0 + i * dx), Y = c.Y(y[i]); if (i === a) ctx.moveTo(X, Y); else { if (o.step) ctx.lineTo(X, c.Y(y[i - 1])); ctx.lineTo(X, Y); } }
+    ctx.stroke(); ctx.restore();
+  },
+  dots(ctx, c, pts, o = {}) { ctx.save(); ctx.globalAlpha = o.alpha ?? 1; ctx.fillStyle = o.color; const r = o.r || 2; ctx.beginPath(); pts.forEach(([x, y]) => { const X = c.X(x), Y = c.Y(y); ctx.moveTo(X + r, Y); ctx.arc(X, Y, r, 0, 7); }); ctx.fill(); ctx.restore(); },
+  bar(ctx, c, x0, x1, y, o = {}) { ctx.save(); ctx.globalAlpha = o.alpha ?? 0.5; ctx.fillStyle = o.color; const a = c.X(x0), b = c.X(x1), z = c.Y(0), t = c.Y(y); ctx.fillRect(a + 0.5, Math.min(t, z), Math.max(1, b - a - 1), Math.abs(z - t)); ctx.restore(); },
+  /** 가로로만 끄는 캔버스(세로 스크롤은 살린다). fn(px, py, 시작인가) */
+  drag(cv, fn, cursor = "ew-resize") {
+    const el = cv.canvas; el.style.touchAction = "pan-y"; el.style.cursor = cursor; let on = false;
+    const f = (e, s) => { const r = el.getBoundingClientRect(); fn(e.clientX - r.left, e.clientY - r.top, s); };
+    el.addEventListener("pointerdown", (e) => { on = true; el.setPointerCapture(e.pointerId); f(e, true); });
+    el.addEventListener("pointermove", (e) => { if (on) f(e, false); });
+    ["pointerup", "pointercancel"].forEach((k) => el.addEventListener(k, () => { on = false; }));
+  },
+  inv: (c, px) => c.x[0] + ((px - c.box.x) / c.box.w) * (c.x[1] - c.x[0]),
+  options(id, list, initial) { const el = ST.$(id); list.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; if (v === initial) o.selected = true; el.appendChild(o); }); return el; },
+  on: (id, fn, ev = "click") => ST.$(id).addEventListener(ev, fn),
+  seed: () => 1 + Math.floor(Math.random() * 1e9),
+};
+
+ST.DT = 0.05; ST.N = 201; ST.idx = (t) => MB.clamp(Math.round(t / ST.DT), 0, ST.N - 1);
+/** 길이 n의 함수로 채우기 */
+ST.fill = (f) => { const x = new Float64Array(ST.N); for (let i = 0; i < ST.N; i++) x[i] = f(i * ST.DT, i); return x; };
+ST.exp = (r) => RP.ar1(r, ST.N, Math.exp(-ST.DT), 1);
+ST.G = {
+  exp: { name: "지수 상관 잡음", wss: true, y: 4, gen: ST.exp },
+  sine: { name: "랜덤 위상 사인파", wss: true, y: 2.4, gen: (r) => { const th = 2 * Math.PI * r.u(); return ST.fill((t) => Math.SQRT2 * Math.cos(Math.PI * t + th)); } },
+  trend: { name: "추세 + 잡음", wss: false, y: 6, gen: (r) => { const w = ST.exp(r); return ST.fill((t, i) => 0.3 * t + w[i]); } },
+  grow: { name: "분산 증가", wss: false, y: 6, gen: (r) => { const w = ST.exp(r); return ST.fill((t, i) => (0.5 + 0.15 * t) * w[i]); } },
+  walk: { name: "랜덤 워크", wss: false, y: 6, gen: (r) => { const x = new Float64Array(ST.N), s = 0.6 * Math.sqrt(ST.DT); for (let i = 1; i < ST.N; i++) x[i] = x[i - 1] + s * r.n(); return x; } },
+  amp: { name: "랜덤 진폭 사인파", wss: false, y: 4, gen: (r) => { const a = Math.SQRT2 * r.n(); return ST.fill((t) => a * Math.cos(0.4 * Math.PI * t)); } },
+};
+/** 지수 상관(시정수 tc, 분산 1)에서 길이 T 시간 평균의 분산 */
+ST.vT = (T, tc) => ((2 * tc) / T) * (1 - (tc / T) * (1 - Math.exp(-T / tc)));
+
+/* ================================================================ 1. 자 밀기 */
+(function () {
+  let key = "exp", seed = 5, t = 1, h = 5, k = 0.5, ens = [], chart = null; const M = 1000;
+  const pos = () => { const tt = Math.min(t, 10 - k), hh = Math.max(0, Math.min(h, 10 - k - tt)); return [ST.idx(tt), ST.idx(tt + hh), Math.round(k / ST.DT)]; };
+  const a = MB.canvas("#st-cv-win", (ctx, w, H) => {
+    const C = MB.palette(), P = ST.G[key], b = ST.box(w, H, { l: 34 }), c = chart = ST.chart(ctx, b, { x: [0, 10], y: [-P.y, P.y], xLabel: "t (s)" }); if (!ens.length) return;
+    ST.clip(ctx, b, () => { for (let i = 1; i < 30; i++) ST.line(ctx, c, ens[i], 0, ST.DT, { color: C.dim, alpha: 0.28, width: 1 }); ST.line(ctx, c, ens[0], 0, ST.DT, { color: C.text, width: 1.8 }); });
+    const [i, j, q] = pos(); [[i, C.accent2, 0], [j, C.ok, 1]].forEach(([s, col, n]) => { const x0 = c.X(s * ST.DT), x1 = c.X((s + q) * ST.DT), y = b.y + b.h - 8 - n * 9; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, b.y); ctx.lineTo(x0, b.y + b.h); ctx.moveTo(x1, b.y); ctx.lineTo(x1, b.y + b.h); ctx.stroke(); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); });
+  }, { aspect: 0.3, minHeight: 165, maxHeight: 205 });
+  const b2 = MB.canvas("#st-cv-win2", (ctx, w, H) => {
+    const C = MB.palette(), P = ST.G[key], b = ST.box(w, H, { l: 38 }); if (!ens.length) return; const [i, j] = pos(), n = 32, d1 = RP.density(ens.map((x) => x[i]), n, -P.y, P.y), d2 = RP.density(ens.map((x) => x[j]), n, -P.y, P.y), bw = (2 * P.y) / n;
+    const mx = Math.min(2, Math.max(...d1.map((p) => p[1]), ...d2.map((p) => p[1]))) * 1.1, c = ST.chart(ctx, b, { x: [-P.y, P.y], y: [0, mx], xLabel: "값" });
+    ST.clip(ctx, b, () => { d1.forEach(([m, v]) => ST.bar(ctx, c, m - bw / 2, m + bw / 2, v, { color: C.accent2, alpha: 0.45 })); ctx.strokeStyle = C.ok; ctx.lineWidth = 2.2; ctx.beginPath(); d2.forEach(([m, v], q) => { const X = c.X(m - bw / 2), Y = c.Y(v); q ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); ctx.lineTo(c.X(m + bw / 2), Y); }); ctx.stroke(); });
+  }, { aspect: 0.6, minHeight: 190, maxHeight: 215 });
+  const b3 = MB.canvas("#st-cv-win3", (ctx, w, H) => {
+    const C = MB.palette(), P = ST.G[key], b = ST.box(w, H, { l: 34 }), c = ST.chart(ctx, b, { x: [-P.y, P.y], y: [-P.y, P.y], xLabel: "X(·)", hlines: [{ y: 0, color: C.axis, dash: [] }], vlines: [{ x: 0, color: C.axis, dash: [] }] }); if (!ens.length) return;
+    const [i, j, q] = pos(); ST.clip(ctx, b, () => { ST.dots(ctx, c, ens.slice(0, 400).map((x) => [x[i], x[i + q]]), { color: C.accent2, alpha: 0.5, r: 2 }); ST.dots(ctx, c, ens.slice(400, 800).map((x) => [x[j], x[j + q]]), { color: C.ok, alpha: 0.5, r: 2 }); });
+  }, { aspect: 0.6, minHeight: 190, maxHeight: 215 });
+  const upd = () => {
+    a.redraw(); b2.redraw(); b3.redraw(); const [i, j, q] = pos(), col = (s) => ens.map((x) => x[s]), u = col(i), v = col(j), R = (s) => { let z = 0; ens.forEach((x) => { z += x[s] * x[s + q]; }); return z / M; };
+    MB.stat("st-win-m", `${ST.n(RP.mean(u))} / ${ST.n(RP.mean(v))}`); MB.stat("st-win-v", `${ST.n(RP.variance(u))} / ${ST.n(RP.variance(v))}`); MB.stat("st-win-r", `${ST.n(R(i))} / ${ST.n(R(j))}`); MB.stat("st-win-s", ST.G[key].wss ? "예" : "아니요");
+  };
+  const gen = () => { const r = RP.rng(seed); ens = Array.from({ length: M }, () => ST.G[key].gen(r)); upd(); };
+  ST.options("st-win-proc", Object.keys(ST.G).map((q) => [q, ST.G[q].name]), key); ST.on("st-win-proc", (e) => { key = e.target.value; gen(); }, "change"); ST.on("st-win-new", () => { seed = ST.seed(); gen(); });
+  const rt = MB.range("st-win-t", (v) => v.toFixed(2) + " s", (v) => { t = v; upd(); }); MB.range("st-win-h", (v) => v.toFixed(2) + " s", (v) => { h = v; upd(); }); MB.range("st-win-k", (v) => v.toFixed(2) + " s", (v) => { k = v; upd(); });
+  ST.drag(a, (px) => rt.set(MB.clamp(ST.inv(chart, px), 0, 8))); gen();
+})();
+
+/* ================================================================ 2. 판정 놀이 */
+(function () {
+  const Q = [
+    { y: 5, wss: true, gen: (r) => { const w = ST.exp(r); return ST.fill((t, i) => 1 + w[i]); }, why: "평균 1, 분산 1인 지수 상관 잡음입니다. 평균이 0이 아니어도 상수이면 됩니다. R(τ) = 1 + e^(−|τ|)." },
+    { y: 6, wss: false, gen: ST.G.trend.gen, why: "평균이 0.3t로 오릅니다. 분산은 1로 일정하지만 첫 조건에서 탈락합니다." },
+    { y: 2.4, wss: true, gen: ST.G.sine.gen, why: "랜덤 위상 사인파입니다. 경로는 완벽하게 주기적이지만, 0점의 위치가 경로마다 달라 어느 시각도 특별하지 않습니다. R(τ) = cos πτ." },
+    { y: 6, wss: false, gen: ST.G.walk.gen, why: "랜덤 워크입니다. 평균은 0인데 분산이 0.36t로 자랍니다. R = 0.36·min(t₁, t₂)." },
+    { y: 4, wss: true, gen: (r) => new Float64Array(ST.N).fill(r.n()), why: "랜덤 직류입니다. 경로가 평평해서 이상해 보이지만 평균 0, R = 1로 시각과 무관합니다. 다만 에르고딕은 아닙니다(8절)." },
+    { y: 2.4, wss: false, gen: (r) => { const th = Math.PI * (r.u() - 0.5); return ST.fill((t) => Math.SQRT2 * Math.cos(Math.PI * t + th)); }, why: "위상이 ±90° 안에서만 균등합니다. E[X(t+τ)X(t)] = cos πτ로 시각과 무관하지만 평균이 0.9cos πt로 출렁입니다. 두 조건을 모두 봐야 합니다." },
+    { y: 1.7, wss: true, step: true, gen: (r) => { let v = r.sign(), nx = r.exp(0.5); return ST.fill((t) => { while (nx <= t) { v = -v; nx += r.exp(0.5); } return v; }); }, why: "랜덤 전신 신호입니다. 평균 0, R(τ) = e^(−2λ|τ|), λ = 0.5회/s." },
+    { y: 5, wss: false, gen: (r) => { const w = ST.exp(r); return ST.fill((t, i) => Math.SQRT2 * w[i] * Math.cos(0.4 * Math.PI * t)); }, why: "위상이 고정된 반송파로 변조한 잡음입니다. 분산이 2cos²(0.4πt)로 0과 2 사이를 오갑니다. 위상이 균등한 랜덤이었다면 WSS입니다(정리 4.4)." },
+  ];
+  let q = 0, seed = 31, ens = [], S = null; const ans = {}, M = 2000, T0 = [1, 2.5, 4];
+  const a = MB.canvas("#st-cv-jd", (ctx, w, h) => { const C = MB.palette(), P = Q[q], b = ST.box(w, h, { l: 34 }), c = ST.chart(ctx, b, { x: [0, 10], y: [-P.y, P.y], xLabel: "t (s)" }); if (!ens.length) return; ST.clip(ctx, b, () => { for (let i = 3; i < 30; i++) ST.line(ctx, c, ens[i], 0, ST.DT, { color: C.dim, alpha: 0.3, width: 1, step: P.step }); [C.ok, C.accent2, C.accent].forEach((k, i) => ST.line(ctx, c, ens[i], 0, ST.DT, { color: k, width: 1.9, step: P.step })); }); }, { aspect: 0.3, minHeight: 165, maxHeight: 205 });
+  const b2 = MB.canvas("#st-cv-jd2", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 34 }); if (!S) return; const hi = Math.max(1.6, ...S.m.map((p) => p[1]), ...S.v.map((p) => p[1])) * 1.1; ST.chart(ctx, b, { x: [0, 10], y: [Math.min(-0.6, ...S.m.map((p) => p[1] * 1.15)), hi], xLabel: "t (s)", hlines: [{ y: 0, color: C.axis, dash: [] }], series: [{ data: S.m, color: C.accent2, width: 2.4 }, { data: S.v, color: C.text, width: 1.8, dash: [5, 4] }] }); }, { aspect: 0.6, minHeight: 185, maxHeight: 210 });
+  const b3 = MB.canvas("#st-cv-jd3", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 34 }); if (!S) return; const all = S.r.flat().map((p) => p[1]); ST.chart(ctx, b, { x: [0, 3], y: [Math.min(-0.3, ...all) * 1.15, Math.max(1.2, ...all) * 1.12], xLabel: "τ (s)", hlines: [{ y: 0, color: C.axis, dash: [] }], series: S.r.map((d, i) => ({ data: d, color: [C.accent, C.accent2, C.ok][i], width: 2.2 })) }); }, { aspect: 0.6, minHeight: 185, maxHeight: 210 });
+  const msg = () => {
+    const el = ST.$("st-jd-msg"), P = Q[q]; if (!(q in ans)) el.innerHTML = "경로와 통계를 보고 답을 고르세요. 8문제입니다."; else el.innerHTML = `<span class="${ans[q] === P.wss ? "ok" : "bad"}">${ans[q] === P.wss ? "맞았습니다." : "아닙니다."}</span> <b>${P.wss ? "WSS입니다." : "WSS가 아닙니다."}</b> ${P.why}`;
+    const k = Object.keys(ans); MB.stat("st-jd-score", `${k.filter((i) => ans[i] === Q[i].wss).length} / ${k.length}`); ST.$("st-jd-cap").textContent = `문제 ${q + 1}: 경로 30개`;
+  };
+  const gen = () => {
+    const r = RP.rng(seed + 97 * q); ens = Array.from({ length: M }, () => Q[q].gen(r)); const m = [], v = [], R = T0.map(() => []);
+    for (let i = 0; i < ST.N; i += 4) { let s = 0, z = 0; for (let k = 0; k < M; k++) { const y = ens[k][i]; s += y; z += y * y; } s /= M; m.push([i * ST.DT, s]); v.push([i * ST.DT, z / M - s * s]); }
+    T0.forEach((t, n) => { const i = ST.idx(t); for (let j = 0; j <= 60; j += 3) { let s = 0; for (let k = 0; k < M; k++) s += ens[k][i] * ens[k][i + j]; R[n].push([j * ST.DT, s / M]); } }); S = { m, v, r: R };
+    a.redraw(); b2.redraw(); b3.redraw(); const mm = m.map((p) => p[1]), vv = v.map((p) => p[1]); MB.stat("st-jd-a", ST.n(Math.max(...mm) - Math.min(...mm))); MB.stat("st-jd-b", `${ST.n(Math.min(...vv))} / ${ST.n(Math.max(...vv))}`); msg();
+  };
+  MB.seg("st-jd-no", (v) => { q = Number(v); gen(); }); ST.on("st-jd-yes", () => { ans[q] = true; msg(); }); ST.on("st-jd-no2", () => { ans[q] = false; msg(); }); ST.on("st-jd-new", () => { seed = ST.seed(); gen(); }); gen();
+})();
+
+/* ================================================================ 3. WSS이지만 SSS가 아닌 */
+(function () {
+  let kind = "coin", t = 0.04, seed = 8, A = [], playing = false; const M = 8000, F = { coin: (r) => r.sign(), uni: (r) => Math.sqrt(3) * (2 * r.u() - 1), gauss: (r) => r.n() }, K4 = { coin: 1, uni: 1.8, gauss: 3 };
+  const gen = () => { const r = RP.rng(seed); A = Array.from({ length: M }, () => [F[kind](r), F[kind](r)]); }; gen();
+  const cs = (x) => [Math.cos(2 * Math.PI * x), Math.sin(2 * Math.PI * x)], th4 = (x) => { const [c, s] = cs(x); return K4[kind] * (c ** 4 + s ** 4) + 6 * c * c * s * s; }, mom = (x) => { const [c, s] = cs(x); let m2 = 0, m4 = 0; A.forEach(([p, q]) => { const y = (p * c + q * s) ** 2; m2 += y; m4 += y * y; }); return [m2 / M, m4 / M]; };
+  const a = MB.canvas("#st-cv-mo", (ctx, w, h) => {
+    const C = MB.palette(), b = ST.box(w, h, { l: 38 }), [c0, s0] = cs(t), xs = A.map(([p, q]) => p * c0 + q * s0), L = 3.2;
+    if (kind === "coin") {
+      const m = {}; xs.forEach((x) => { const k = Math.round(x * 50) / 50; m[k] = (m[k] || 0) + 1 / M; }); const c = ST.chart(ctx, b, { x: [-L, L], y: [0, 0.57], xLabel: "X(t)의 값" });
+      Object.keys(m).forEach((k) => ST.bar(ctx, c, +k - 0.07, +k + 0.07, m[k], { color: C.accent2, alpha: 0.75 }));
+    } else {
+      const n = 40, bw = (2 * L) / n, c = ST.chart(ctx, b, { x: [-L, L], y: [0, 0.47], xLabel: "X(t)의 값" }); RP.density(xs, n, -L, L).forEach(([m, v]) => ST.bar(ctx, c, m - bw / 2, m + bw / 2, v, { color: C.accent2 }));
+      const p = Math.max(1e-3, Math.sqrt(3) * Math.abs(c0)), q = Math.max(1e-3, Math.sqrt(3) * Math.abs(s0)), f = kind === "gauss" ? (x) => RP.normPdf(x) : (x) => Math.max(0, Math.min(p, x + q) - Math.max(-p, x - q)) / (4 * p * q), y = new Float64Array(321).map((_, i) => f(-L + i * 0.02)); ST.line(ctx, c, y, -L, 0.02, { color: C.accent, width: 2.4 });
+    }
+  }, { aspect: 0.8, minHeight: 230, maxHeight: 280 });
+  const b2 = MB.canvas("#st-cv-mo2", (ctx, w, h) => {
+    const C = MB.palette(), b = ST.box(w, h, { l: 34 }), d = [], e = []; for (let i = 0; i <= 100; i++) { d.push([i / 100, th4(i / 100)]); } for (let i = 0; i <= 25; i++) e.push([i / 25, ...mom(i / 25)]);
+    const c = ST.chart(ctx, b, { x: [0, 1], y: [0, kind === "gauss" ? 3.8 : 2.8], xLabel: "t (s)", vlines: [{ x: t, color: C.bad }], series: [{ data: [[0, 1], [1, 1]], color: C.accent, width: 2.4 }, { data: d, color: C.accent2, width: 2.4 }] }); ST.dots(ctx, c, e.map((p) => [p[0], p[1]]), { color: C.accent, r: 2.6 }); ST.dots(ctx, c, e.map((p) => [p[0], p[2]]), { color: C.accent2, r: 2.6 });
+  }, { aspect: 0.8, minHeight: 230, maxHeight: 280 });
+  const upd = () => { a.redraw(); b2.redraw(); const [m2, m4] = mom(t); MB.stat("st-mo-2", `${ST.n(m2)} / 1.00`); MB.stat("st-mo-4", `${ST.n(m4)} / ${ST.n(th4(t))}`); MB.stat("st-mo-j", kind === "gauss" ? "WSS이고 SSS" : "WSS, SSS 아님"); };
+  const rt = MB.range("st-mo-t", (v) => v.toFixed(3) + " s", (v) => { t = v; upd(); }); MB.seg("st-mo-kind", (v) => { kind = v; gen(); upd(); }); ST.on("st-mo-new", () => { seed = ST.seed(); gen(); upd(); });
+  MB.playButton("st-mo-play", () => { playing = true; loop.start(); }, () => { playing = false; }, ["▶ 시간 흐르기", "■ 멈춤"]); const loop = MB.loop(ST.$("sim-st-moment"), (dt) => { if (playing) rt.set((t + dt * 0.12) % 1); }); upd();
+})();
+
+/* ================================================================ 4. 주기 정상 */
+(function () {
+  let a = 0.8, p = 2.5, rnd = false, seed = 8, W = [], D = []; const M = 1500;
+  const gen = () => { const r = RP.rng(seed), f = Math.exp(-ST.DT / 0.1); W = Array.from({ length: M }, () => RP.ar1(r, ST.N, f, 1)); D = Array.from({ length: M }, () => r.u()); }; gen();
+  const g = (t) => 1 + a * Math.cos((2 * Math.PI * t) / p), val = (k, i) => g(i * ST.DT + (rnd ? D[k] * p : 0)) * W[k][i];
+  const c1 = MB.canvas("#st-cv-cy", (ctx, w, h) => {
+    const C = MB.palette(), b = ST.box(w, h, { l: 34 }), c = ST.chart(ctx, b, { x: [0, 10], y: [-6, 6], xLabel: "t (s)" });
+    ST.clip(ctx, b, () => { for (let k = 29; k >= 0; k--) ST.line(ctx, c, ST.fill((t, i) => val(k, i)), 0, ST.DT, { color: k ? C.dim : C.accent2, alpha: k ? 0.25 : 1, width: k ? 1 : 1.8 }); if (!rnd) [2, -2].forEach((s) => ST.line(ctx, c, ST.fill((t) => s * g(t)), 0, ST.DT, { color: C.accent, width: 1.8, dash: [6, 4] })); else [2, -2].forEach((s) => ST.line(ctx, c, ST.fill(() => s * Math.sqrt(1 + (a * a) / 2)), 0, ST.DT, { color: C.accent, width: 1.8, dash: [6, 4] })); });
+  }, { aspect: 0.34, minHeight: 170, maxHeight: 215 });
+  let V = []; const c2 = MB.canvas("#st-cv-cy2", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 34 }), th = []; for (let i = 0; i <= 200; i++) th.push([i * 0.05, rnd ? 1 + (a * a) / 2 : g(i * 0.05) ** 2]); const c = ST.chart(ctx, b, { x: [0, 10], y: [0, 4.6], xLabel: "t (s)", hlines: [{ y: 1 + (a * a) / 2, color: C.faint }], series: [{ data: th, color: C.accent, width: 2.4 }] }); ST.dots(ctx, c, V, { color: C.accent2, r: 2.6 }); }, { aspect: 0.3, minHeight: 160, maxHeight: 190 });
+  const upd = () => {
+    V = []; for (let i = 0; i < ST.N; i += 2) { let s = 0; for (let k = 0; k < M; k++) { const y = val(k, i); s += y * y; } V.push([i * ST.DT, s / M]); } c1.redraw(); c2.redraw(); const end = Math.floor(10 / p) * p, in0 = V.filter((q) => q[0] < end - 1e-9);
+    MB.stat("st-cy-mm", rnd ? `${ST.n(1 + (a * a) / 2)} / ${ST.n(1 + (a * a) / 2)}` : `${ST.n((1 - a) ** 2)} / ${ST.n((1 + a) ** 2)}`); MB.stat("st-cy-av", ST.n(RP.mean(in0.map((q) => q[1])))); MB.stat("st-cy-th", ST.n(1 + (a * a) / 2)); MB.stat("st-cy-j", a === 0 || rnd ? "WSS" : "주기 정상");
+  };
+  MB.range("st-cy-a", (v) => v.toFixed(2), (v) => { a = v; upd(); }); MB.range("st-cy-p", (v) => v.toFixed(2) + " s", (v) => { p = v; upd(); }); MB.check("st-cy-r", (v) => { rnd = v; upd(); }); ST.on("st-cy-new", () => { seed = ST.seed(); gen(); upd(); }); upd();
+})();
+
+/* ================================================================ 5. 시간 평균의 수렴 */
+(function () {
+  const DT = 0.1, N = 3000, M = 300, LT = [1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300], f0 = 0.2137, ar = (r) => RP.ar1(r, N, Math.exp(-DT), 1);
+  const P = {
+    exp: { name: "지수 상관 잡음", y: 3, sd: (T) => Math.sqrt(ST.vT(T, 1)), gen: ar, erg: "예", msg: "C(τ) = e^(−|τ|)이 0으로 가므로 시간 평균은 확률 변수에서 상수로 바뀝니다. 분산은 2/T 정도로 줄어듭니다." },
+    sine: { name: "랜덤 위상 사인파", y: 2, sd: (T) => Math.abs(RP.sinc(f0 * T)), gen: (r) => { const th = 2 * Math.PI * r.u(), x = new Float64Array(N); for (let i = 0; i < N; i++) x[i] = Math.SQRT2 * Math.cos(2 * Math.PI * f0 * (i + 0.5) * DT + th); return x; }, erg: "예", msg: "상관은 사라지지 않지만 양과 음이 한 주기마다 지워집니다. 표준편차는 |sinc(f₀T)|로, 1/T의 빠르기로 줄어듭니다." },
+    dc: { name: "랜덤 직류", y: 3, sd: () => 1, gen: (r) => new Float64Array(N).fill(r.n()), erg: "아니요", msg: "정상이지만 시간 평균은 처음 뽑은 값 그대로입니다. 표준편차 1에서 줄지 않습니다." },
+    dcn: { name: "랜덤 직류 + 잡음", y: 3, sd: (T) => Math.sqrt(1 + ST.vT(T, 1)), gen: (r) => { const a = r.n(), x = ar(r); for (let i = 0; i < N; i++) x[i] += a; return x; }, erg: "아니요", msg: "잡음은 평균되어 사라지고 경로마다 다른 A가 남습니다. 경로 하나만 보면 수렴한 것처럼 보인다는 점이 함정입니다." },
+    walk: { name: "랜덤 워크", y: 8, sd: (T) => 0.3 * Math.sqrt(T / 3), gen: (r) => { const x = new Float64Array(N), s = 0.3 * Math.sqrt(DT); for (let i = 1; i < N; i++) x[i] = x[i - 1] + s * r.n(); return x; }, erg: "정상 아님", msg: "Var X(t) = 0.09t인 랜덤 워크의 시간 평균은 분산이 0.03T로 커집니다. 오래 볼수록 더 멀리 갑니다." },
+  };
+  let key = "exp", T = 50, seed = 12, six = [], run = [], sums = [], ends = [];
+  const a = MB.canvas("#st-cv-co", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 34 }), y = key === "walk" ? 4 : key === "dcn" ? 5 : 3.4, c = ST.chart(ctx, b, { x: [0, 20], y: [-y, y], xLabel: "t (s)" }); ST.clip(ctx, b, () => six.forEach((x, k) => ST.line(ctx, c, x, 0, DT, { color: [C.accent, C.accent2, C.ok, C.bad, C.dim, C.text][k], width: 1.4, alpha: 0.85, to: 201 }))); }, { aspect: 0.28, minHeight: 155, maxHeight: 190 });
+  const b2 = MB.canvas("#st-cv-co2", (ctx, w, h) => {
+    const C = MB.palette(), p = P[key], b = ST.box(w, h, { l: 34 }), c = ST.chart(ctx, b, { x: [0.5, 300], y: [-p.y, p.y], logX: true, xTicks: [0.5, 1, 3, 10, 30, 100, 300], xLabel: "T (s, 로그 눈금)", hlines: [{ y: 0, color: C.axis, dash: [] }], vlines: [{ x: T, color: C.bad }] });
+    ST.clip(ctx, b, () => { ctx.fillStyle = C.accent; ctx.globalAlpha = 0.13; ctx.beginPath(); const xs = Array.from({ length: 241 }, (_, i) => 0.5 * Math.pow(600, i / 240)); xs.forEach((x) => ctx.lineTo(c.X(x), c.Y(2 * p.sd(x)))); xs.reverse().forEach((x) => ctx.lineTo(c.X(x), c.Y(-2 * p.sd(x)))); ctx.fill(); ctx.globalAlpha = 1;
+      run.forEach((d, k) => { ctx.strokeStyle = [C.accent, C.accent2, C.ok, C.bad, C.dim, C.text][k]; ctx.lineWidth = 1.9; ctx.beginPath(); d.forEach(([x, y], i) => (i ? ctx.lineTo(c.X(x), c.Y(y)) : ctx.moveTo(c.X(x), c.Y(y)))); ctx.stroke(); }); });
+  }, { aspect: 0.36, minHeight: 185, maxHeight: 225 });
+  const upd = () => { b2.redraw(); const i = LT.indexOf(T), s = sums[i]; MB.stat("st-co-s", `${ST.n(Math.sqrt(RP.variance(s)), 3)} / ${ST.n(P[key].sd(T), 3)}`); MB.stat("st-co-e", ST.n(RP.mean(ends[i]))); MB.stat("st-co-j", P[key].erg); ST.$("st-co-msg").innerHTML = P[key].msg; };
+  const gen = () => {
+    const r = RP.rng(seed), ck = LT.map((t) => Math.round(t / DT)); six = []; run = []; sums = LT.map(() => []); ends = LT.map(() => []);
+    for (let k = 0; k < M; k++) { const x = P[key].gen(r); let s = 0, j = 0, nx = 5; const d = []; for (let i = 0; i < N; i++) { s += x[i]; if (k < 6 && i + 1 >= nx) { d.push([(i + 1) * DT, s / (i + 1)]); nx = Math.max(i + 2, Math.round((i + 1) * 1.02)); } if (i + 1 === ck[j]) { sums[j].push(s / (i + 1)); ends[j].push(x[i]); j++; } } if (k < 6) { six.push(x.slice(0, 201)); run.push(d); } } a.redraw(); upd();
+  };
+  ST.options("st-co-proc", Object.keys(P).map((k) => [k, P[k].name]), key); ST.on("st-co-proc", (e) => { key = e.target.value; gen(); }, "change"); MB.steps("st-co-t", LT, (v) => v + " s", T, (v) => { T = v; upd(); }); ST.on("st-co-new", () => { seed = ST.seed(); gen(); }); gen();
+})();
+
+/* ================================================================ 6. 유효 표본 수 */
+(function () {
+  const M = 500, N = 2048, LC = [4, 8, 16, 32, 64], LT = [16, 32, 64, 128, 256, 512, 1024, 2048]; let tc = 8, T = 512, seed = 6, Z = null, S = [], rec = null;
+  const gen = () => { Z = RP.rng(seed).white(M * N); }, run = () => { const f = Math.exp(-1 / tc), g = Math.sqrt(1 - f * f); S = LT.map(() => []); for (let k = 0; k < M; k++) { let x = Z[k * N], s = 0, j = 0; const keep = k === 0 ? new Float64Array(N) : null; for (let i = 0; i < N; i++) { if (i) x = f * x + g * Z[k * N + i]; s += x; if (keep) keep[i] = x; if (i + 1 === LT[j]) { S[j].push(s / (i + 1)); j++; } } if (keep) rec = keep; } }; gen(); run();
+  const ex = (t) => Math.sqrt(ST.vT(t, tc)), ap = (t) => Math.sqrt((2 * tc) / t);
+  const a = MB.canvas("#st-cv-ne", (ctx, w, h) => {
+    const C = MB.palette(), b = ST.box(w, h, { l: 34 }), c = ST.chart(ctx, b, { x: [0, T], y: [-3.6, 3.6], xLabel: "t (ms)", xTicks: [0, T / 4, T / 2, (3 * T) / 4, T] }), m = RP.mean(rec.subarray(0, T));
+    ctx.save(); ctx.strokeStyle = C.accent; ctx.globalAlpha = (2 * tc * b.w) / T < 5 ? 0.2 : 0.5; ctx.lineWidth = 1; ctx.beginPath(); for (let t = 0; t <= T; t += 2 * tc) { ctx.moveTo(c.X(t), b.y + b.h); ctx.lineTo(c.X(t), b.y + b.h - 12); } ctx.stroke(); ctx.restore();
+    ST.line(ctx, c, rec, 0, 1, { color: C.accent2, width: 1.5, to: T }); ctx.strokeStyle = C.text; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(b.x, c.Y(m)); ctx.lineTo(b.x + b.w, c.Y(m)); ctx.stroke(); ctx.setLineDash([]);
+  }, { aspect: 0.28, minHeight: 155, maxHeight: 190 });
+  const b2 = MB.canvas("#st-cv-ne2", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 34 }), s = ex(T), L = 2.4, n = 96, bw = (2 * L) / n, d = RP.density(S[LT.indexOf(T)], n, -L, L), c = ST.chart(ctx, b, { x: [-L, L], y: [0, Math.max(RP.normPdf(0, 0, s), ...d.map((q) => q[1])) * 1.08], xLabel: "시간 평균 (단위 σ)" }); d.forEach(([m, v]) => ST.bar(ctx, c, m - bw / 2, m + bw / 2, v, { color: C.accent2 })); const y = new Float64Array(481).map((_, i) => RP.normPdf(-L + i * 0.01, 0, s)); ST.line(ctx, c, y, -L, 0.01, { color: C.accent, width: 2.2 }); }, { aspect: 0.6, minHeight: 190, maxHeight: 215 });
+  const b3 = MB.canvas("#st-cv-ne3", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 40 }), xs = Array.from({ length: 60 }, (_, i) => 12 * Math.pow(210, i / 59)), c = ST.chart(ctx, b, { x: [12, 2600], y: [0.04, 3], logX: true, logY: true, xTicks: [16, 64, 256, 1024], yTicks: [0.05, 0.1, 0.3, 1], xLabel: "T (ms)", vlines: [{ x: T, color: C.bad }], hlines: [{ y: 1, color: C.faint }], series: [{ data: xs.map((x) => [x, ap(x)]), color: C.dim, dash: [5, 4], width: 1.8 }, { data: xs.map((x) => [x, ex(x)]), color: C.accent, width: 2.4 }] }); ST.dots(ctx, c, LT.map((t, i) => [t, Math.sqrt(RP.variance(S[i]))]), { color: C.accent2, r: 3.4 }); }, { aspect: 0.6, minHeight: 190, maxHeight: 215 });
+  const upd = () => { a.redraw(); b2.redraw(); b3.redraw(); MB.stat("st-ne-s", ST.n(Math.sqrt(RP.variance(S[LT.indexOf(T)])), 3)); MB.stat("st-ne-th", `${ST.n(ex(T), 3)} / ${ST.n(ap(T), 3)}`); MB.stat("st-ne-n", ST.n(T / (2 * tc), 1)); MB.stat("st-ne-w", ST.n(1 / Math.sqrt(T), 3)); };
+  MB.steps("st-ne-c", LC, String, tc, (v) => { tc = v; run(); upd(); }); MB.steps("st-ne-t", LT, String, T, (v) => { T = v; upd(); }); ST.on("st-ne-new", () => { seed = ST.seed(); gen(); run(); upd(); }); upd();
+})();
+
+/* ================================================================ 7. 랜덤 직류 + 잡음 */
+(function () {
+  const K = 40, DT = 0.25, LT = [1, 2, 5, 10, 20, 50, 100, 200, 500], N = 4000; let sa = 1, sw = 1, T = 20, fix = false, seed = 15, A = [], W = [];
+  const gen = () => { const r = RP.rng(seed); A = Array.from({ length: K }, () => r.n()); W = Array.from({ length: K }, () => RP.ar1(r, N, Math.exp(-DT), 1)); }; gen();
+  const avg = (k) => { const n = (T * 2) / DT; let s = 0; for (let i = 0; i < n; i++) s += W[k][i]; return (fix ? 0 : sa * A[k]) + (sw * s) / n; }, th = () => Math.sqrt((fix ? 0 : sa * sa) + sw * sw * ST.vT(2 * T, 1));
+  const cols = (C) => [C.accent, C.accent2, C.ok, C.bad, C.dim, C.text];
+  const a = MB.canvas("#st-cv-dc", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 34 }), c = ST.chart(ctx, b, { x: [0, 40], y: [-5, 5], xLabel: "t / τ_c" }); ST.clip(ctx, b, () => { for (let k = 0; k < 6; k++) { const o = fix ? 0 : sa * A[k]; ST.line(ctx, c, W[k].slice(0, 161).map((v) => o + sw * v), 0, DT, { color: cols(C)[k], width: 1.3, alpha: 0.7 }); ctx.strokeStyle = cols(C)[k]; ctx.lineWidth = 2; ctx.setLineDash([7, 4]); ctx.beginPath(); ctx.moveTo(b.x, c.Y(o)); ctx.lineTo(b.x + b.w, c.Y(o)); ctx.stroke(); ctx.setLineDash([]); } }); }, { aspect: 1.02, minHeight: 250, maxHeight: 330 });
+  const b2 = MB.canvas("#st-cv-dc2", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 34 }), s = th(), c = ST.chart(ctx, b, { x: [0, 41], y: [-5, 5], xLabel: "센서 번호", xTicks: [1, 10, 20, 30, 40], hlines: [{ y: 0, color: C.axis, dash: [] }] }); ctx.fillStyle = C.accent; ctx.globalAlpha = 0.14; ctx.fillRect(b.x, c.Y(2 * s), b.w, c.Y(-2 * s) - c.Y(2 * s)); ctx.globalAlpha = 1; for (let k = 0; k < K; k++) ST.dots(ctx, c, [[k + 1, avg(k)]], { color: k < 6 ? cols(C)[k] : C.accent2, r: k < 6 ? 4.5 : 3 }); ST.text(ctx, "띠: 이론 ±2 표준편차", b.x + b.w - 4, b.y + 2, { align: "right", size: 11 }); }, { aspect: 1.02, minHeight: 250, maxHeight: 330 });
+  const upd = () => { a.redraw(); b2.redraw(); const x = Array.from({ length: K }, (_, k) => avg(k)), e = fix ? 0 : sa * sa; MB.stat("st-dc-s", `${ST.n(Math.sqrt(RP.mean(x.map((v) => v * v))), 3)} / ${ST.n(th(), 3)}`); MB.stat("st-dc-f", ST.n(Math.sqrt(e), 2)); MB.stat("st-dc-1", ST.n(Math.sqrt(e + sw * sw), 3)); MB.stat("st-dc-40", ST.n(Math.sqrt((e + sw * sw) / K), 3)); };
+  MB.range("st-dc-a", (v) => v.toFixed(1), (v) => { sa = v; upd(); }); MB.range("st-dc-w", (v) => v.toFixed(1), (v) => { sw = v; upd(); }); MB.steps("st-dc-t", LT, String, T, (v) => { T = v; upd(); }); MB.check("st-dc-c", (v) => { fix = v; upd(); }); ST.on("st-dc-new", () => { seed = ST.seed(); gen(); upd(); }); upd();
+})();
+
+/* ================================================================ 8. 토막 비교 */
+(function () {
+  const N = 4096, K = 8, L = N / K; let phi = 0.8, d = 0, g = 1, eff = true, seed = 15, Z = null, x = null, S = null;
+  const gen = () => { Z = RP.rng(seed).white(N); };
+  const calc = () => {
+    x = new Float64Array(N); let w = Z[0]; const s = Math.sqrt(1 - phi * phi); for (let i = 0; i < N; i++) { if (i) w = phi * w + s * Z[i]; x[i] = d * (i / N - 0.5) + (1 + (g - 1) * (i / N)) * w; }
+    const m = [], v = []; let c0 = 0, c1 = 0; for (let k = 0; k < K; k++) { const y = x.subarray(k * L, (k + 1) * L), a = RP.mean(y); m.push(a); v.push(RP.variance(y)); for (let i = 0; i < L; i++) { c0 += (y[i] - a) ** 2; if (i) c1 += (y[i] - a) * (y[i - 1] - a); } }
+    const ph = MB.clamp(c1 / c0, 0, 0.99), f = eff ? (1 + ph) / (1 - ph) : 1, f2 = eff ? (1 + ph * ph) / (1 - ph * ph) : 1, vb = RP.mean(v), se = Math.sqrt((vb * f) / L), sl = Math.sqrt(f2 / (2 * L)), mb = RP.mean(m), sb = Math.exp(RP.mean(v.map((q) => 0.5 * Math.log(q))));
+    S = { m, sd: v.map(Math.sqrt), ph, se, sl, mb, sb, q: m.reduce((a, b) => a + ((b - mb) / se) ** 2, 0) };
+  };
+  gen(); calc();
+  const band = (ctx, c, b, lo, hi, C) => { ctx.fillStyle = C.accent; ctx.globalAlpha = 0.15; ctx.fillRect(b.x, c.Y(hi), b.w, c.Y(lo) - c.Y(hi)); ctx.globalAlpha = 1; };
+  const a = MB.canvas("#st-cv-sg", (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 34 }), c = ST.chart(ctx, b, { x: [0, N], y: [-6, 6], xLabel: "n", xTicks: [0, 1024, 2048, 3072, 4096] }), D = RP.xy(x, 0, 1, 1400); ctx.strokeStyle = C.dim; ctx.globalAlpha = 0.7; ctx.lineWidth = 1; ctx.beginPath(); D.forEach(([p, q], i) => (i ? ctx.lineTo(c.X(p), c.Y(q)) : ctx.moveTo(c.X(p), c.Y(q)))); ctx.stroke(); ctx.globalAlpha = 1; S.m.forEach((m, k) => { ctx.strokeStyle = C.accent2; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(c.X(k * L), c.Y(m)); ctx.lineTo(c.X((k + 1) * L), c.Y(m)); ctx.stroke(); }); }, { aspect: 0.28, minHeight: 155, maxHeight: 190 });
+  const plot = (id, get, lo, hi, yr) => MB.canvas(id, (ctx, w, h) => { const C = MB.palette(), b = ST.box(w, h, { l: 40 }), v = get(), l = lo(), u = hi(), c = ST.chart(ctx, b, { x: [0.4, 8.6], y: yr(), xTicks: [1, 2, 3, 4, 5, 6, 7, 8], xLabel: "토막" }); band(ctx, c, b, l, u, C); v.forEach((q, k) => ST.dots(ctx, c, [[k + 1, q]], { color: q < l || q > u ? C.bad : C.accent2, r: 5 })); }, { aspect: 0.6, minHeight: 180, maxHeight: 205 });
+  const b2 = plot("#st-cv-sg2", () => S.m, () => S.mb - 2 * S.se, () => S.mb + 2 * S.se, () => { const r = Math.max(0.6, 2.6 * S.se, ...S.m.map((q) => Math.abs(q) * 1.15)); return [-r, r]; }), b3 = plot("#st-cv-sg3", () => S.sd, () => S.sb * Math.exp(-2 * S.sl), () => S.sb * Math.exp(2 * S.sl), () => [0.4, Math.max(1.8, ...S.sd) * 1.1]);
+  const upd = () => {
+    calc(); a.redraw(); b2.redraw(); b3.redraw(); const om = S.m.filter((q) => Math.abs(q - S.mb) > 2 * S.se).length, os = S.sd.filter((q) => Math.abs(Math.log(q / S.sb)) > 2 * S.sl).length;
+    MB.stat("st-sg-ph", ST.n(S.ph)); MB.stat("st-sg-om", `${om} / 8`); MB.stat("st-sg-os", `${os} / 8`); MB.stat("st-sg-q", ST.n(S.q, 1)); const bad = S.q > 14.07;
+    ST.$("st-sg-msg").innerHTML = (bad ? `카이제곱이 ${ST.n(S.q, 1)}로 95% 한계 14.1을 넘습니다. ` : `평균의 차이는 우연으로 설명됩니다(카이제곱 ${ST.n(S.q, 1)} ≤ 14.1). `) + (bad && !eff && d === 0 ? "<b>그러나 이 기록에는 추세가 없습니다.</b> 상관을 무시해 띠를 너무 좁게 잡은 탓입니다." : bad && d === 0 ? "추세가 없는데 넘었다면 우연입니다. 정상인 기록도 20번에 한 번쯤은 이렇게 됩니다." : bad ? "<b>평균이 일정하다는 가정을 의심</b>할 근거가 있습니다." : d > 0 ? "실제로는 추세가 있지만 이 길이의 기록으로는 잡음과 구별되지 않습니다." : "비정상의 증거가 없을 뿐, 정상임이 증명된 것은 아닙니다.");
+  };
+  MB.range("st-sg-p", (v) => v.toFixed(2), (v) => { phi = v; upd(); }); MB.range("st-sg-d", (v) => v.toFixed(1) + "σ", (v) => { d = v; upd(); }); MB.range("st-sg-g", (v) => v.toFixed(2) + "배", (v) => { g = v; upd(); }); MB.check("st-sg-e", (v) => { eff = v; upd(); }); ST.on("st-sg-new", () => { seed = ST.seed(); gen(); upd(); }); upd();
+})();
+</script>
+</body>
+</html>

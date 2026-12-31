@@ -71,6 +71,14 @@ LOCAL_BOOKS = [{
     'status': 'published', 'level': '공대 3학년', 'stage': 'computing', 'slug': 'numerical', 'legacyUrl': None,
     'color': '#2b8a3e', 'colorDark': '#8ce99a', 'motif': 'numerical',
     'topics': ['오차·조건수', '근 찾기', '보간·근사·FFT', '수치 미적분', '수치 선형대수', '최적화·PDE'],
+}, {
+    'id': 'randombook', 'code': 'RND', 'title': 'RandomBook', 'subtitle': '랜덤 프로세스 교과서',
+    'headline': '파형은 매번 달라도 통계는 매번 같다',
+    'description': '랜덤 벡터와 다변량 가우시안, 앙상블과 정상성·에르고딕성, 자기상관과 전력스펙트럼밀도, 랜덤 신호의 LTI 시스템 통과, 백색·협대역 잡음, 브라운 운동과 포아송·재생과정, 대기행렬, 마팅게일, 정합·위너·칼만 필터, 비가우시안·비정상 신호까지 — 표본 경로를 수백 개 뿌려 보며 익히는 전자·통신 공학의 확률 과정 교과서.',
+    'url': 'https://math.euiyun.com/random/', 'repo': 'https://github.com/geniuskey/math-books', 'field': 'math',
+    'status': 'published', 'level': '공대 3–4학년', 'stage': 'computing', 'slug': 'random', 'legacyUrl': None,
+    'color': '#0b7285', 'colorDark': '#3bc9db', 'motif': 'random',
+    'topics': ['정상성·에르고딕성', '자기상관·PSD', 'LTI 통과·잡음', '브라운·포아송·재생과정', '대기행렬·마팅게일', '정합·위너·칼만 필터'],
 }]
 books = IMPORTED_BOOKS + LOCAL_BOOKS
 catalog = []

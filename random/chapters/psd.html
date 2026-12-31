@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>전력스펙트럼밀도(PSD): 위너–힌친 정리·주기도표·웰치 방법·창 함수 · RandomBook</title>
+<meta name="description" content="랜덤 신호의 전력을 주파수로 나누는 전력스펙트럼밀도(PSD). 유한 구간 정의, 위너–힌친 정리의 증명, 변환 쌍 표, 접힘, 주기도표가 거친 이유, 웰치 방법과 창 함수, 한쪽·양쪽 PSD의 단위까지 시뮬레이터로 배운다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .ps-cap { padding: 7px 12px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); }
+  .ps-cap b, .ps-a { color: var(--accent); font-weight: 700; }
+  .ps-cap i, .ps-b { color: var(--accent-2); font-style: normal; font-weight: 700; }
+  .ps-cap u { color: var(--text); text-decoration: none; font-weight: 700; }
+  .ps-row { border-top: 1px solid var(--border); }
+  .ps-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); line-height: 1.65; }
+  .ps-msg b { color: var(--text); }
+  .ps-ew { cursor: ew-resize; touch-action: pan-y; }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="psd">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 06</div>
+    <h1 data-no-glossary>전력스펙트럼밀도</h1>
+    <p class="definition"><dfn>전력스펙트럼밀도</dfn><span class="en">(power spectral density, PSD)</span>란 랜덤 신호의 평균 전력이 주파수마다 얼마나 들어 있는지를 1 Hz당 전력으로 나타낸 함수입니다. 어떤 주파수 구간에서 PSD를 적분하면 그 대역의 전력이 되고, 전체를 적분하면 신호의 평균 전력이 됩니다.</p>
+    <p class="lead"><a href="autocorrelation.html">5장</a>의 자기상관은 "τ초 떨어진 두 값이 얼마나 닮았는가"를 시간 쪽에서 쟀습니다. 이 장은 같은 정보를 주파수 쪽에서 봅니다. 랜덤 신호는 푸리에 변환을 해도 매번 다른 결과가 나오므로, 변환 자체가 아니라 <b>변환의 크기 제곱의 평균</b>을 재야 합니다. 그렇게 정의한 PSD가 자기상관의 푸리에 변환과 같다는 것이 <span class="term">위너–힌친 정리</span>입니다. 뒤쪽 절에서는 기록이 하나뿐일 때 PSD를 추정하는 법을 다룹니다. 가장 자연스러운 추정량이 뜻밖에도 쓸모없이 거칠고, 이를 고치는 데 분해능이라는 값을 치러야 합니다.</p>
+    <ul class="objectives">
+      <li>랜덤 신호에 푸리에 변환을 바로 쓸 수 없는 까닭을 말하고, PSD를 \(\lim E\lvert X_T(f)\rvert^2/T\)로 정의한다.</li>
+      <li>위너–힌친 정리를 증명하고, 자기상관에서 PSD를, PSD에서 전력과 대역 전력을 계산한다.</li>
+      <li>백색·지수·삼각·대역 제한·사인파의 변환 쌍을 외우지 않고도 폭의 반비례로 그려 낸다.</li>
+      <li>표본화했을 때 PSD가 접히는 식을 쓰고, 접힘 뒤에도 전력은 그대로임을 설명한다.</li>
+      <li>주기도표의 표준편차가 참값만큼 큰 까닭을 설명하고, 웰치 방법의 구간 길이로 분해능과 분산을 맞바꾼다.</li>
+      <li>한쪽·양쪽 PSD, V²/Hz와 V/√Hz, dBm/Hz를 2배 실수 없이 오간다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>스펙트럼 분석기</b></div>
+      <div class="o-body"><p>통신 장비의 전파 인증, 모터의 베어링 진단, 앰프의 잡음 시험에는 모두 <b>스펙트럼 분석기</b>가 쓰입니다. 화면 가로축은 주파수, 세로축은 "그 주파수 근처의 전력"입니다. 그런데 잡음을 재면 화면의 선이 매 순간 들쭉날쭉하고, 분해능 대역폭 버튼을 바꾸면 잡음의 높이가 통째로 오르내립니다. 고장이 아닙니다. 랜덤 신호의 "주파수별 전력"은 <b>밀도</b>이고, 유한한 시간에 재면 그 추정값 자체가 랜덤이기 때문입니다.</p>
+        <p>무엇을 재고 있는지 정의하고(PSD), 시간 영역의 상관과 잇고(위너–힌친), 얼마나 오래 평균해야 하는지 계산하는(웰치) 일이 이 장의 내용입니다.</p>
+        <div class="o-chain"><span>매번 다른 파형</span><i>→</i><span>푸리에 변환도 매번 다름</span><i>→</i><span class="tool">S(f) = 크기 제곱의 평균 / T</span><i>→</i><span>대역 전력·잡음 규격·필터 설계</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="why">
+    <h2>왜 그냥 푸리에 변환하면 안 되나</h2>
+    <div class="problem"><strong>진동 센서의 1초 기록</strong>
+      <p>기계에 붙인 가속도 센서의 신호를 1초 기록해 푸리에 변환했더니 봉우리가 여럿 보입니다. 1초를 더 기록해 다시 변환했더니 봉우리 자리가 바뀌었습니다. 기계는 그대로인데 어느 쪽이 맞을까요? 기록을 10초로 늘리면 한 답으로 모일까요?</p></div>
+    <p>푸리에 변환 \(X(f)=\int_{-\infty}^{\infty}x(t)e^{-j2\pi ft}dt\)는 끝이 있는 펄스처럼 <b>에너지가 유한한</b> 신호의 도구입니다. 정상 랜덤 프로세스의 표본 함수는 두 가지 이유로 여기에 맞지 않습니다.</p>
+    <ul>
+      <li><b>에너지가 무한하다.</b> 정상 과정은 끝없이 같은 크기로 흔들리므로 \(\int x^2(t)\,dt\)가 발산하고 적분이 수렴하지 않습니다. 유한한 것은 단위 시간당 에너지, 곧 전력 \(E[X^2(t)]\)입니다.</li>
+      <li><b>매번 다르다.</b> 구간을 \([-T/2, T/2]\)로 자르면 변환 \(X_T(f)\)는 구할 수 있지만, 이것은 뽑을 때마다 바뀌는 복소 확률 변수입니다. 게다가 평균을 내면 사라집니다. 평균이 0인 과정에서는 \(E[X_T(f)]=\int E[X(t)]e^{-j2\pi ft}dt=0\)입니다. 위상이 제멋대로라 서로 지워지기 때문입니다.</li>
+    </ul>
+    <p>평균해도 지워지지 않는 것은 <b>크기의 제곱</b>입니다. 아래 시뮬레이터에서 한 주파수의 \(X_T(f)\)를 복소평면의 점으로 찍어 보세요. 점 하나는 아무 뜻이 없어 보이지만, 수백 번 뽑으면 원점을 둘러싼 둥근 구름이 되고 구름의 크기는 주파수마다 다릅니다. 그 크기가 이 장의 주인공입니다.</p>
+
+    <div class="sim" id="sim-ps-cloud">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>X<sub>T</sub>(f)의 구름: 평균은 0, 크기의 제곱은 PSD</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ps-cap">기록 3개의 |X<sub>T</sub>(f)|²/T (<i>가는 선</i>), 200개 평균 (<b>굵은 선</b>), 이론 S(f) (<u>점선</u>). 세로는 V²/Hz</div>
+          <canvas id="ps-cv-cl-s" class="ps-ew"></canvas>
+          <div class="split ps-row">
+            <div><div class="ps-cap">첫 기록의 파형 x(t)</div><canvas id="ps-cv-cl-x"></canvas></div>
+            <div><div class="ps-cap">고른 f의 X<sub>T</sub>(f)/√T 200개, 원의 반지름 √S(f)</div><canvas id="ps-cv-cl-c"></canvas></div>
+          </div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>주파수 f <output id="ps-cl-f-out"></output></span><input type="range" id="ps-cl-f" min="10" max="480" step="1" value="150"></label>
+          <label class="ctrl"><span>기록 길이 T <output id="ps-cl-n-out"></output></span><input type="range" id="ps-cl-n"></label>
+          <div class="btn-row"><button class="btn primary" id="ps-cl-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">구름의 중심까지 거리</span><span class="v" id="ps-cl-m">—</span></div>
+        <div class="stat"><span class="k">크기 제곱의 평균 (측정)</span><span class="v" id="ps-cl-p">—</span></div>
+        <div class="stat"><span class="k">S(f) (이론)</span><span class="v" id="ps-cl-t">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 위 그래프를 좌우로 끌어 f를 150 Hz에서 350 Hz로 옮기면 구름이 확 줄어듭니다. 구름의 크기가 주파수별 전력입니다. ② T를 0.128초에서 1.024초로 늘려도 가는 선은 매끄러워지지 않고 더 촘촘히 떨릴 뿐입니다. 매끄러운 것은 200개를 평균한 굵은 선입니다. ③ '다시 뽑기'를 누르면 가는 선은 전부 바뀌지만 굵은 선은 거의 그대로입니다. 모델: 표본화 주파수 1 kHz, 150 Hz에서 공진하는 2차 재귀 잡음 + 백색잡음(가우시안), 총 전력 1 V².</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="definition">
+    <h2>유한 구간에서 정의하기</h2>
+    <p>방금 한 일을 그대로 식으로 쓰면 정의가 됩니다. 잘라서 변환하고, 크기를 제곱하고, 시간으로 나누고, 앙상블에서 평균하고, 구간을 늘립니다.</p>
+    <div class="callout deep"><strong>정의 6.1 (전력스펙트럼밀도)</strong> WSS 과정 \(X(t)\)를 \([-T/2,T/2]\)에서 자른 변환을 \(X_T(f)=\int_{-T/2}^{T/2}X(t)e^{-j2\pi ft}dt\)라 할 때
+      <div class="formula">$$S_X(f)=\lim_{T\to\infty}\frac{E\big[\lvert X_T(f)\rvert^2\big]}{T}$$</div>
+      을 \(X(t)\)의 <span class="term">전력스펙트럼밀도</span>(PSD)라 한다. \(X\)의 단위가 V이면 \(S_X\)의 단위는 V²/Hz이다.</div>
+    <p>왜 "전력의 밀도"라고 부를 수 있을까요? 파세발 등식 \(\int_{-T/2}^{T/2}x^2(t)\,dt=\int_{-\infty}^{\infty}\lvert X_T(f)\rvert^2df\)의 양변을 평균해 \(T\)로 나누면</p>
+    <div class="formula">$$\int_{-\infty}^{\infty}\frac{E\lvert X_T(f)\rvert^2}{T}\,df=\frac1T\int_{-T/2}^{T/2}E[X^2(t)]\,dt=E[X^2(t)].$$
+      <div class="where">왼쪽의 피적분 함수를 모든 주파수에서 더하면 평균 전력이 된다. 그래서 그 함수는 1 Hz마다 전력이 얼마나 들었는지를 나타낸다. 단위를 확인하면 \(\lvert X_T\rvert^2/T\)는 (V·s)²/s = V²·s = V²/Hz이다.</div></div>
+    <p>정의에서 극한과 평균은 둘 다 필요합니다. 평균을 빼면 \(T\)를 아무리 늘려도 값이 정해지지 않습니다(<a href="#periodogram">7절</a>에서 숫자로 확인합니다).</p>
+    <div class="callout"><strong>예제 6.1 (랜덤 위상 사인파)</strong> \(X(t)=A\cos(2\pi f_0t+\Theta)\), \(\Theta\)는 \([0,2\pi)\)에서 균등. 정의대로 PSD를 구하라.
+      <ol>
+        <li>자른 변환: \(X_T(f)=\frac{AT}{2}\big[e^{j\Theta}\operatorname{sinc}((f-f_0)T)+e^{-j\Theta}\operatorname{sinc}((f+f_0)T)\big]\).</li>
+        <li>크기 제곱의 평균에서 교차항은 \(E[e^{\pm j2\Theta}]=0\)이라 사라진다:
+          \(\dfrac{E\lvert X_T\rvert^2}{T}=\dfrac{A^2T}{4}\big[\operatorname{sinc}^2((f-f_0)T)+\operatorname{sinc}^2((f+f_0)T)\big]\).</li>
+        <li>\(A=2\) V, \(f_0=50\) Hz라 하자. \(T=1\) s이면 봉우리 높이는 \(A^2T/4=1\) V²/Hz, 폭은 약 \(1/T=1\) Hz. \(T=100\) s이면 높이 100, 폭 0.01 Hz이다. <b>높이는 \(T\)에 비례하고 폭은 반비례하지만 넓이는 늘 \(A^2/4=1\) V²</b>다.</li>
+        <li>극한은 넓이가 \(A^2/4\)인 델타 두 개다: \(S_X(f)=\frac{A^2}{4}\big[\delta(f-f_0)+\delta(f+f_0)\big]\). 전력은 \(2\times1=2\) V² \(=A^2/2\). ✓</li>
+      </ol></div>
+    <h3>다른 길: 좁은 필터로 재기</h3>
+    <p>푸리에 변환 없이 PSD를 잴 수도 있습니다. \(f_c\) 둘레 폭 \(B\)만 통과시키는 필터를 놓고, 나오는 신호의 전력 \(P\)를 재서 폭으로 나눕니다. 실수 신호의 전력은 \(+f_c\)와 \(-f_c\) 양쪽에 반씩 있으므로 양쪽 PSD의 추정값은 \(P/(2B)\)입니다. \(f_c\)를 천천히 옮기며 반복하는 것이 초기 스펙트럼 분석기의 동작이고, 지금도 분해능 대역폭(RBW)이라는 이름으로 \(B\)가 남아 있습니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 250" role="img" aria-label="PSD를 얻는 세 갈래 길: 자른 변환의 평균, 좁은 필터의 전력, 자기상관의 푸리에 변환">
+        <defs><marker id="ps-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text-dim)"/></marker></defs>
+        <rect x="8" y="8" width="784" height="234" rx="10" class="f-surface"/>
+        <g style="stroke:var(--text-dim);stroke-width:1.6" fill="none">
+          <path d="M130 125 L176 52" marker-end="url(#ps-ar)"/><path d="M130 125 H176" marker-end="url(#ps-ar)"/><path d="M130 125 L176 198" marker-end="url(#ps-ar)"/>
+          <path d="M330 48 H372" marker-end="url(#ps-ar)"/><path d="M330 125 H372" marker-end="url(#ps-ar)"/><path d="M330 202 H372" marker-end="url(#ps-ar)"/>
+          <path d="M580 48 L640 112" marker-end="url(#ps-ar)"/><path d="M580 125 H640" marker-end="url(#ps-ar)"/><path d="M580 202 L640 138" marker-end="url(#ps-ar)"/>
+        </g>
+        <rect x="28" y="100" width="102" height="50" rx="8" class="f-elev" style="stroke:var(--accent)"/><text x="79" y="130" text-anchor="middle" class="t">X(t)</text>
+        <g class="f-elev" style="stroke:var(--border)"><rect x="178" y="25" width="152" height="46" rx="8"/><rect x="178" y="102" width="152" height="46" rx="8"/><rect x="178" y="179" width="152" height="46" rx="8"/><rect x="374" y="25" width="206" height="46" rx="8"/><rect x="374" y="102" width="206" height="46" rx="8"/><rect x="374" y="179" width="206" height="46" rx="8"/></g>
+        <text x="254" y="53" text-anchor="middle" class="t">길이 T로 잘라 변환</text><text x="254" y="130" text-anchor="middle" class="t">폭 B인 필터 통과</text><text x="254" y="207" text-anchor="middle" class="t">밀어서 곱하고 평균</text>
+        <text x="477" y="53" text-anchor="middle" class="t-mono">E|X<tspan dy="4" style="font-size:10px">T</tspan><tspan dy="-4">(f)|² / T, T → ∞</tspan></text><text x="477" y="130" text-anchor="middle" class="t-mono">전력 P / (2B), B → 0</text><text x="477" y="207" text-anchor="middle" class="t-mono">R(τ)의 푸리에 변환</text>
+        <rect x="642" y="95" width="126" height="60" rx="10" class="f-acc-soft" style="stroke:var(--accent);stroke-width:2"/><text x="705" y="132" text-anchor="middle" class="t-acc" style="font-weight:700">S(f)</text>
+        <text x="705" y="182" text-anchor="middle" class="t-dim">같은 함수</text>
+      </svg>
+      <figcaption><b>그림 6-1.</b> PSD로 가는 세 길. 위는 정의, 가운데는 분석기의 측정, 아래는 다음 절에서 증명할 위너–힌친 정리다. 컴퓨터는 주로 위쪽 길(FFT)을, 손계산은 주로 아래쪽 길을 쓴다.</figcaption>
+    </figure>
+
+    <div class="sim" id="sim-ps-analyzer">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>필터 하나로 만든 스펙트럼 분석기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ps-cap">이론 S(f) (<u>점선</u>), 필터 통과 대역 (<i>띠</i>), P/(2B)로 잰 값 (<b>점</b>). 끌어서 옮기기</div>
+          <canvas id="ps-cv-an-s" class="ps-ew"></canvas>
+          <div class="ps-cap ps-row">입력 x(t) (회색)와 필터 출력 (<i>주황</i>), 처음 0.4초</div>
+          <canvas id="ps-cv-an-x"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span><span>중심 주파수 f<sub>c</sub></span> <output id="ps-an-f-out"></output></span><input type="range" id="ps-an-f" min="10" max="480" step="1" value="150"></label>
+          <label class="ctrl"><span>필터 폭 B <output id="ps-an-b-out"></output></span><input type="range" id="ps-an-b"></label>
+          <div class="btn-row"><button class="btn primary" id="ps-an-play">▶ 쓸기</button><button class="btn" id="ps-an-clr">지우기</button></div>
+          <div class="btn-row"><button class="btn" id="ps-an-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">필터 출력 전력 P</span><span class="v" id="ps-an-p">—</span></div>
+        <div class="stat"><span class="k">P/(2B)</span><span class="v" id="ps-an-m">—</span></div>
+        <div class="stat"><span class="k">S(f<sub>c</sub>) (이론)</span><span class="v" id="ps-an-t">—</span></div>
+        <div class="stat"><span class="k">예상 흔들림 1/√(B·T)</span><span class="v" id="ps-an-e">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① B = 50 Hz로 쓸면 점들은 매끄럽게 이어지지만 봉우리가 낮고 넓게 뭉개집니다. ② B = 2 Hz로 쓸면 봉우리 자리는 정확하지만 점들이 심하게 흔들립니다. 같은 4.1초 기록에서 두 가지를 다 얻을 수 없습니다. ③ 봉우리에서 떨어진 300 Hz 근처에 두고 B를 10 Hz에서 20 Hz로 올리면 출력 전력 P는 대략 두 배가 되지만 P/(2B)는 비슷하게 남습니다. 밀도로 나누는 까닭입니다. 모델: 이상적인(벽돌 모양) 대역 통과 필터를 FFT로 구현, T = 4.096 s.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="wiener-khinchin">
+    <h2>위너–힌친 정리: 상관의 푸리에 변환</h2>
+    <p>정의 6.1로는 손계산이 번거롭습니다. 그런데 \(\lvert X_T\rvert^2\)은 적분 두 개의 곱이고, 그 안에 \(X(t)X(s)\)가 들어 있습니다. 평균을 취하면 자기상관이 나타날 수밖에 없습니다.</p>
+    <div class="callout deep"><strong>정리 6.2 (위너–힌친 정리)</strong> WSS 과정의 자기상관이 절대 적분 가능(\(\int\lvert R_X(\tau)\rvert d\tau\lt\infty\))하면 정의 6.1의 극한이 존재하고
+      <div class="formula">$$S_X(f)=\int_{-\infty}^{\infty}R_X(\tau)e^{-j2\pi f\tau}d\tau,\qquad R_X(\tau)=\int_{-\infty}^{\infty}S_X(f)e^{j2\pi f\tau}df.$$</div>
+      둘째 식에 \(\tau=0\)을 넣으면 전력 \(R_X(0)=\int S_X(f)\,df\)이다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(\lvert X_T(f)\rvert^2=X_TX_T^*\)를 이중 적분으로 쓰고 평균을 안으로 넣는다.</p>
+      <div class="formula">$$E\lvert X_T(f)\rvert^2=\int_{-T/2}^{T/2}\!\int_{-T/2}^{T/2}R_X(t-s)\,e^{-j2\pi f(t-s)}\,dt\,ds.$$</div>
+      피적분 함수는 \(\tau=t-s\)만의 함수다. 한 변이 \(T\)인 정사각형에서 \(t-s=\tau\)인 대각선 띠의 넓이는 \((T-\lvert\tau\rvert)d\tau\)이므로(그림 6-2)
+      <div class="formula">$$\frac{E\lvert X_T(f)\rvert^2}{T}=\int_{-T}^{T}\Big(1-\frac{\lvert\tau\rvert}{T}\Big)R_X(\tau)\,e^{-j2\pi f\tau}d\tau.$$</div>
+      \(T\to\infty\)이면 고정한 \(\tau\)마다 삼각형 가중이 1로 가고, 피적분 함수의 크기는 항상 \(\lvert R_X(\tau)\rvert\) 이하다. 이것이 적분 가능하므로 극한을 적분 안으로 넣을 수 있다(지배 수렴 정리). ∎</div>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 262" role="img" aria-label="t–s 평면의 정사각형에서 t 빼기 s가 일정한 대각선 띠의 길이가 T 빼기 tau에 비례하고, 그래서 삼각형 가중이 생기는 그림">
+        <defs><marker id="ps-ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker></defs>
+        <rect x="8" y="8" width="784" height="246" rx="10" class="f-surface"/>
+        <rect x="80" y="36" width="170" height="170" class="f-elev" style="stroke:var(--border)"/>
+        <path d="M80 206 L250 36" style="stroke:var(--text-faint);stroke-dasharray:4 4"/>
+        <path d="M130 206 L146 206 L250 102 L250 86 Z" class="f-acc-soft" style="stroke:var(--accent);stroke-width:1.6"/>
+        <line x1="60" y1="206" x2="275" y2="206" class="s-axis"/><line x1="80" y1="222" x2="80" y2="24" class="s-axis"/>
+        <text x="284" y="210" class="t-mono">t</text><text x="66" y="30" class="t-mono">s</text>
+        <text x="250" y="224" text-anchor="middle" class="t-dim">T/2</text><text x="96" y="224" text-anchor="middle" class="t-dim">−T/2</text>
+        <text x="138" y="64" class="t-dim" text-anchor="middle">τ = 0</text><path d="M160 60 L212 72" style="stroke:var(--text-faint)" fill="none"/>
+        <text x="264" y="98" class="t-acc">t − s = τ인 띠</text><text x="264" y="118" class="t-dim">넓이 (T − |τ|)dτ</text>
+        <path d="M400 130 H452" class="s-acc" style="stroke-width:2" marker-end="url(#ps-ar2)"/>
+        <line x1="480" y1="180" x2="775" y2="180" class="s-axis"/><line x1="628" y1="190" x2="628" y2="50" class="s-axis"/>
+        <path d="M500 180 L628 76 L756 180" fill="none" style="stroke:var(--accent-2);stroke-width:2.4"/>
+        <path d="M500 178 C560 176 596 165 628 76 C660 165 696 176 756 178" fill="none" class="s-acc" style="stroke-width:2.2"/>
+        <text x="500" y="200" text-anchor="middle" class="t-mono">−T</text><text x="756" y="200" text-anchor="middle" class="t-mono">T</text><text x="642" y="70" class="t-mono">1</text>
+        <text x="700" y="104" class="t" style="fill:var(--accent-2)">1 − |τ|/T</text><text x="556" y="224" class="t-acc" text-anchor="middle">R(τ)</text>
+        <path d="M562 212 L598 158" style="stroke:var(--accent)" fill="none"/>
+      </svg>
+      <figcaption><b>그림 6-2.</b> 증명의 그림. 이중 적분을 대각선 띠로 모으면 τ마다 T − |τ|만큼 쌓인다. T로 나눈 삼각형 가중은 T가 커지면서 R(τ)가 살아 있는 범위에서 1이 된다. <a href="stationarity.html#mean-ergodic">4장</a>의 시간 평균 분산에 나온 삼각형과 같은 것이다.</figcaption>
+    </figure>
+    <p>위너<span class="en">(Norbert Wiener)</span>가 1930년에, 힌친<span class="en">(Aleksandr Khinchin)</span>이 1934년에 각각 발표해 두 사람의 이름이 붙었습니다. 조건에 관해 한 가지만 덧붙입니다. 주기 성분이나 0이 아닌 평균이 있으면 \(R_X\)가 0으로 가지 않아 적분 가능하지 않습니다. 이때는 예제 6.1처럼 PSD에 델타를 허용하면 같은 식을 계속 쓸 수 있습니다.</p>
+    <p>정리의 실용적인 읽는 법은 <b>폭의 반비례</b>입니다. 자기상관이 짧게 끝나면(금방 잊으면) PSD는 넓게 퍼지고, 자기상관이 길게 이어지면(천천히 변하면) PSD는 0 Hz 근처에 좁게 모입니다. 아래에서 상관 시간을 끌어 확인해 보세요.</p>
+
+    <div class="sim" id="sim-ps-pair">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>R(τ) ↔ S(f): 폭을 끌면 반대쪽이 움직인다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ps-cap">자기상관 <b>R(τ)</b>와 삼각형 가중을 곱한 <i>(1 − |τ|/T)R(τ)</i>. 좌우로 끌면 폭 τ<sub>0</sub>이 바뀜 (가로 τ, 초)</div>
+          <canvas id="ps-cv-pr-r" class="ps-ew"></canvas>
+          <div class="ps-cap ps-row"><b>S(f)</b>와 유한 구간 값 <i>E|X<sub>T</sub>(f)|²/T</i> (가로 f, Hz)</div>
+          <canvas id="ps-cv-pr-s"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모양</span><select id="ps-pr-k">
+            <option value="exp" selected>지수: e^(−|τ|/τ₀)</option>
+            <option value="tri">삼각: 1 − |τ|/τ₀</option>
+            <option value="gau">가우스: e^(−(τ/τ₀)²)</option>
+            <option value="bl">sinc: sinc(τ/τ₀)</option>
+            <option value="osc">진동: e^(−|τ|/τ₀)cos(2π·3τ)</option>
+          </select></label>
+          <label class="ctrl"><span><span>폭 τ<sub>0</sub></span> <output id="ps-pr-t0-out"></output></span><input type="range" id="ps-pr-t0" min="0.06" max="1" step="0.01" value="0.3"></label>
+          <label class="ctrl"><span>관측 길이 T <output id="ps-pr-T-out"></output></span><input type="range" id="ps-pr-T"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">S(0) = ∫R(τ)dτ</span><span class="v" id="ps-pr-s0">—</span></div>
+        <div class="stat"><span class="k">S가 반이 되는 f</span><span class="v" id="ps-pr-bw">—</span></div>
+        <div class="stat"><span class="k">그 f × τ<sub>0</sub></span><span class="v" id="ps-pr-pr">—</span></div>
+        <div class="stat"><span class="k">|f| ≤ 6 Hz의 전력</span><span class="v" id="ps-pr-pw">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 지수에서 τ₀을 0.3에서 0.6으로 끌면 S는 두 배 높고 절반 좁아집니다. 'f × τ₀'은 0.159 그대로입니다. ② T를 0.5초로 줄이면 주황 곡선이 뭉개집니다. T가 τ₀의 수십 배가 되면 청록과 겹칩니다. 이것이 정리 6.2의 극한입니다. ③ 'sinc'에서는 S가 네모가 되고, '진동'에서는 봉우리가 ±3 Hz로 옮겨 갑니다. 모델: R(0) = 1 V²로 고정, 유한 구간 값은 증명의 식을 수치 적분.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="properties">
+    <h2>PSD의 성질과 대역 전력</h2>
+    <div class="callout deep"><strong>정리 6.3 (PSD의 성질)</strong> 실수 WSS 과정의 PSD는 다음을 만족한다.
+      <ol>
+        <li><b>비음·실수·짝함수:</b> \(S_X(f)\ge0\), \(S_X(-f)=S_X(f)\).</li>
+        <li><b>넓이는 전력:</b> \(E[X^2]=R_X(0)=\int_{-\infty}^{\infty}S_X(f)\,df\).</li>
+        <li><b>대역 전력:</b> \(f_1\le\lvert f\rvert\le f_2\)인 성분의 전력은 \(2\int_{f_1}^{f_2}S_X(f)\,df\).</li>
+        <li><b>양 끝의 짝:</b> \(S_X(0)=\int R_X(\tau)\,d\tau\).</li>
+        <li><b>평균과 주기 성분은 델타:</b> \(R_X(\tau)=C_X(\tau)+m_X^2\)이면 \(S_X\)에 \(m_X^2\,\delta(f)\)가, 진폭 \(A\)인 랜덤 위상 사인파가 섞이면 \(\frac{A^2}{4}[\delta(f-f_0)+\delta(f+f_0)]\)가 더해진다.</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명.</b> 1: 정의 6.1이 \(\lvert\cdot\rvert^2\)의 평균의 극한이므로 음이 될 수 없다. \(R_X\)가 실수 짝함수이므로 변환 \(\int R_X\cos(2\pi f\tau)d\tau\)도 실수 짝함수다. 2·4: 정리 6.2에 \(\tau=0\), \(f=0\)을 넣는다. 3: 그 대역만 통과시키는 이상적 필터의 출력 전력이다. 필터가 PSD에 하는 일은 <a href="lti-response.html#psd">8장</a>에서 증명한다. 5: \(1\leftrightarrow\delta(f)\)와 예제 6.1. ∎</div>
+    <p>1번은 겉보기보다 강한 조건입니다. <a href="autocorrelation.html#properties">5장</a>에서 자기상관이 되려면 양의 준정부호여야 한다고 했는데, 이를 직접 확인하기는 어렵습니다. 주파수 쪽에서는 쉽습니다. <b>어떤 짝함수 \(R(\tau)\)가 자기상관일 필요충분조건은 그 푸리에 변환이 어디서도 음이 아닌 것</b>입니다(변환이 있는 경우의 보흐너 정리).</p>
+    <div class="callout"><strong>예제 6.2 (자기상관에서 전부 읽기)</strong> \(R_X(\tau)=9+4e^{-200\lvert\tau\rvert}+8\cos(200\pi\tau)\) V².
+      <ol>
+        <li>전력 \(R_X(0)=21\) V². 상수항 9는 평균의 제곱이므로 \(\lvert m_X\rvert=3\) V, 분산은 12 V²(에르고딕한 랜덤 성분 4 + 사인파 8).</li>
+        <li>사인파는 \(A^2/2=8\)에서 진폭 4 V, 주파수 100 Hz.</li>
+        <li>\(e^{-a\lvert\tau\rvert}\leftrightarrow\frac{2a}{a^2+(2\pi f)^2}\)를 쓰면 \(S_X(f)=9\delta(f)+\dfrac{1600}{40000+(2\pi f)^2}+4\big[\delta(f-100)+\delta(f+100)\big]\).</li>
+        <li>연속 부분은 \(S(0)=0.04\) V²/Hz, 반으로 주는 주파수는 \(200/(2\pi)=31.8\) Hz.</li>
+        <li>\(\lvert f\rvert\le50\) Hz의 전력: \(9+4\cdot\frac2\pi\arctan\frac{2\pi\cdot50}{200}=9+2.556=11.56\) V². 100 Hz 사인파는 들어가지 않는다.</li>
+      </ol></div>
+    <div class="callout"><strong>예제 6.3 (자기상관이 될 수 있나)</strong> (가) \(\lvert\tau\rvert\lt1\)에서 1, 밖에서 0인 네모. (나) \(\lvert\tau\rvert\lt1\)에서 \(1-\lvert\tau\rvert\)인 삼각형.
+      <ol>
+        <li>(가)의 변환은 \(2\operatorname{sinc}(2f)\). \(f=0.75\)에서 \(-0.424\)로 음수다. <b>불가능하다.</b> 이런 자기상관을 갖는 과정은 없다.</li>
+        <li>(나)의 변환은 \(\operatorname{sinc}^2(f)\ge0\). 가능하다. 실제로 비트 길이가 1인 랜덤 이진파의 자기상관이다.</li>
+      </ol></div>
+    <div class="callout warn"><strong>PSD는 신호를 다 알려 주지 않는다.</strong> PSD에는 위상이 없습니다. 파형이 전혀 다른 두 과정이 같은 PSD를 가질 수 있습니다. 예를 들어 두 값만 오가는 랜덤 이진파와 온갖 값을 지나가는 가우시안 잡음의 PSD를 똑같이 만들 수 있습니다. PSD는 2차 통계(평균과 상관)까지의 정보이고, 그 너머는 <a href="non-gaussian.html#bispectrum">17장</a>에서 다룹니다.</div>
+
+    <div class="sim" id="sim-ps-band">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>대역 전력: 띠를 끌어 넓이 재기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ps-cap">S(f)와 고른 대역 (<b>칠한 넓이</b>), 60 Hz의 <i>델타</i>(넓이 A²/4). 띠의 끝이나 가운데를 끌기 (V²/Hz)</div>
+          <canvas id="ps-cv-bd-s" class="ps-ew"></canvas>
+          <div class="ps-cap ps-row">x(t) (회색)와 그 대역만 남긴 신호 (<b>청록</b>), 처음 0.4초</div>
+          <canvas id="ps-cv-bd-x"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>아래 끝 f₁ <output id="ps-bd-a-out"></output></span><input type="range" id="ps-bd-a" min="0" max="490" step="2" value="100"></label>
+          <label class="ctrl"><span>위 끝 f₂ <output id="ps-bd-b-out"></output></span><input type="range" id="ps-bd-b" min="10" max="500" step="2" value="200"></label>
+          <label class="ctrl"><span>60 Hz 사인 진폭 A <output id="ps-bd-A-out"></output></span><input type="range" id="ps-bd-A" min="0" max="1.5" step="0.1" value="0.8"></label>
+          <div class="btn-row"><button class="btn primary" id="ps-bd-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">2∫S df + 사인 (이론)</span><span class="v" id="ps-bd-t">—</span></div>
+        <div class="stat"><span class="k">걸러 낸 신호의 평균 제곱 (측정)</span><span class="v" id="ps-bd-m">—</span></div>
+        <div class="stat"><span class="k">전체 전력 (이론)</span><span class="v" id="ps-bd-all">—</span></div>
+        <div class="stat"><span class="k">이 대역의 몫</span><span class="v" id="ps-bd-r">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 띠를 100–200 Hz에 두면 전체의 대부분이 이 100 Hz 폭에서 나오고, 걸러 낸 파형은 150 Hz 근처의 흔들림입니다. ② 띠의 아래 끝을 60 Hz 아래로 내리는 순간 전력이 A²/2만큼 뜁니다. 델타를 삼켰기 때문입니다. ③ 띠를 아주 좁게 하면 연속 부분의 전력은 0으로 가지만, 60 Hz를 품은 좁은 띠에는 A²/2가 그대로 남습니다. 모델: 앞의 공진 잡음(1 V²) + 랜덤 위상 사인파, 16.4초 기록.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="pairs">
+    <h2>자주 쓰는 변환 쌍</h2>
+    <p>다음 다섯 줄이면 책 전체에서 만나는 PSD의 대부분을 덮습니다. 단위는 \(R\)이 V², \(S\)가 V²/Hz입니다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>과정</th><th>\(R_X(\tau)\)</th><th>\(S_X(f)\)</th><th>읽는 법</th></tr></thead>
+      <tbody>
+        <tr><td>백색잡음</td><td>\(\frac{N_0}{2}\delta(\tau)\)</td><td>\(\frac{N_0}{2}\)</td><td>한순간도 기억하지 않음 ↔ 모든 주파수에 고르게. 전력은 무한(<a href="noise.html#white">9장</a>)</td></tr>
+        <tr><td>지수 상관(RC 잡음, 랜덤 전신 신호)</td><td>\(\sigma^2e^{-a\lvert\tau\rvert}\)</td><td>\(\sigma^2\dfrac{2a}{a^2+(2\pi f)^2}\)</td><td>로런츠 모양. \(f=a/2\pi\)에서 반, 그 뒤 \(1/f^2\)(−20 dB/dec)</td></tr>
+        <tr><td>랜덤 이진파(비트 길이 \(T_b\))</td><td>\(\sigma^2\big(1-\tfrac{\lvert\tau\rvert}{T_b}\big),\ \lvert\tau\rvert\le T_b\)</td><td>\(\sigma^2T_b\operatorname{sinc}^2(fT_b)\)</td><td>\(1/T_b\)의 배수에서 0</td></tr>
+        <tr><td>대역 제한 백색</td><td>\(\sigma^2\operatorname{sinc}(2W\tau)\)</td><td>\(\dfrac{\sigma^2}{2W},\ \lvert f\rvert\le W\)</td><td>\(1/(2W)\) 간격의 표본은 무상관</td></tr>
+        <tr><td>랜덤 위상 사인파</td><td>\(\frac{A^2}{2}\cos2\pi f_0\tau\)</td><td>\(\frac{A^2}{4}[\delta(f-f_0)+\delta(f+f_0)]\)</td><td>상관이 끝없이 이어짐 ↔ 폭 0</td></tr>
+      </tbody></table></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 250" role="img" aria-label="자기상관과 PSD 다섯 쌍의 모양: 백색, 지수와 로런츠, 삼각과 sinc 제곱, sinc와 네모, 코사인과 델타 두 개">
+        <rect x="8" y="8" width="784" height="234" rx="10" class="f-surface"/>
+        <text x="86" y="30" text-anchor="middle" class="t" style="font-weight:700">백색</text><line x1="20" y1="106" x2="152" y2="106" class="s-axis"/><line x1="20" y1="218" x2="152" y2="218" class="s-axis"/><path d="M86 106 V54" style="stroke:var(--accent);stroke-width:2.4"/><path d="M86 46 l-5 10 h10 z" style="fill:var(--accent)"/><path d="M20.0 185.0 L21.7 185.0 L23.3 185.0 L24.9 185.0 L26.6 185.0 L28.3 185.0 L29.9 185.0 L31.6 185.0 L33.2 185.0 L34.9 185.0 L36.5 185.0 L38.1 185.0 L39.8 185.0 L41.5 185.0 L43.1 185.0 L44.8 185.0 L46.4 185.0 L48.0 185.0 L49.7 185.0 L51.4 185.0 L53.0 185.0 L54.6 185.0 L56.3 185.0 L58.0 185.0 L59.6 185.0 L61.3 185.0 L62.9 185.0 L64.6 185.0 L66.2 185.0 L67.9 185.0 L69.5 185.0 L71.2 185.0 L72.8 185.0 L74.5 185.0 L76.1 185.0 L77.8 185.0 L79.4 185.0 L81.1 185.0 L82.7 185.0 L84.3 185.0 L86.0 185.0 L87.7 185.0 L89.3 185.0 L90.9 185.0 L92.6 185.0 L94.3 185.0 L95.9 185.0 L97.5 185.0 L99.2 185.0 L100.8 185.0 L102.5 185.0 L104.1 185.0 L105.8 185.0 L107.5 185.0 L109.1 185.0 L110.8 185.0 L112.4 185.0 L114.1 185.0 L115.7 185.0 L117.3 185.0 L119.0 185.0 L120.6 185.0 L122.3 185.0 L124.0 185.0 L125.6 185.0 L127.2 185.0 L128.9 185.0 L130.6 185.0 L132.2 185.0 L133.9 185.0 L135.5 185.0 L137.2 185.0 L138.8 185.0 L140.4 185.0 L142.1 185.0 L143.8 185.0 L145.4 185.0 L147.1 185.0 L148.7 185.0 L150.3 185.0 L152.0 185.0" fill="none" style="stroke:var(--accent-2);stroke-width:2.2"/><text x="243" y="30" text-anchor="middle" class="t" style="font-weight:700">지수 ↔ 로런츠</text><line x1="177" y1="106" x2="309" y2="106" class="s-axis"/><line x1="177" y1="218" x2="309" y2="218" class="s-axis"/><path d="M177.0 105.4 L178.7 105.3 L180.3 105.2 L181.9 105.2 L183.6 105.1 L185.3 104.9 L186.9 104.8 L188.6 104.7 L190.2 104.5 L191.8 104.3 L193.5 104.1 L195.1 103.9 L196.8 103.6 L198.4 103.3 L200.1 103.0 L201.8 102.7 L203.4 102.3 L205.1 101.8 L206.7 101.3 L208.3 100.7 L210.0 100.1 L211.7 99.4 L213.3 98.6 L214.9 97.7 L216.6 96.7 L218.3 95.6 L219.9 94.3 L221.6 92.9 L223.2 91.3 L224.8 89.5 L226.5 87.5 L228.2 85.3 L229.8 82.8 L231.4 79.9 L233.1 76.8 L234.8 73.2 L236.4 69.3 L238.0 64.8 L239.7 59.9 L241.3 54.3 L243.0 48.0 L244.7 54.3 L246.3 59.9 L247.9 64.8 L249.6 69.3 L251.3 73.2 L252.9 76.8 L254.6 79.9 L256.2 82.8 L257.9 85.3 L259.5 87.5 L261.1 89.5 L262.8 91.3 L264.4 92.9 L266.1 94.3 L267.8 95.6 L269.4 96.7 L271.1 97.7 L272.7 98.6 L274.4 99.4 L276.0 100.1 L277.6 100.7 L279.3 101.3 L280.9 101.8 L282.6 102.3 L284.3 102.7 L285.9 103.0 L287.6 103.3 L289.2 103.6 L290.9 103.9 L292.5 104.1 L294.1 104.3 L295.8 104.5 L297.4 104.7 L299.1 104.8 L300.8 104.9 L302.4 105.1 L304.1 105.2 L305.7 105.2 L307.4 105.3 L309.0 105.4" fill="none" style="stroke:var(--accent);stroke-width:2.2"/><path d="M177.0 216.2 L178.7 216.1 L180.3 216.0 L181.9 215.9 L183.6 215.8 L185.3 215.7 L186.9 215.6 L188.6 215.4 L190.2 215.3 L191.8 215.1 L193.5 214.9 L195.2 214.7 L196.8 214.5 L198.4 214.2 L200.1 213.9 L201.8 213.6 L203.4 213.3 L205.1 212.9 L206.7 212.5 L208.3 212.0 L210.0 211.5 L211.7 210.8 L213.3 210.1 L214.9 209.3 L216.6 208.4 L218.3 207.3 L219.9 206.0 L221.6 204.5 L223.2 202.8 L224.8 200.7 L226.5 198.3 L228.2 195.4 L229.8 192.0 L231.4 188.0 L233.1 183.4 L234.8 178.3 L236.4 172.8 L238.1 167.3 L239.7 162.5 L241.3 159.2 L243.0 158.0 L244.7 159.2 L246.3 162.5 L247.9 167.3 L249.6 172.8 L251.3 178.3 L252.9 183.4 L254.6 188.0 L256.2 192.0 L257.9 195.4 L259.5 198.3 L261.1 200.7 L262.8 202.8 L264.4 204.5 L266.1 206.0 L267.8 207.3 L269.4 208.4 L271.1 209.3 L272.7 210.1 L274.4 210.8 L276.0 211.5 L277.6 212.0 L279.3 212.5 L280.9 212.9 L282.6 213.3 L284.3 213.6 L285.9 213.9 L287.6 214.2 L289.2 214.5 L290.9 214.7 L292.5 214.9 L294.1 215.1 L295.8 215.3 L297.4 215.4 L299.1 215.6 L300.8 215.7 L302.4 215.8 L304.1 215.9 L305.7 216.0 L307.4 216.1 L309.0 216.2" fill="none" style="stroke:var(--accent-2);stroke-width:2.2"/><text x="400" y="30" text-anchor="middle" class="t" style="font-weight:700">삼각 ↔ sinc²</text><line x1="334" y1="106" x2="466" y2="106" class="s-axis"/><line x1="334" y1="218" x2="466" y2="218" class="s-axis"/><path d="M334.0 106.0 L335.6 106.0 L337.3 106.0 L338.9 106.0 L340.6 106.0 L342.3 106.0 L343.9 106.0 L345.6 106.0 L347.2 106.0 L348.9 106.0 L350.5 106.0 L352.1 106.0 L353.8 106.0 L355.4 106.0 L357.1 106.0 L358.8 106.0 L360.4 106.0 L362.1 106.0 L363.7 104.7 L365.4 102.1 L367.0 99.6 L368.6 97.0 L370.3 94.4 L371.9 91.8 L373.6 89.2 L375.3 86.7 L376.9 84.1 L378.6 81.5 L380.2 78.9 L381.9 76.4 L383.5 73.8 L385.1 71.2 L386.8 68.6 L388.4 66.0 L390.1 63.5 L391.8 60.9 L393.4 58.3 L395.1 55.7 L396.7 53.2 L398.4 50.6 L400.0 48.0 L401.6 50.6 L403.3 53.2 L404.9 55.7 L406.6 58.3 L408.3 60.9 L409.9 63.5 L411.6 66.0 L413.2 68.6 L414.9 71.2 L416.5 73.8 L418.1 76.4 L419.8 78.9 L421.4 81.5 L423.1 84.1 L424.8 86.7 L426.4 89.2 L428.1 91.8 L429.7 94.4 L431.4 97.0 L433.0 99.6 L434.6 102.1 L436.3 104.7 L437.9 106.0 L439.6 106.0 L441.3 106.0 L442.9 106.0 L444.6 106.0 L446.2 106.0 L447.9 106.0 L449.5 106.0 L451.1 106.0 L452.8 106.0 L454.4 106.0 L456.1 106.0 L457.8 106.0 L459.4 106.0 L461.1 106.0 L462.7 106.0 L464.4 106.0 L466.0 106.0" fill="none" style="stroke:var(--accent);stroke-width:2.2"/><path d="M334.0 217.1 L335.6 217.3 L337.3 217.5 L338.9 217.7 L340.6 217.9 L342.3 218.0 L343.9 218.0 L345.6 217.9 L347.2 217.7 L348.9 217.4 L350.5 217.0 L352.1 216.6 L353.8 216.1 L355.4 215.7 L357.1 215.4 L358.8 215.2 L360.4 215.2 L362.1 215.4 L363.7 215.7 L365.4 216.3 L367.0 216.8 L368.6 217.4 L370.3 217.8 L371.9 218.0 L373.6 217.7 L375.3 216.9 L376.9 215.4 L378.6 213.1 L380.2 210.0 L381.9 206.1 L383.5 201.5 L385.1 196.2 L386.8 190.5 L388.4 184.6 L390.1 178.7 L391.8 173.1 L393.4 168.1 L395.1 163.8 L396.7 160.7 L398.4 158.7 L400.0 158.0 L401.6 158.7 L403.3 160.7 L404.9 163.8 L406.6 168.1 L408.3 173.1 L409.9 178.7 L411.6 184.6 L413.2 190.5 L414.9 196.2 L416.5 201.5 L418.1 206.1 L419.8 210.0 L421.4 213.1 L423.1 215.4 L424.8 216.9 L426.4 217.7 L428.1 218.0 L429.7 217.8 L431.4 217.4 L433.0 216.8 L434.6 216.3 L436.3 215.7 L437.9 215.4 L439.6 215.2 L441.3 215.2 L442.9 215.4 L444.6 215.7 L446.2 216.1 L447.9 216.6 L449.5 217.0 L451.1 217.4 L452.8 217.7 L454.4 217.9 L456.1 218.0 L457.8 218.0 L459.4 217.9 L461.1 217.7 L462.7 217.5 L464.4 217.3 L466.0 217.1" fill="none" style="stroke:var(--accent-2);stroke-width:2.2"/><text x="557" y="30" text-anchor="middle" class="t" style="font-weight:700">sinc ↔ 네모</text><line x1="491" y1="106" x2="623" y2="106" class="s-axis"/><line x1="491" y1="218" x2="623" y2="218" class="s-axis"/><path d="M491.0 110.2 L492.6 110.4 L494.3 110.2 L495.9 109.7 L497.6 108.8 L499.3 107.7 L500.9 106.4 L502.6 104.9 L504.2 103.5 L505.9 102.1 L507.5 101.0 L509.1 100.2 L510.8 99.9 L512.5 99.9 L514.1 100.5 L515.8 101.6 L517.4 103.1 L519.0 105.0 L520.7 107.1 L522.4 109.3 L524.0 111.5 L525.6 113.5 L527.3 115.1 L529.0 116.1 L530.6 116.4 L532.3 115.9 L533.9 114.5 L535.5 112.2 L537.2 109.0 L538.9 104.9 L540.5 100.1 L542.1 94.8 L543.8 89.1 L545.5 83.2 L547.1 77.5 L548.8 72.1 L550.4 67.4 L552.0 63.4 L553.7 60.5 L555.4 58.6 L557.0 58.0 L558.6 58.6 L560.3 60.5 L562.0 63.4 L563.6 67.4 L565.3 72.1 L566.9 77.5 L568.5 83.2 L570.2 89.1 L571.9 94.8 L573.5 100.1 L575.1 104.9 L576.8 109.0 L578.5 112.2 L580.1 114.5 L581.8 115.9 L583.4 116.4 L585.0 116.1 L586.7 115.1 L588.4 113.5 L590.0 111.5 L591.6 109.3 L593.3 107.1 L595.0 105.0 L596.6 103.1 L598.3 101.6 L599.9 100.5 L601.5 99.9 L603.2 99.9 L604.9 100.2 L606.5 101.0 L608.1 102.1 L609.8 103.5 L611.5 104.9 L613.1 106.4 L614.8 107.7 L616.4 108.8 L618.0 109.7 L619.7 110.2 L621.4 110.4 L623.0 110.2" fill="none" style="stroke:var(--accent);stroke-width:2.2"/><path d="M491.0 218.0 L527.0 218.0 L527.0 168.0 L587.0 168.0 L587.0 218.0 L623.0 218.0" fill="none" style="stroke:var(--accent-2);stroke-width:2.2"/><text x="714" y="30" text-anchor="middle" class="t" style="font-weight:700">코사인 ↔ 델타 둘</text><line x1="648" y1="106" x2="780" y2="106" class="s-axis"/><line x1="648" y1="218" x2="780" y2="218" class="s-axis"/><path d="M648.0 140.9 L649.6 146.2 L651.3 148.9 L653.0 148.9 L654.6 146.2 L656.3 140.9 L657.9 133.5 L659.5 124.4 L661.2 114.1 L662.9 103.3 L664.5 92.7 L666.1 82.9 L667.8 74.5 L669.5 68.1 L671.1 64.2 L672.8 62.8 L674.4 64.2 L676.0 68.1 L677.7 74.5 L679.4 82.9 L681.0 92.7 L682.6 103.3 L684.3 114.1 L686.0 124.4 L687.6 133.5 L689.3 140.9 L690.9 146.2 L692.5 148.9 L694.2 148.9 L695.9 146.2 L697.5 140.9 L699.1 133.5 L700.8 124.4 L702.5 114.1 L704.1 103.3 L705.8 92.7 L707.4 82.9 L709.0 74.5 L710.7 68.1 L712.4 64.2 L714.0 62.8 L715.6 64.2 L717.3 68.1 L719.0 74.5 L720.6 82.9 L722.3 92.7 L723.9 103.3 L725.5 114.1 L727.2 124.4 L728.9 133.5 L730.5 140.9 L732.1 146.2 L733.8 148.9 L735.5 148.9 L737.1 146.2 L738.8 140.9 L740.4 133.5 L742.0 124.4 L743.7 114.1 L745.4 103.3 L747.0 92.7 L748.6 82.9 L750.3 74.5 L752.0 68.1 L753.6 64.2 L755.3 62.8 L756.9 64.2 L758.5 68.1 L760.2 74.5 L761.9 82.9 L763.5 92.7 L765.1 103.3 L766.8 114.1 L768.5 124.4 L770.1 133.5 L771.8 140.9 L773.4 146.2 L775.0 148.9 L776.7 148.9 L778.4 146.2 L780.0 140.9" fill="none" style="stroke:var(--accent);stroke-width:2.2"/><path d="M684 218 V170" style="stroke:var(--accent-2);stroke-width:2.4"/><path d="M684 162 l-5 10 h10 z" style="fill:var(--accent-2)"/><path d="M744 218 V170" style="stroke:var(--accent-2);stroke-width:2.4"/><path d="M744 162 l-5 10 h10 z" style="fill:var(--accent-2)"/>
+      </svg>
+      <figcaption><b>그림 6-3.</b> 위는 R(τ), 아래는 S(f). 왼쪽에서 오른쪽으로 갈수록 상관이 오래 남고 PSD는 좁게 모인다. 화살표는 델타다.</figcaption>
+    </figure>
+    <p>둘째 줄만 직접 계산해 봅시다. \(\tau\gt0\)과 \(\tau\lt0\)을 나누면</p>
+    <div class="formula">$$\int_{-\infty}^{\infty}e^{-a\lvert\tau\rvert}e^{-j2\pi f\tau}d\tau=\frac{1}{a+j2\pi f}+\frac{1}{a-j2\pi f}=\frac{2a}{a^2+(2\pi f)^2}.$$</div>
+    <p>여기에 두 규칙을 더하면 표가 늘어납니다. 하나는 <b>변조</b>입니다. \(R(\tau)\cos2\pi f_0\tau\leftrightarrow\frac12[S(f-f_0)+S(f+f_0)]\), 곧 코사인을 곱하면 봉우리가 \(\pm f_0\)로 갈라져 옮겨 갑니다. 다른 하나는 <b>더하기</b>입니다. 서로 무상관이고 평균이 0인 두 과정을 더하면 자기상관이 더해지므로 PSD도 더해집니다. 잡음원이 여럿일 때 PSD를 그냥 합산하는 근거입니다.</p>
+    <div class="callout"><strong>예제 6.4 (1 Mb/s 이진 신호의 대역폭)</strong> 진폭 ±1 V, 비트 길이 \(T_b=1\) µs인 랜덤 이진파.
+      <ol>
+        <li>\(S(f)=10^{-6}\operatorname{sinc}^2(f/10^6)\) V²/Hz. 0 Hz에서 1 µV²/Hz, 첫 영점은 1 MHz.</li>
+        <li>\(\lvert f\rvert\le1\) MHz의 전력은 \(\int_{-1}^{1}\operatorname{sinc}^2u\,du=0.903\), 전체의 90.3%. \(\lvert f\rvert\le0.5\) MHz로 줄이면 77.4%가 남는다.</li>
+        <li>비트를 두 배 빠르게(\(T_b=0.5\) µs) 보내면 모든 주파수 눈금이 두 배로 늘고 높이는 반이 된다. 넓이(1 V²)는 그대로다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="discrete">
+    <h2>이산 시간의 PSD와 접힘</h2>
+    <p>컴퓨터에 들어오는 것은 표본 \(X[n]=X(nT_s)\)입니다. 이산 시간에서는 적분이 합으로 바뀌고, 주파수는 표본당 주기 \(\nu=f/f_s\)로 재며 \(\lvert\nu\rvert\le\frac12\)만 보면 충분합니다(\(e^{-j2\pi\nu k}\)가 \(\nu\)에 대해 주기 1이기 때문).</p>
+    <div class="callout deep"><strong>정의 6.4 (이산 시간 PSD)</strong>
+      <div class="formula">$$S_X(\nu)=\sum_{k=-\infty}^{\infty}R_X[k]\,e^{-j2\pi\nu k},\qquad R_X[k]=\int_{-1/2}^{1/2}S_X(\nu)\,e^{j2\pi\nu k}\,d\nu.$$</div>
+      분산 \(\sigma^2\)인 백색 수열은 \(S(\nu)=\sigma^2\), 분산 \(\sigma^2\)인 AR(1) \(R[k]=\sigma^2\varphi^{\lvert k\rvert}\)는 \(S(\nu)=\sigma^2\dfrac{1-\varphi^2}{1+\varphi^2-2\varphi\cos2\pi\nu}\)이다.</div>
+    <p>AR(1)의 식은 등비급수 두 개를 더한 것입니다. \(\varphi=0.9\), \(\sigma^2=1\)이면 \(S(0)=\frac{1+\varphi}{1-\varphi}=19\), \(S(\tfrac12)=\frac{1-\varphi}{1+\varphi}=0.053\)으로 낮은 주파수와 높은 주파수의 밀도가 361배, 25.6 dB 차이 납니다.</p>
+    <p>연속 신호의 PSD와는 어떤 관계일까요? 표본화해도 상관은 그대로 뽑아 올 뿐입니다. \(R_X[k]=R_X(kT_s)\). 그런데 주파수가 \(f_s\)의 정수배만큼 다른 성분들은 표본 시각에서 구별되지 않습니다. \(e^{j2\pi(f+mf_s)kT_s}=e^{j2\pi fkT_s}\)이기 때문입니다.</p>
+    <div class="callout deep"><strong>정리 6.5 (표본화와 접힘)</strong> \(X[n]=X(nT_s)\), \(f_s=1/T_s\)이면 Hz로 잰 이산 신호의 PSD는
+      <div class="formula">$$T_s\,S_X(\nu)\Big|_{\nu=f/f_s}=\sum_{m=-\infty}^{\infty}S_X^{\text{연속}}(f-mf_s),\qquad\lvert f\rvert\le\tfrac{f_s}{2}.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(R_X(kT_s)=\int_{-\infty}^{\infty}S(f)e^{j2\pi fkT_s}df\)의 적분 구간을 폭 \(f_s\)인 토막으로 자르고, \(m\)번째 토막을 \(mf_s\)만큼 옮겨 포갠다. 지수는 그대로이므로 \(\int_{-f_s/2}^{f_s/2}\big[\sum_mS(f-mf_s)\big]e^{j2\pi fkT_s}df\). \(f=\nu f_s\)로 바꾸고 정의 6.4의 역변환과 견주면 된다. ∎</p></div>
+    <p>두 가지를 기억해 두면 좋습니다. 첫째, <b>전력은 사라지지 않습니다.</b> \(R_X[0]=R_X(0)\)이므로 \(f_s/2\) 위의 전력은 없어지지 않고 아래로 접혀 들어옵니다. 둘째, 잡음 바닥이 그만큼 올라갑니다. ±10 kHz까지 평평한 잡음을 앞단 필터 없이 \(f_s=2\) kHz로 표본화하면 열 겹이 포개져 밀도가 10배(10 dB) 높아집니다. ADC 앞에 접힘 방지 필터를 두는 까닭입니다. 결정적 신호의 접힘은 <a href="../../foundations/chapters/sampling.html#aliasing">MathBook의 표본화 장</a>에 그림으로 설명되어 있습니다.</p>
+
+    <div class="sim" id="sim-ps-alias">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>접힘: f<sub>s</sub>를 낮추면 꼬리가 되돌아온다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ps-cap">연속 S(f) (<u>점선</u>), 접혀 들어오는 겹 (회색), 겹친 합 (<b>청록</b>), 표본에서 잰 값 (<i>점</i>). 가로 0–1000 Hz, 세로 dB(V²/Hz)</div>
+          <canvas id="ps-cv-al-s"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span><span>표본화 주파수 f<sub>s</sub></span> <output id="ps-al-fs-out"></output></span><input type="range" id="ps-al-fs" min="150" max="2000" step="10" value="500"></label>
+          <label class="ctrl"><span>사인파 주파수 <output id="ps-al-ft-out"></output></span><input type="range" id="ps-al-ft" min="10" max="990" step="5" value="430"></label>
+          <label class="check"><input type="checkbox" id="ps-al-lpf"> <span>접힘 방지 필터 (f<sub>s</sub>/2 위를 제거)</span></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">f<sub>s</sub>/2 위에 있던 잡음 전력</span><span class="v" id="ps-al-out">—</span></div>
+        <div class="stat"><span class="k">표본의 잡음 전력</span><span class="v" id="ps-al-pw">—</span></div>
+        <div class="stat"><span class="k">사인파가 보이는 자리</span><span class="v" id="ps-al-t">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① f<sub>s</sub> = 500 Hz이면 430 Hz 사인파가 70 Hz에 나타납니다. ② f<sub>s</sub>를 200 Hz로 낮추면 잡음 전력의 절반이 접혀 들어와 청록 선이 점선 위로 뜹니다. 그래도 표본의 전력은 1 V² 그대로입니다. ③ 필터를 켜면 청록이 점선과 겹치고, 대신 표본의 전력이 줄어듭니다. 모델: 분산 1 V², 반값 주파수 100 Hz인 지수 상관 잡음. 점은 표본을 뽑아 잰 웰치 추정(사인파는 위치만 표시).</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="periodogram">
+    <h2>주기도표: 자연스럽지만 거친 추정</h2>
+    <div class="problem"><strong>기록을 늘려도 매끄러워지지 않는다</strong>
+      <p>실제로는 앙상블이 아니라 표본 \(N\)개짜리 기록 하나가 있을 뿐입니다. 정의 6.1에서 극한과 평균을 빼고 남는 것을 그대로 쓰면 어떨까요? 평균을 추정할 때처럼 \(N\)을 늘리면 오차가 \(1/\sqrt N\)로 줄 것 같은데, 그렇지 않습니다.</p></div>
+    <div class="callout deep"><strong>정의 6.6 (주기도표)</strong> 표본 \(x[0],\dots,x[N-1]\)의 <span class="term">주기도표</span><span class="en">(periodogram)</span>는
+      <div class="formula">$$\hat S(f)=\frac{1}{Nf_s}\Big\lvert\sum_{n=0}^{N-1}x[n]\,e^{-j2\pi fn/f_s}\Big\rvert^2.$$</div>
+      표본 자기상관 \(\hat R[k]=\frac1N\sum x[n+k]x[n]\)(\(N\)으로 나눈 편향 추정)의 푸리에 변환을 \(f_s\)로 나눈 것과 정확히 같다.</div>
+    <p>이름은 슈스터<span class="en">(Arthur Schuster)</span>가 1898년에 숨은 주기를 찾는 도구로 붙였습니다. 먼저 작은 예로 식을 확인하고, 평균과 분산을 차례로 봅니다.</p>
+    <div class="callout"><strong>예제 6.5 (손으로 하는 주기도표)</strong> \(f_s=1\) Hz, \(x=(1,-1,2,0)\).
+      <ol>
+        <li>DFT: \(X_0=2\), \(X_1=1+j-2=-1+j\), \(X_2=1+1+2=4\), \(X_3=-1-j\).</li>
+        <li>\(\lvert X_k\rvert^2/4\): \(1,\ 0.5,\ 4,\ 0.5\) V²/Hz (\(f=0,\ \frac14,\ \frac12,\ -\frac14\) Hz).</li>
+        <li>간격 \(\Delta f=f_s/N=\frac14\) Hz를 곱해 더하면 \(6/4=1.5\) V². 직접 계산한 평균 제곱 \((1+1+4+0)/4=1.5\)와 같다(파세발). ✓</li>
+      </ol></div>
+    <div class="callout deep"><strong>정리 6.7 (주기도표의 평균과 분산)</strong>
+      <ol>
+        <li><b>평균은 점근적으로 맞다.</b> \(E[\hat S(f)]=\frac{1}{f_s}\sum_{\lvert k\rvert\lt N}\big(1-\frac{\lvert k\rvert}{N}\big)R_X[k]e^{-j2\pi fk/f_s}\)이고 \(N\to\infty\)에서 참값으로 간다.</li>
+        <li><b>분산은 줄지 않는다.</b> \(0\)과 \(f_s/2\)가 아닌 주파수에서 \(N\)이 크면 \(\hat S(f)\)는 평균이 \(S(f)\)인 <b>지수분포</b>에 가까워진다. 표준편차가 참값 \(S(f)\)와 같다. 게다가 \(f_s/N\)의 정수배만큼 떨어진 주파수의 값끼리는 거의 무상관이다.</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명(가우시안 백색).</b> 1은 정리 6.2의 증명과 같은 계산이다. 2: \(x[n]\)이 독립 \(N(0,\sigma^2)\)이고 \(f_k=kf_s/N\)이면 DFT의 실수부 \(\sum x\cos\)와 허수부 \(-\sum x\sin\)은 가우시안이고, 삼각함수의 직교성 때문에 분산이 각각 \(N\sigma^2/2\)이며 서로 무상관, 따라서 독립이다. 독립인 가우시안 둘의 제곱합은 지수분포를 따르므로 \(\hat S\sim\text{Exp}\)(평균 \(\sigma^2/f_s\)). 서로 다른 \(k\)의 값들도 같은 직교성으로 독립이다. 일반 정상 과정에서는 이것이 근사로 성립한다. ∎</p></div>
+    <p>왜 데이터를 늘려도 소용이 없을까요? 데이터가 두 배가 되면 <b>주파수 점의 수도 두 배</b>가 됩니다. 새 정보가 이미 있던 주파수의 추정을 다듬는 데 쓰이지 않고, 더 촘촘한 새 주파수를 재는 데 다 쓰입니다. 주파수 하나에 배당되는 것은 언제나 실수 두 개(실수부와 허수부)뿐입니다.</p>
+    <p>dB로 그리면 더 험악해 보입니다. 지수분포를 dB로 바꾸면 표준편차가 약 5.6 dB, 평균은 참값보다 약 2.5 dB 낮습니다. 90%의 점이 참값에서 −12.9 dB와 +4.8 dB 사이에 흩어지므로, 아래로 깊은 골이 파인 풀밭 모양이 됩니다. <b>골이나 뾰족한 점 하나하나에 뜻을 두면 안 됩니다.</b></p>
+
+    <div class="sim" id="sim-ps-period">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>주기도표: N을 128배 늘려도</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ps-cap">주기도표 (<b>청록</b>)와 참 S(f) (<i>주황</i>). 가로 Hz, 세로 dB(V²/Hz)</div>
+          <canvas id="ps-cv-pg-s"></canvas>
+          <div class="ps-cap ps-row">비율 Ŝ/S의 히스토그램 (<b>막대</b>)과 지수분포 e<sup>−x</sup> (<i>곡선</i>)</div>
+          <canvas id="ps-cv-pg-h"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>표본 수 N <output id="ps-pg-n-out"></output></span><input type="range" id="ps-pg-n"></label>
+          <div class="btn-row"><button class="btn primary" id="ps-pg-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">Ŝ/S의 평균 (이론 1)</span><span class="v" id="ps-pg-m">—</span></div>
+        <div class="stat"><span class="k">Ŝ/S의 표준편차 (이론 1)</span><span class="v" id="ps-pg-s">—</span></div>
+        <div class="stat"><span class="k">dB 표준편차 (이론 5.57)</span><span class="v" id="ps-pg-d">—</span></div>
+        <div class="stat"><span class="k">주파수 간격 f<sub>s</sub>/N</span><span class="v" id="ps-pg-f">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① N을 128에서 16384까지 올려 보세요. 선은 더 빽빽해질 뿐 위아래 폭은 줄지 않고, 표준편차는 계속 1 근처입니다. ② '다시 뽑기'로 골의 자리가 매번 바뀌는 것을 확인하세요. ③ N이 크면 히스토그램이 지수 곡선에 잘 맞습니다. 모델: 앞의 공진 잡음, f<sub>s</sub> = 1 kHz, 창 없음. N이 작을 때는 봉우리의 전력이 옆으로 새어(누설) 비율이 1에서 조금 벗어날 수 있습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="welch">
+    <h2>평균하기: 바틀렛·웰치 방법과 창 함수</h2>
+    <p>분산을 줄이는 길은 하나뿐입니다. 정의에 있던 평균을 되살리는 것입니다. 기록이 하나라면 토막 내서 여러 개로 만듭니다. 에르고딕한 과정이라면 토막들이 앙상블의 대역이 되어 줍니다.</p>
+    <div class="callout deep"><strong>정의 6.8 (바틀렛 방법과 웰치 방법)</strong> 기록을 길이 \(L\)인 구간 \(K\)개로 나누고, 각 구간에 창 \(w[n]\)을 곱해 변환한 뒤 크기 제곱을 평균한다.
+      <div class="formula">$$\hat S(f)=\frac1K\sum_{i=1}^{K}\frac{1}{f_s\,U}\Big\lvert\sum_{n=0}^{L-1}w[n]\,x_i[n]\,e^{-j2\pi fn/f_s}\Big\rvert^2,\qquad U=\sum_{n=0}^{L-1}w^2[n].$$</div>
+      창이 네모이고 구간이 겹치지 않으면 <span class="term">바틀렛 방법</span><span class="en">(Bartlett, 1948)</span>, 창을 씌우고 구간을 겹치면 <span class="term">웰치 방법</span><span class="en">(Welch, 1967)</span>이다. \(U\)로 나누는 것은 창이 깎아 낸 전력을 되돌리기 위해서다.</div>
+    <p>독립에 가까운 \(K\)개를 평균하면 표준편차는 \(S/\sqrt K\)로 줄어듭니다. 대신 구간 길이가 \(L\)로 짧아져 주파수를 가르는 능력이 나빠집니다. 추정값의 평균은 참 PSD를 창의 스펙트럼으로 문지른(컨볼루션한) 모양이고, 그 붓의 폭이 약 \(f_s/L\)이기 때문입니다.</p>
+    <div class="formula">$$\underbrace{\text{상대 표준편차}}_{\approx\,1/\sqrt K}\ \times\ \sqrt{\underbrace{\text{분해능}}_{\approx\,f_s/L}\times\underbrace{\text{전체 시간}}_{KL/f_s}}\ \approx\ 1.$$
+      <div class="where">기록 길이가 정해지면 분해능과 분산을 둘 다 좋게 할 수는 없다. 둘 다 원하면 더 오래 재야 한다.</div></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 232" role="img" aria-label="같은 기록을 긴 구간 둘로 나눌 때와 짧은 구간 여덟으로 나눌 때의 PSD 추정 모양 비교">
+        <rect x="8" y="8" width="784" height="216" rx="10" class="f-surface"/>
+        <line x1="400" y1="20" x2="400" y2="212" style="stroke:var(--border)"/>
+        <text x="28" y="34" class="t" style="font-weight:700">긴 구간 2개</text><text x="28" y="54" class="t-dim">좁은 두 봉우리가 갈라진다. 대신 거칠다.</text>
+        <text x="420" y="34" class="t" style="font-weight:700">짧은 구간 8개</text><text x="420" y="54" class="t-dim">매끄럽다. 대신 두 봉우리가 하나로 뭉개진다.</text>
+        <g style="stroke:var(--accent);stroke-width:1.4" class="f-acc-soft"><rect x="28" y="68" width="172" height="20"/><rect x="204" y="68" width="172" height="20"/></g>
+        <g style="stroke:var(--accent);stroke-width:1.4" class="f-acc-soft"><rect x="420" y="68" width="40" height="20"/><rect x="464" y="68" width="40" height="20"/><rect x="508" y="68" width="40" height="20"/><rect x="552" y="68" width="40" height="20"/><rect x="596" y="68" width="40" height="20"/><rect x="640" y="68" width="40" height="20"/><rect x="684" y="68" width="40" height="20"/><rect x="728" y="68" width="40" height="20"/></g>
+        <line x1="28" y1="200" x2="380" y2="200" class="s-axis"/><line x1="420" y1="200" x2="772" y2="200" class="s-axis"/>
+        <path d="M28.0 189.9 L30.0 189.9 L32.0 189.9 L34.0 189.9 L36.0 189.9 L38.0 189.9 L40.0 189.9 L42.0 189.9 L44.0 189.9 L46.0 189.9 L48.0 189.9 L50.0 189.9 L52.0 189.9 L54.0 189.9 L56.0 189.9 L58.0 189.9 L60.0 189.9 L62.0 189.9 L64.0 189.9 L66.0 189.9 L68.0 189.9 L70.0 189.9 L72.0 189.9 L74.0 189.9 L76.0 189.9 L78.0 189.9 L80.0 189.9 L82.0 189.9 L84.0 189.9 L86.0 189.9 L88.0 189.9 L90.0 189.9 L92.0 189.9 L94.0 189.9 L96.0 189.9 L98.0 189.9 L100.0 189.9 L102.0 189.9 L104.0 189.9 L106.0 189.9 L108.0 189.9 L110.0 189.9 L112.0 189.9 L114.0 189.9 L116.0 189.9 L118.0 189.9 L120.0 189.9 L122.0 189.9 L124.0 189.9 L126.0 189.9 L128.0 189.9 L130.0 189.9 L132.0 189.9 L134.0 189.9 L136.0 189.9 L138.0 189.9 L140.0 189.9 L142.0 189.9 L144.0 189.9 L146.0 189.9 L148.0 189.8 L150.0 189.7 L152.0 189.4 L154.0 188.8 L156.0 187.5 L158.0 185.1 L160.0 181.1 L162.0 174.8 L164.0 166.0 L166.0 154.7 L168.0 141.5 L170.0 128.1 L172.0 116.3 L174.0 108.4 L176.0 105.9 L178.0 109.4 L180.0 118.0 L182.0 130.1 L184.0 143.7 L186.0 156.6 L188.0 167.6 L190.0 176.0 L192.0 181.8 L194.0 185.5 L196.0 187.5 L198.0 188.4 L200.0 188.4 L202.0 187.5 L204.0 185.4 L206.0 181.8 L208.0 176.3 L210.0 168.6 L212.0 158.7 L214.0 147.4 L216.0 136.0 L218.0 126.4 L220.0 120.1 L222.0 118.6 L224.0 122.1 L226.0 129.9 L228.0 140.5 L230.0 152.0 L232.0 162.9 L234.0 171.9 L236.0 178.8 L238.0 183.5 L240.0 186.5 L242.0 188.2 L244.0 189.1 L246.0 189.6 L248.0 189.8 L250.0 189.9 L252.0 189.9 L254.0 189.9 L256.0 189.9 L258.0 189.9 L260.0 189.9 L262.0 189.9 L264.0 189.9 L266.0 189.9 L268.0 189.9 L270.0 189.9 L272.0 189.9 L274.0 189.9 L276.0 189.9 L278.0 189.9 L280.0 189.9 L282.0 189.9 L284.0 189.9 L286.0 189.9 L288.0 189.9 L290.0 189.9 L292.0 189.9 L294.0 189.9 L296.0 189.9 L298.0 189.9 L300.0 189.9 L302.0 189.9 L304.0 189.9 L306.0 189.9 L308.0 189.9 L310.0 189.9 L312.0 189.9 L314.0 189.9 L316.0 189.9 L318.0 189.9 L320.0 189.9 L322.0 189.9 L324.0 189.9 L326.0 189.9 L328.0 189.9 L330.0 189.9 L332.0 189.9 L334.0 189.9 L336.0 189.9 L338.0 189.9 L340.0 189.9 L342.0 189.9 L344.0 189.9 L346.0 189.9 L348.0 189.9 L350.0 189.9 L352.0 189.9 L354.0 189.9 L356.0 189.9 L358.0 189.9 L360.0 189.9 L362.0 189.9 L364.0 189.9 L366.0 189.9 L368.0 189.9 L370.0 189.9 L372.0 189.9 L374.0 189.9 L376.0 189.9 L378.0 189.9 L380.0 189.9" fill="none" style="stroke:var(--accent-2);stroke-width:1.8;stroke-dasharray:5 4"/><path d="M28.0 188.7 L30.9 191.6 L33.9 192.4 L36.8 191.3 L39.7 184.3 L42.7 185.1 L45.6 189.6 L48.5 190.4 L51.5 187.0 L54.4 177.5 L57.3 192.2 L60.3 195.4 L63.2 182.3 L66.1 191.0 L69.1 190.7 L72.0 189.0 L74.9 192.0 L77.9 194.5 L80.8 195.0 L83.7 191.4 L86.7 184.1 L89.6 193.1 L92.5 191.9 L95.5 182.9 L98.4 196.6 L101.3 191.7 L104.3 185.3 L107.2 188.6 L110.1 185.9 L113.1 189.0 L116.0 190.6 L118.9 183.0 L121.9 194.7 L124.8 191.0 L127.7 181.0 L130.7 191.6 L133.6 170.7 L136.5 188.6 L139.5 197.0 L142.4 194.8 L145.3 195.8 L148.3 184.0 L151.2 191.7 L154.1 192.1 L157.1 187.8 L160.0 184.0 L162.9 176.1 L165.9 172.9 L168.8 171.4 L171.7 107.3 L174.7 86.6 L177.6 86.6 L180.5 144.3 L183.5 94.6 L186.4 168.2 L189.3 155.8 L192.3 184.8 L195.2 184.5 L198.1 190.8 L201.1 188.9 L204.0 185.7 L206.9 167.0 L209.9 165.6 L212.8 137.9 L215.7 93.5 L218.7 86.6 L221.6 160.6 L224.5 143.4 L227.5 103.1 L230.4 171.7 L233.3 171.0 L236.3 184.4 L239.2 192.6 L242.1 188.3 L245.1 189.3 L248.0 193.9 L250.9 187.3 L253.9 192.2 L256.8 190.1 L259.7 181.3 L262.7 189.1 L265.6 192.2 L268.5 160.3 L271.5 193.2 L274.4 195.8 L277.3 175.3 L280.3 188.2 L283.2 195.4 L286.1 188.1 L289.1 196.2 L292.0 178.5 L294.9 191.3 L297.9 194.2 L300.8 195.1 L303.7 182.9 L306.7 197.1 L309.6 185.1 L312.5 195.1 L315.5 194.8 L318.4 191.9 L321.3 192.0 L324.3 190.3 L327.2 195.2 L330.1 191.8 L333.1 190.3 L336.0 193.1 L338.9 195.3 L341.9 194.9 L344.8 184.0 L347.7 191.8 L350.7 195.5 L353.6 192.0 L356.5 186.5 L359.5 182.1 L362.4 187.2 L365.3 186.0 L368.3 192.9 L371.2 193.6 L374.1 196.1 L377.1 178.9 L380.0 194.7" fill="none" style="stroke:var(--accent);stroke-width:1.7;stroke-linejoin:round"/><path d="M420.0 189.9 L422.0 189.9 L424.0 189.9 L426.0 189.9 L428.0 189.9 L430.0 189.9 L432.0 189.9 L434.0 189.9 L436.0 189.9 L438.0 189.9 L440.0 189.9 L442.0 189.9 L444.0 189.9 L446.0 189.9 L448.0 189.9 L450.0 189.9 L452.0 189.9 L454.0 189.9 L456.0 189.9 L458.0 189.9 L460.0 189.9 L462.0 189.9 L464.0 189.9 L466.0 189.9 L468.0 189.9 L470.0 189.9 L472.0 189.9 L474.0 189.9 L476.0 189.9 L478.0 189.9 L480.0 189.9 L482.0 189.9 L484.0 189.9 L486.0 189.9 L488.0 189.9 L490.0 189.9 L492.0 189.9 L494.0 189.9 L496.0 189.9 L498.0 189.9 L500.0 189.9 L502.0 189.9 L504.0 189.9 L506.0 189.9 L508.0 189.9 L510.0 189.9 L512.0 189.9 L514.0 189.9 L516.0 189.9 L518.0 189.9 L520.0 189.9 L522.0 189.9 L524.0 189.9 L526.0 189.9 L528.0 189.9 L530.0 189.9 L532.0 189.9 L534.0 189.9 L536.0 189.9 L538.0 189.9 L540.0 189.8 L542.0 189.7 L544.0 189.4 L546.0 188.8 L548.0 187.5 L550.0 185.1 L552.0 181.1 L554.0 174.8 L556.0 166.0 L558.0 154.7 L560.0 141.5 L562.0 128.1 L564.0 116.3 L566.0 108.4 L568.0 105.9 L570.0 109.4 L572.0 118.0 L574.0 130.1 L576.0 143.7 L578.0 156.6 L580.0 167.6 L582.0 176.0 L584.0 181.8 L586.0 185.5 L588.0 187.5 L590.0 188.4 L592.0 188.4 L594.0 187.5 L596.0 185.4 L598.0 181.8 L600.0 176.3 L602.0 168.6 L604.0 158.7 L606.0 147.4 L608.0 136.0 L610.0 126.4 L612.0 120.1 L614.0 118.6 L616.0 122.1 L618.0 129.9 L620.0 140.5 L622.0 152.0 L624.0 162.9 L626.0 171.9 L628.0 178.8 L630.0 183.5 L632.0 186.5 L634.0 188.2 L636.0 189.1 L638.0 189.6 L640.0 189.8 L642.0 189.9 L644.0 189.9 L646.0 189.9 L648.0 189.9 L650.0 189.9 L652.0 189.9 L654.0 189.9 L656.0 189.9 L658.0 189.9 L660.0 189.9 L662.0 189.9 L664.0 189.9 L666.0 189.9 L668.0 189.9 L670.0 189.9 L672.0 189.9 L674.0 189.9 L676.0 189.9 L678.0 189.9 L680.0 189.9 L682.0 189.9 L684.0 189.9 L686.0 189.9 L688.0 189.9 L690.0 189.9 L692.0 189.9 L694.0 189.9 L696.0 189.9 L698.0 189.9 L700.0 189.9 L702.0 189.9 L704.0 189.9 L706.0 189.9 L708.0 189.9 L710.0 189.9 L712.0 189.9 L714.0 189.9 L716.0 189.9 L718.0 189.9 L720.0 189.9 L722.0 189.9 L724.0 189.9 L726.0 189.9 L728.0 189.9 L730.0 189.9 L732.0 189.9 L734.0 189.9 L736.0 189.9 L738.0 189.9 L740.0 189.9 L742.0 189.9 L744.0 189.9 L746.0 189.9 L748.0 189.9 L750.0 189.9 L752.0 189.9 L754.0 189.9 L756.0 189.9 L758.0 189.9 L760.0 189.9 L762.0 189.9 L764.0 189.9 L766.0 189.9 L768.0 189.9 L770.0 189.9 L772.0 189.9" fill="none" style="stroke:var(--accent-2);stroke-width:1.8;stroke-dasharray:5 4"/><path d="M420.0 189.4 L425.9 189.3 L431.7 190.5 L437.6 190.9 L443.5 190.8 L449.3 190.9 L455.2 189.8 L461.1 189.6 L466.9 189.9 L472.8 190.4 L478.7 189.8 L484.5 190.5 L490.4 190.0 L496.3 189.9 L502.1 190.2 L508.0 188.8 L513.9 189.2 L519.7 188.7 L525.6 186.9 L531.5 184.9 L537.3 181.3 L543.2 177.8 L549.1 170.0 L554.9 167.3 L560.8 157.2 L566.7 155.4 L572.5 154.4 L578.4 153.5 L584.3 156.7 L590.1 162.0 L596.0 158.1 L601.9 161.1 L607.7 162.2 L613.6 159.5 L619.5 164.1 L625.3 167.3 L631.2 169.4 L637.1 175.4 L642.9 182.1 L648.8 184.2 L654.7 185.6 L660.5 189.0 L666.4 189.8 L672.3 190.8 L678.1 189.7 L684.0 190.5 L689.9 189.8 L695.7 189.2 L701.6 189.8 L707.5 189.5 L713.3 190.8 L719.2 189.6 L725.1 189.6 L730.9 189.8 L736.8 189.8 L742.7 189.8 L748.5 190.9 L754.4 190.6 L760.3 190.6 L766.1 189.6 L772.0 189.1" fill="none" style="stroke:var(--accent);stroke-width:1.7;stroke-linejoin:round"/>
+      </svg>
+      <figcaption><b>그림 6-4.</b> 같은 기록을 나누는 두 방법. 점선은 참 PSD, 실선은 추정값이다. 구간을 길게 하면 분해능을, 짧게 하면 매끄러움을 얻는다.</figcaption>
+    </figure>
+    <h3>창 함수와 누설</h3>
+    <p>기록을 그냥 자르는 것은 네모 창을 곱하는 것과 같습니다. 네모 창의 스펙트럼은 옆으로 길게 끌리는 곁엽<span class="en">(sidelobe)</span>을 갖고 있어서, 센 성분의 전력이 멀리 떨어진 주파수까지 샙니다. 이것을 <span class="term">누설</span><span class="en">(leakage)</span>이라 합니다. DFT에서 누설이 생기는 과정은 <a href="../../numerical/chapters/fft.html#leakage">NumericalBook 8장</a>에 있으니, 여기서는 PSD 추정에서 창을 고르는 기준만 정리합니다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>창</th><th>주엽 폭(영점 사이)</th><th>−3 dB 폭</th><th>가장 큰 곁엽</th><th>잡음 등가 폭</th><th>쓰임</th></tr></thead>
+      <tbody>
+        <tr><td>네모</td><td>\(2f_s/L\)</td><td>\(0.89f_s/L\)</td><td>−13.3 dB</td><td>\(1.00f_s/L\)</td><td>PSD가 평평할 때, 바틀렛</td></tr>
+        <tr><td>한<span class="en">(Hann)</span></td><td>\(4f_s/L\)</td><td>\(1.44f_s/L\)</td><td>−31.5 dB</td><td>\(1.50f_s/L\)</td><td>기본값. 멀수록 곁엽이 빨리 준다</td></tr>
+        <tr><td>해밍</td><td>\(4f_s/L\)</td><td>\(1.30f_s/L\)</td><td>−42.7 dB</td><td>\(1.36f_s/L\)</td><td>가까운 곁엽을 누를 때</td></tr>
+        <tr><td>블랙먼</td><td>\(6f_s/L\)</td><td>\(1.64f_s/L\)</td><td>−58.1 dB</td><td>\(1.73f_s/L\)</td><td>세기 차가 큰 성분을 가를 때</td></tr>
+      </tbody></table></div>
+    <p>창을 씌우면 구간의 양 끝 데이터가 거의 버려집니다. 구간을 절반씩 겹치면 이 낭비를 되찾습니다. 한 창에서 50% 겹친 이웃 구간의 상관 계수는 \(1/6\)에 지나지 않아 거의 새 데이터처럼 쓸 수 있고, 분산은 \(\frac{S^2}{K}\big(1+\frac{2}{36}\big)\)로 이상적인 \(S^2/K\)와 6%도 차이 나지 않습니다. 구간 수는 거의 두 배가 되므로 겹치지 않을 때보다 분산이 약 절반으로 줄어듭니다.</p>
+    <div class="callout"><strong>예제 6.6 (얼마나 오래 재야 하나)</strong> 2 Hz 간격의 봉우리를 가르고, 추정값의 상대 표준편차를 10%로 하려 한다. 한 창, 50% 겹침.
+      <ol>
+        <li>분해능을 잡음 등가 폭으로 잡으면 \(1.5/T_{\text{구간}}=2\) Hz, 구간 길이 \(T_{\text{구간}}=0.75\) s.</li>
+        <li>\(\frac{1}{K}\cdot1.056=0.1^2\)에서 \(K\approx106\). 50% 겹침에서 전체 시간은 \((K+1)\,T_{\text{구간}}/2\approx40\) s.</li>
+        <li>상대 오차 10%는 dB로 약 0.42 dB다. 주기도표 하나(0.75 s)의 5.6 dB와 견주어 보라.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-ps-welch">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>웰치 구간 길이: 분해능과 분산의 줄다리기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ps-cap">웰치 추정 (<b>청록</b>)과 참 S(f) (<i>주황</i>), 120 Hz와 160 Hz에 봉우리. 가로 Hz, 세로 dB(V²/Hz)</div>
+          <canvas id="ps-cv-we-s"></canvas>
+          <div class="ps-cap ps-row">구간 길이 L에 따른 전체 오차 (dB 오차의 제곱 평균 제곱근). 점은 지금 고른 L</div>
+          <canvas id="ps-cv-we-u"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>구간 길이 L <output id="ps-we-l-out"></output></span><input type="range" id="ps-we-l"></label>
+          <div class="ctrl"><span>창</span><div class="seg" id="ps-we-w"><button data-value="rect">네모</button><button data-value="hann" class="on">한</button><button data-value="blackman">블랙먼</button></div></div>
+          <div class="ctrl"><span>겹침</span><div class="seg" id="ps-we-o"><button data-value="0">0%</button><button data-value="0.5" class="on">50%</button></div></div>
+          <div class="btn-row"><button class="btn primary" id="ps-we-re">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">구간 수 K</span><span class="v" id="ps-we-k">—</span></div>
+        <div class="stat"><span class="k">분해능 (잡음 등가 폭)</span><span class="v" id="ps-we-df">—</span></div>
+        <div class="stat"><span class="k">상대 표준편차: 이론 / 측정</span><span class="v" id="ps-we-sd">—</span></div>
+        <div class="stat"><span class="k">골(140 Hz)의 깊이: 참 / 추정</span><span class="v" id="ps-we-dip">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① L = 32이면 곡선은 매끄럽지만 두 봉우리가 하나로 붙습니다. L = 8192이면 봉우리는 갈라지지만 온통 거칩니다. ② 아래 곡선은 가운데가 낮은 골짜기 모양입니다. 너무 짧으면 뭉개진 오차(편향), 너무 길면 흔들리는 오차(분산)가 큽니다. ③ 한 창에서 겹침을 0%에서 50%로 바꾸면 구간 수가 거의 두 배가 되고 표준편차가 약 0.7배로 줄어듭니다. 모델: 공진 두 개 + 백색잡음, f<sub>s</sub> = 1 kHz, 표본 8192개. 측정 표준편차는 평평한 280–480 Hz에서 쟀습니다.</div>
+    </div>
+
+    <div class="sim" id="sim-ps-leak">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>창과 누설: 센 음 옆의 약한 음 찾기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="ps-cap">기록 하나의 스펙트럼 (<b>청록</b>), DFT가 실제로 내는 점 (<u>점</u>), 약한 음의 자리와 세기 (<i>주황</i>). 가로 Hz, 세로 dB(센 음 기준)</div>
+          <canvas id="ps-cv-lk"></canvas>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>창</span><div class="seg" id="ps-lk-w"><button data-value="rect" class="on">네모</button><button data-value="hann">한</button><button data-value="hamming">해밍</button><button data-value="blackman">블랙먼</button></div></div>
+          <label class="ctrl"><span>센 음의 주파수 <output id="ps-lk-f-out"></output></span><input type="range" id="ps-lk-f" min="100" max="104" step="0.25" value="102"></label>
+          <label class="ctrl"><span>약한 음까지 간격 <output id="ps-lk-d-out"></output></span><input type="range" id="ps-lk-d" min="4" max="120" step="1" value="50"></label>
+          <label class="ctrl"><span>약한 음의 세기 <output id="ps-lk-a-out"></output></span><input type="range" id="ps-lk-a" min="-80" max="0" step="1" value="-45"></label>
+        </div>
+      </div>
+      <div class="ps-msg" id="ps-lk-msg"></div>
+      <div class="sim-note">해볼 것: ① 처음 상태(네모, 간격 50 Hz, −45 dB)에서는 약한 음이 센 음의 곁엽에 묻힙니다. '한'이나 '블랙먼'으로 바꾸면 솟아오릅니다. ② 센 음을 정확히 100 Hz나 104 Hz(DFT 격자점)에 두면 네모 창에서도 DFT 점에서는 센 음의 누설이 사라져 보입니다. 곡선의 영점만 찍혔기 때문입니다. ③ 세기를 0 dB, 간격을 6 Hz로 두면 네모 창은 두 음을 가르고 블랙먼은 하나로 붙입니다. 곁엽을 누른 값은 주엽의 폭입니다. 모델: 표본 256개, f<sub>s</sub> = 1024 Hz(격자 간격 4 Hz), 잡음 없음.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="units">
+    <h2>단위와 dB, 한쪽·양쪽 PSD의 2배</h2>
+    <p>계산이 맞는데 답이 3 dB 틀린다면 거의 언제나 여기입니다. 실수 신호의 PSD는 짝함수라서 음의 주파수에는 새 정보가 없습니다. 그래서 측정기와 부품 규격서는 음의 주파수 몫을 양의 쪽에 얹은 <span class="term">한쪽 PSD</span><span class="en">(one-sided)</span>를 씁니다.</p>
+    <div class="formula">$$G_X(f)=2S_X(f)\quad(f\gt0),\qquad \text{대역 전력}=\int_{f_1}^{f_2}G_X(f)\,df=2\int_{f_1}^{f_2}S_X(f)\,df.$$
+      <div class="where">이 책은 유도에 편한 양쪽 PSD \(S\)를 쓰고, 부품 값을 다룰 때만 "한쪽"이라고 밝힌다. 전력은 어느 쪽으로 계산하든 같아야 한다.</div></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 190" role="img" aria-label="양쪽 PSD와 한쪽 PSD. 높이는 두 배, 넓이는 같다">
+        <rect x="8" y="8" width="784" height="174" rx="10" class="f-surface"/>
+        <line x1="40" y1="145" x2="380" y2="145" class="s-axis"/><line x1="210" y1="155" x2="210" y2="40" class="s-axis"/>
+        <path d="M90 145 V100 H330 V145" class="f-acc-soft" style="stroke:var(--accent);stroke-width:2.2"/>
+        <text x="210" y="32" text-anchor="middle" class="t">양쪽 S(f)</text><text x="338" y="104" class="t-mono">N₀/2</text>
+        <text x="90" y="164" text-anchor="middle" class="t-mono">−W</text><text x="330" y="164" text-anchor="middle" class="t-mono">W</text><text x="222" y="164" class="t-mono">0</text>
+        <text x="150" y="128" text-anchor="middle" class="t-dim">넓이</text><text x="270" y="128" text-anchor="middle" class="t-dim">N₀W</text>
+        <text x="415" y="112" text-anchor="middle" class="t-acc">=</text>
+        <line x1="450" y1="145" x2="770" y2="145" class="s-axis"/><line x1="550" y1="155" x2="550" y2="40" class="s-axis"/>
+        <path d="M550 145 V55 H670 V145" class="f-acc2-soft" style="stroke:var(--accent-2);stroke-width:2.2"/>
+        <text x="610" y="32" text-anchor="middle" class="t">한쪽 G(f)</text><text x="678" y="60" class="t-mono">N₀</text>
+        <text x="540" y="164" text-anchor="end" class="t-mono">0</text><text x="670" y="164" text-anchor="middle" class="t-mono">W</text><text x="610" y="106" text-anchor="middle" class="t-dim">넓이 N₀W</text>
+      </svg>
+      <figcaption><b>그림 6-5.</b> 같은 잡음의 두 표기. 높이는 두 배 다르고 넓이(전력)는 같다. N₀라는 기호는 한쪽 밀도이고, 양쪽 밀도가 N₀/2다.</figcaption>
+    </figure>
+    <div class="table-wrap"><table>
+      <thead><tr><th>표기</th><th>뜻</th><th>대역 \(B\)의 값으로 바꾸기</th></tr></thead>
+      <tbody>
+        <tr><td>V²/Hz</td><td>전압 제곱의 밀도</td><td>\(B\)를 곱하면 V²</td></tr>
+        <tr><td>V/√Hz (nV/√Hz)</td><td>한쪽 PSD의 <b>제곱근</b></td><td>\(\sqrt B\)를 곱하면 V rms</td></tr>
+        <tr><td>dB(V²/Hz)</td><td>\(10\log_{10}\)(20이 아니다)</td><td>\(+10\log_{10}B\)</td></tr>
+        <tr><td>dBm/Hz</td><td>1 mW 기준 전력 밀도, 보통 한쪽</td><td>\(+10\log_{10}B\) → dBm</td></tr>
+      </tbody></table></div>
+    <div class="callout"><strong>예제 6.7 (규격서 읽기)</strong>
+      <ol>
+        <li>연산 증폭기의 입력 잡음이 4 nV/√Hz(평평한 구간). 10 kHz 대역의 잡음 전압은 \(4\ \text{nV}\times\sqrt{10^4}=0.4\) µV rms. 양쪽 PSD로 쓰면 \(S=\frac12(4\times10^{-9})^2=8\times10^{-18}\) V²/Hz이고, \(2\times S\times10^4=1.6\times10^{-13}\) V², 제곱근은 역시 0.4 µV. ✓</li>
+        <li>분석기에서 RBW 10 kHz로 잡음 바닥이 −70 dBm으로 보인다. 밀도는 \(-70-10\log_{10}10^4=-110\) dBm/Hz(한쪽), 양쪽으로는 3 dB 낮은 −113 dBm/Hz.</li>
+        <li>RBW를 1 kHz로 줄이면 잡음 바닥은 −80 dBm으로 10 dB 내려가지만 사인파의 높이는 그대로다. 사인파는 밀도가 아니라 전력을 갖기 때문이다. 약한 사인파를 찾을 때 RBW를 줄이는 이유다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <p>PSD는 이 책의 나머지 절반이 쓰는 공용어입니다. 필터는 PSD에 \(\lvert H(f)\rvert^2\)을 곱하는 장치가 되고, 잡음은 PSD의 모양으로 분류되며, 최적 필터는 신호와 잡음의 PSD 비로 정해집니다.</p>
+    <div class="uses">
+      <a href="lti-response.html#psd"><small>8장 · 랜덤 신호의 LTI 통과</small>출력 PSD = |H|² × 입력 PSD<br><span>이 장의 PSD와 7장의 주파수 응답이 만난다.</span></a>
+      <a href="noise.html#colored"><small>9장 · 백색·유색·협대역 잡음</small>기울기로 이름 붙인 잡음<br><span>1/f, 갈색잡음, 열잡음의 PSD.</span></a>
+      <a href="filters.html#wiener"><small>16장 · 정합·위너·칼만 필터</small>위너 필터의 이득<br><span>주파수마다 S_s/(S_s + S_n)을 곱한다.</span></a>
+      <a href="nonstationary.html#stft"><small>18장 · 비정상 신호</small>스펙트로그램<br><span>웰치의 구간들을 평균하지 않고 시간순으로 늘어놓는다.</span></a>
+      <a href="../../numerical/chapters/fft.html#leakage"><small>NUMERICALBOOK</small>FFT와 누설<br><span>이 장의 추정량을 빠르게 계산하는 알고리즘.</span></a>
+      <a href="https://semi.euiyun.com/analog/chapters/noise.html"><small>ANALOGBOOK</small>회로 잡음의 PSD<br><span>열잡음과 1/f 잡음을 V²/Hz로 합산하는 실무.</span></a>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>랜덤 신호의 푸리에 변환은 매번 다르고 평균은 0이다. 크기 제곱의 평균은 남는다: \(S_X(f)=\lim_{T\to\infty}E\lvert X_T(f)\rvert^2/T\) [V²/Hz].</li>
+      <li>위너–힌친: \(S_X(f)=\int R_X(\tau)e^{-j2\pi f\tau}d\tau\). 증명의 핵심은 대각선 띠가 만드는 삼각형 가중 \(1-\lvert\tau\rvert/T\)다. 상관이 짧으면 PSD는 넓다.</li>
+      <li>\(S_X\ge0\), 짝함수, \(\int S_X\,df=E[X^2]\), 대역 전력은 \(2\int_{f_1}^{f_2}S_X\,df\). 평균은 \(m_X^2\delta(f)\), 사인파는 넓이 \(A^2/4\)인 델타 두 개.</li>
+      <li>\(\sigma^2e^{-a\lvert\tau\rvert}\leftrightarrow\sigma^2\frac{2a}{a^2+(2\pi f)^2}\), 삼각형 ↔ sinc², sinc ↔ 네모, 델타 ↔ 상수.</li>
+      <li>표본화하면 PSD가 \(f_s\) 간격으로 포개진다. 전력은 그대로이고 바닥이 올라간다.</li>
+      <li>주기도표의 평균은 맞지만 표준편차가 \(S(f)\)만큼 크고, \(N\)을 늘려도 줄지 않는다(지수분포, 약 5.6 dB).</li>
+      <li>웰치: 구간 \(K\)개를 평균해 표준편차를 \(1/\sqrt K\)로 줄이고 분해능 \(\approx f_s/L\)을 내준다. 창은 곁엽을 누르는 대신 주엽을 넓힌다.</li>
+      <li>한쪽 PSD는 양쪽의 2배. nV/√Hz는 한쪽 PSD의 제곱근이고, PSD의 dB는 \(10\log_{10}\)이다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. 평균이 0인 WSS 과정에서 \(E[X_T(f)]\)를 PSD의 정의로 쓰지 않는 까닭은?</p><div class="opts">
+        <button class="opt">\(E[X_T(f)]\)는 \(T\)에 비례해 발산하므로</button>
+        <button class="opt" data-correct>모든 주파수에서 0이 되어 아무 정보가 없으므로</button>
+        <button class="opt">복소수라서 평균을 정의할 수 없으므로</button>
+        <button class="opt">계산이 오래 걸리므로</button>
+      </div><div class="quiz-exp">\(E[X_T(f)]=\int E[X(t)]e^{-j2\pi ft}dt=0\)이다. 뽑을 때마다 위상이 제멋대로라 지워진다. 크기를 제곱한 뒤 평균해야 남는다.</div></div>
+
+      <div class="quiz-q"><p>Q2. \(R_X(\tau)=5e^{-10\lvert\tau\rvert}\) V²일 때 \(S_X(0)\)은?</p><div class="opts">
+        <button class="opt">0.5 V²/Hz</button>
+        <button class="opt" data-correct>1 V²/Hz</button>
+        <button class="opt">5 V²/Hz</button>
+        <button class="opt">10 V²/Hz</button>
+      </div><div class="quiz-exp">\(S_X(0)=\int R_X(\tau)d\tau=5\cdot\frac{2}{10}=1\). 양쪽 꼬리를 모두 적분하므로 2가 붙는다.</div></div>
+
+      <div class="quiz-q"><p>Q3. 다음 중 실수 WSS 과정의 PSD가 될 수 <b>없는</b> 것은?</p><div class="opts">
+        <button class="opt">\(\dfrac{1}{1+f^4}\)</button>
+        <button class="opt">\(3\delta(f)+e^{-f^2}\)</button>
+        <button class="opt" data-correct>\(\operatorname{sinc}(f)\)</button>
+        <button class="opt">\(\lvert f\rvert\le1\)에서 \(\lvert f\rvert\), 밖에서 0</button>
+      </div><div class="quiz-exp">\(\operatorname{sinc}(f)\)는 \(1\lt\lvert f\rvert\lt2\)에서 음수다. 전력은 음수가 될 수 없다. 나머지는 모두 비음 짝함수이고 넓이가 유한하다.</div></div>
+
+      <div class="quiz-q"><p>Q4. \(S_X(f)=10^{-3}\) V²/Hz (\(\lvert f\rvert\le500\) Hz), 밖에서 0. 100 Hz와 200 Hz 사이 성분의 전력은?</p><div class="opts">
+        <button class="opt">0.1 V²</button>
+        <button class="opt" data-correct>0.2 V²</button>
+        <button class="opt">0.4 V²</button>
+        <button class="opt">1 V²</button>
+      </div><div class="quiz-exp">양쪽 PSD이므로 \(2\times10^{-3}\times100=0.2\) V². 음의 주파수 쪽을 빠뜨리면 0.1이 된다. 전체 전력은 1 V²이다.</div></div>
+
+      <div class="quiz-q"><p>Q5. 표본 수를 1,000개에서 100,000개로 늘려 주기도표를 다시 그렸다. 옳은 것은?</p><div class="opts">
+        <button class="opt">각 점의 표준편차가 1/10로 준다</button>
+        <button class="opt">각 점의 표준편차가 1/100로 준다</button>
+        <button class="opt" data-correct>주파수 점이 100배 촘촘해지고 각 점의 상대 표준편차는 약 1 그대로다</button>
+        <button class="opt">평균이 참값에서 멀어진다</button>
+      </div><div class="quiz-exp">새 데이터는 새 주파수를 재는 데 쓰인다. 각 점은 여전히 지수분포를 따르고 표준편차가 평균과 같다. 줄이려면 구간 평균(웰치)이나 이웃 주파수 평균이 필요하다.</div></div>
+
+      <div class="quiz-q"><p>Q6. 60초 기록을 웰치 방법으로 분석한다. 구간 길이를 1초에서 4초로 늘리면?</p><div class="opts">
+        <button class="opt">분해능과 분산이 모두 좋아진다</button>
+        <button class="opt" data-correct>분해능은 약 4배 좋아지고 표준편차는 약 2배 커진다</button>
+        <button class="opt">분해능은 약 2배 좋아지고 표준편차는 약 4배 커진다</button>
+        <button class="opt">분해능은 그대로이고 표준편차만 커진다</button>
+      </div><div class="quiz-exp">분해능은 \(1/T_{\text{구간}}\)에 비례하므로 4배, 구간 수는 약 1/4이 되어 표준편차 \(1/\sqrt K\)는 2배가 된다.</div></div>
+
+      <div class="quiz-q"><p>Q7. 규격서의 잡음 밀도가 10 nV/√Hz이다. 양쪽 PSD \(S(f)\)는?</p><div class="opts">
+        <button class="opt">\(10^{-8}\) V²/Hz</button>
+        <button class="opt">\(10^{-16}\) V²/Hz</button>
+        <button class="opt" data-correct>\(5\times10^{-17}\) V²/Hz</button>
+        <button class="opt">\(2\times10^{-16}\) V²/Hz</button>
+      </div><div class="quiz-exp">nV/√Hz는 한쪽 PSD의 제곱근이다. 제곱하면 \(10^{-16}\) V²/Hz(한쪽), 양쪽은 그 절반이다.</div></div>
+
+      <div class="quiz-q"><p>Q8. ±5 kHz까지 평평하고 밀도가 \(S_0\)인 잡음을 필터 없이 \(f_s=1\) kHz로 표본화했다. 이산 신호의 Hz당 PSD는?</p><div class="opts">
+        <button class="opt">\(S_0\) 그대로</button>
+        <button class="opt" data-correct>\(10S_0\)</button>
+        <button class="opt">\(5S_0\)</button>
+        <button class="opt">\(S_0/10\)</button>
+      </div><div class="quiz-exp">폭 10 kHz가 폭 1 kHz 안에 포개지므로 10겹이다. 전력 \(10^4S_0\)이 그대로 \([-500,500]\) Hz에 들어간다.</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================================================================ 이 장의 도우미 */
+const PS = {
+  FS: 1000,
+  num(v, d = 3) { if (!isFinite(v)) return "—"; const s = v.toFixed(d); return (Number(s) === 0 ? (0).toFixed(d) : s).replace("-", "−"); },
+  /** 유효 숫자 표기. 작은 수는 a.b×10⁻ⁿ */
+  sci(v, d = 2) { if (v === 0) return "0"; const e = Math.floor(Math.log10(Math.abs(v))); if (e >= -2 && e < 4) return v.toFixed(Math.max(0, d - e)).replace("-", "−"); return `${(v / Math.pow(10, e)).toFixed(d)}×10<sup>${String(e).replace("-", "−")}</sup>`; },
+  db: (v) => 10 * Math.log10(Math.max(v, 1e-30)),
+  box: (w, h, xl) => ({ x: 48, y: 8, w: w - 48 - 20, h: h - 8 - (xl ? 44 : 22) }),
+  /** 캔버스 하나에 MB.chart 하나. make(w)가 차트 옵션을 돌려주고 마지막 축 정보는 st.map에 남는다 */
+  chart(id, make, o = {}) {
+    const st = { map: null, o: null };
+    st.cv = MB.canvas("#" + id, (ctx, w, h) => { const op = make(w); st.o = op; st.map = MB.chart(ctx, PS.box(w, h, op.xLabel), op); if (op.after) op.after(ctx, st.map, w); }, { aspect: 0.36, minHeight: 150, maxHeight: 220, ...o });
+    st.redraw = () => st.cv.redraw();
+    return st;
+  },
+  /** 차트를 가로로 끌기: fn(x값, "down"|"move") */
+  dragX(st, fn) {
+    const c = st.cv.canvas; let on = false;
+    const val = (e) => { const r = c.getBoundingClientRect(), b = st.map.box, x = st.o.x; return x[0] + MB.clamp((e.clientX - r.left - b.x) / b.w, 0, 1) * (x[1] - x[0]); };
+    c.addEventListener("pointerdown", (e) => { on = true; c.setPointerCapture(e.pointerId); fn(val(e), "down"); });
+    c.addEventListener("pointermove", (e) => { if (on) fn(val(e), "move"); });
+    ["pointerup", "pointercancel"].forEach((t) => c.addEventListener(t, () => { on = false; }));
+  },
+  /* ---- 이 장의 공진 잡음: 150 Hz 공진(전력 0.9) + 백색(0.1), 총 1 V² */
+  R: 0.95, TH: 2 * Math.PI * 0.15, SW2: 0.109418, FLOOR: 0.1,
+  get A() { return [1, -2 * PS.R * Math.cos(PS.TH), PS.R * PS.R]; },
+  gen(r, n, burn = 200) { const w = r.white(n + burn, Math.sqrt(PS.SW2)), y = RP.filter([1], PS.A, w), x = new Float64Array(n), s = Math.sqrt(PS.FLOOR); for (let i = 0; i < n; i++) x[i] = y[i + burn] + r.n(0, s); return x; },
+  S: (f) => (PS.SW2 * RP.gain2([1], PS.A, f / PS.FS) + PS.FLOOR) / PS.FS,
+  curve(fn, a, b, n = 400) { const o = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; o.push([x, fn(x)]); } return o; },
+  integ(fn, a, b, n = 800) { if (b <= a) return 0; const h = (b - a) / n; let s = fn(a) + fn(b); for (let i = 1; i < n; i++) s += fn(a + i * h) * (i % 2 ? 4 : 2); return (s * h) / 3; },
+  /** 주파수 대역 [f1, f2]만 남긴다(벽돌 필터) → {y, P}. X는 {re, im} */
+  band(X, f1, f2, fs) { const n = X.re.length, re = new Float64Array(n), im = new Float64Array(n); let P = 0, c = 0; for (let k = 0; k <= n / 2; k++) { const f = (k * fs) / n; if (f < f1 || f > f2) continue; const m = k === 0 || k === n / 2 ? 1 : 2; c += m; re[k] = X.re[k]; im[k] = X.im[k]; if (m === 2) { re[n - k] = X.re[n - k]; im[n - k] = X.im[n - k]; } P += (m * (X.re[k] ** 2 + X.im[k] ** 2)) / (n * n); } RP.fft(re, im, true); return { y: re, P, width: (c * fs) / n }; },
+  dft(x) { const re = Float64Array.from(x), im = new Float64Array(x.length); RP.fft(re, im); return { re, im }; },
+};
+
+/* ================================================================ 1. 복소평면의 구름 */
+(function () {
+  const M = 200, fs = PS.FS; let seed = 11, N = 512, f0 = 150, D = null;
+  const build = () => {
+    const r = RP.rng(seed), m = N / 2 + 1, re = [], im = [], avg = new Float64Array(m); let x0 = null;
+    for (let i = 0; i < M; i++) { const x = PS.gen(r, N), X = PS.dft(x), s = 1 / Math.sqrt(N * fs); if (!i) x0 = x; const a = new Float64Array(m), b = new Float64Array(m); for (let k = 0; k < m; k++) { a[k] = X.re[k] * s; b[k] = X.im[k] * s; avg[k] += (a[k] * a[k] + b[k] * b[k]) / M; } re.push(a); im.push(b); }
+    D = { re, im, avg, x0 };
+  };
+  build();
+  const kOf = () => MB.clamp(Math.round((f0 * N) / fs), 1, N / 2 - 1);
+  const cs = PS.chart("ps-cv-cl-s", () => {
+    const C = MB.palette(), line = (fn) => { const o = []; for (let k = 1; k < N / 2; k++) o.push([(k * fs) / N, fn(k)]); return o; };
+    return { x: [0, 500], y: [0, 0.055], yTicks: [0, 0.01, 0.02, 0.03, 0.04, 0.05], xLabel: "f (Hz)", yFmt: (v) => v.toFixed(2),
+      series: [0, 1, 2].map((i) => ({ data: line((k) => D.re[i][k] ** 2 + D.im[i][k] ** 2), color: C.accent2, width: 0.9 })).concat([{ data: line((k) => D.avg[k]), color: C.accent, width: 2.8 }, { data: PS.curve(PS.S, 0, 500), color: C.text, width: 1.4, dash: [5, 4] }]),
+      vlines: [{ x: (kOf() * fs) / N, color: C.text }] };
+  }, { aspect: 0.36, maxHeight: 210 });
+  const cx = PS.chart("ps-cv-cl-x", () => ({ x: [0, 128], y: [-4, 4], xLabel: "t (ms)", series: [{ data: RP.xy(D.x0.slice(0, 129), 0, 1), color: MB.palette().dim, width: 1.4 }] }), { height: 190 });
+  const cc = MB.canvas("#ps-cv-cl-c", (ctx, w, h) => {
+    const C = MB.palette(), cxp = w / 2, cyp = h / 2, u = (Math.min(w, h) / 2 - 6) / 0.36, k = kOf(), S = PS.S((k * fs) / N);
+    ctx.strokeStyle = C.axis; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, cyp); ctx.lineTo(w, cyp); ctx.moveTo(cxp, 0); ctx.lineTo(cxp, h); ctx.stroke();
+    ctx.fillStyle = C.accent; ctx.globalAlpha = 0.6; let mr = 0, mi = 0, p = 0;
+    for (let i = 0; i < M; i++) { const a = D.re[i][k], b = D.im[i][k]; mr += a / M; mi += b / M; p += (a * a + b * b) / M; ctx.beginPath(); ctx.arc(cxp + a * u, cyp - b * u, 2.4, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.strokeStyle = C.accent2; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cxp, cyp, Math.sqrt(S) * u, 0, 7); ctx.stroke();
+    ctx.fillStyle = C.text; ctx.beginPath(); ctx.arc(cxp + mr * u, cyp - mi * u, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = C.dim; ctx.font = "11px " + MB.color("mono"); ctx.textAlign = "right"; ctx.textBaseline = "bottom"; ctx.fillText("실수부", w - 6, cyp - 3); ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText("허수부", cxp + 5, 3);
+    MB.stat("ps-cl-m", PS.num(Math.hypot(mr, mi), 4)); MB.stat("ps-cl-p", PS.sci(p)); MB.stat("ps-cl-t", PS.sci(S) + " <small>V²/Hz</small>");
+  }, { height: 190 });
+  const all = () => { cs.redraw(); cx.redraw(); cc.redraw(); };
+  const gf = MB.range("ps-cl-f", (v) => v + " Hz", (v) => { f0 = v; cs.redraw(); cc.redraw(); });
+  MB.steps("ps-cl-n", [128, 256, 512, 1024], (v) => (v / fs).toFixed(3) + " s", 512, (v) => { N = v; build(); all(); });
+  PS.dragX(cs, (f) => gf.set(MB.clamp(Math.round(f), 10, 480)));
+  document.getElementById("ps-cl-re").addEventListener("click", () => { seed += 1; build(); all(); });
+})();
+
+/* ================================================================ 2. 필터 하나로 만든 분석기 */
+(function () {
+  const N = 4096, fs = PS.FS, T = N / fs; let seed = 5, fc = 150, B = 20, x = null, X = null, cur = null, trace = [], playing = false;
+  const build = () => { x = PS.gen(RP.rng(seed), N); X = PS.dft(x); trace = []; };
+  const meas = () => { const r = PS.band(X, Math.max(0.1, fc - B / 2), fc + B / 2, fs); cur = { P: r.P, y: r.y, est: r.P / r.width }; const i = trace.findIndex((p) => p[0] === fc); if (i >= 0) trace.splice(i, 1); trace.push([fc, cur.est]); trace.sort((a, b) => a[0] - b[0]); };
+  build(); meas();
+  const cs = PS.chart("ps-cv-an-s", () => {
+    const C = MB.palette();
+    return { x: [0, 500], y: [0, 0.03], xLabel: "f (Hz)", yFmt: (v) => v.toFixed(2), bands: [{ x0: Math.max(0, fc - B / 2), x1: fc + B / 2, color: MB.color("accent-2-soft") }],
+      series: [{ data: PS.curve(PS.S, 0, 500), color: C.text, width: 1.5, dash: [5, 4] }, { data: trace, color: C.accent, width: 1.6 }],
+      points: trace.map((p) => ({ x: p[0], y: p[1], r: 2.6, color: C.accent })).concat([{ x: fc, y: cur.est, r: 6, color: C.accent2 }]), vlines: [{ x: fc, color: C.accent2 }] };
+  }, { aspect: 0.4, maxHeight: 240 });
+  const cx = PS.chart("ps-cv-an-x", () => { const C = MB.palette(); return { x: [0, 0.4], y: [-3.6, 3.6], xLabel: "t (s)", series: [{ data: RP.xy(x.slice(0, 401), 0, 0.001), color: C.faint, width: 1 }, { data: RP.xy(cur.y.slice(0, 401), 0, 0.001), color: C.accent2, width: 2 }] }; }, { aspect: 0.3, maxHeight: 180 });
+  const upd = () => { meas(); cs.redraw(); cx.redraw(); MB.stat("ps-an-p", PS.sci(cur.P) + " <small>V²</small>"); MB.stat("ps-an-m", PS.sci(cur.est)); MB.stat("ps-an-t", PS.sci(PS.S(fc))); MB.stat("ps-an-e", "±" + PS.num(100 / Math.sqrt(B * T), 0) + "%"); };
+  const gf = MB.range("ps-an-f", (v) => v + " Hz", (v) => { fc = v; upd(); });
+  MB.steps("ps-an-b", [2, 5, 10, 20, 50], (v) => v + " Hz", 20, (v) => { B = v; trace = []; upd(); });
+  const btn = document.getElementById("ps-an-play"); let pos = 0;
+  const setPlay = (v) => { playing = v; btn.textContent = v ? "■ 멈춤" : "▶ 쓸기"; };
+  btn.addEventListener("click", () => { if (playing) return setPlay(false); trace = []; pos = 10; setPlay(true); loop.start(); });
+  const loop = MB.loop(document.getElementById("sim-ps-analyzer"), () => { if (!playing) return; gf.set(Math.round(pos)); pos += Math.max(2, B / 4); if (pos > 480) setPlay(false); });
+  PS.dragX(cs, (f) => { setPlay(false); gf.set(MB.clamp(Math.round(f), 10, 480)); });
+  document.getElementById("ps-an-clr").addEventListener("click", () => { setPlay(false); trace = []; upd(); });
+  document.getElementById("ps-an-re").addEventListener("click", () => { seed++; build(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 3. R(τ) ↔ S(f) */
+(function () {
+  let kind = "exp", t0 = 0.3, T = 3; const F1 = 3;
+  const lor = (f) => (2 * t0) / (1 + (2 * Math.PI * f * t0) ** 2);
+  const K = {
+    exp: { R: (t) => Math.exp(-Math.abs(t) / t0), S: lor },
+    tri: { R: (t) => Math.max(0, 1 - Math.abs(t) / t0), S: (f) => t0 * RP.sinc(f * t0) ** 2 },
+    gau: { R: (t) => Math.exp(-((t / t0) ** 2)), S: (f) => Math.sqrt(Math.PI) * t0 * Math.exp(-((Math.PI * f * t0) ** 2)) },
+    bl: { R: (t) => RP.sinc(t / t0), S: (f) => (Math.abs(f) <= 0.5 / t0 ? t0 : 0) },
+    osc: { R: (t) => Math.exp(-Math.abs(t) / t0) * Math.cos(2 * Math.PI * F1 * t), S: (f) => 0.5 * (lor(f - F1) + lor(f + F1)) },
+  };
+  /** 증명의 식: ∫(1 − |τ|/T)R(τ)cos(2πfτ)dτ */
+  const ST = (f, tab) => { let s = tab[0]; const n = tab.length - 1, h = T / n, c = 2 * Math.PI * f * h, cc = 2 * Math.cos(c); let a = 1, b = Math.cos(c); for (let i = 1; i <= n; i++) { s += tab[i] * b * (i === n ? 1 : i % 2 ? 4 : 2); const d = cc * b - a; a = b; b = d; } return (2 * s * h) / 3; };
+  const cr = PS.chart("ps-cv-pr-r", () => {
+    const C = MB.palette(), R = K[kind].R;
+    return { x: [-2, 2], y: [kind === "osc" || kind === "bl" ? -1.05 : -0.15, 1.1], xLabel: "τ (s)",
+      series: [{ data: PS.curve(R, -2, 2, 800), color: C.accent, width: 2.6 }, { data: PS.curve((t) => (Math.abs(t) < T ? (1 - Math.abs(t) / T) * R(t) : 0), -2, 2, 800), color: C.accent2, width: 1.8, dash: [6, 4] }],
+      hlines: [{ y: 0, color: C.axis, dash: [] }], vlines: [{ x: t0, color: C.dim }], points: [{ x: t0, y: R(t0), r: 7, color: C.accent, label: "τ₀" }] };
+  }, { aspect: 0.32, maxHeight: 195 });
+  const cs = PS.chart("ps-cv-pr-s", () => {
+    const C = MB.palette(), k = K[kind], n = Math.max(200, Math.round(T * 80)) & ~1, tab = new Float64Array(n + 1);
+    for (let i = 0; i <= n; i++) { const t = (T * i) / n; tab[i] = (1 - i / n) * k.R(t); }
+    const A = PS.curve(k.S, -6, 6, 480), B = PS.curve((f) => ST(f, tab), -6, 6, 300), top = Math.max(...A.map((p) => p[1]), ...B.map((p) => p[1]));
+    return { x: [-6, 6], y: [-0.06 * top, top * 1.12], xLabel: "f (Hz)", series: [{ data: A, color: C.accent, width: 2.6 }, { data: B, color: C.accent2, width: 1.8, dash: [6, 4] }], hlines: [{ y: 0, color: C.axis, dash: [] }] };
+  }, { aspect: 0.32, maxHeight: 195 });
+  const upd = () => {
+    cr.redraw(); cs.redraw(); const S = K[kind].S, c = kind === "osc" ? F1 : 0, p = S(c); let f = c; while (S(f) > p / 2 && f < c + 12) f += 0.0005; const hw = f - c;
+    MB.stat("ps-pr-s0", PS.num(S(0), 3) + " <small>V²/Hz</small>"); MB.stat("ps-pr-bw", (kind === "osc" ? "3 ± " : "") + PS.num(hw, 2) + " <small>Hz</small>"); MB.stat("ps-pr-pr", PS.num(hw * t0, 3)); MB.stat("ps-pr-pw", PS.num(100 * PS.integ(S, -6, 6, 6000), 1) + "%");
+  };
+  const g = MB.range("ps-pr-t0", (v) => v.toFixed(2) + " s", (v) => { t0 = v; upd(); });
+  MB.steps("ps-pr-T", [0.5, 1, 2, 3, 5, 10, 20, 50], (v) => v + " s", 3, (v) => { T = v; upd(); });
+  document.getElementById("ps-pr-k").addEventListener("change", (e) => { kind = e.target.value; upd(); });
+  PS.dragX(cr, (v) => g.set(MB.clamp(Math.abs(v), 0.06, 1)));
+  upd();
+})();
+
+/* ================================================================ 4. 대역 전력 */
+(function () {
+  const N = 16384, fs = PS.FS, FT = (983 * fs) / N; let seed = 21, f1 = 100, f2 = 200, A = 0.8, base = null, ph = 0, X = null, x = null, cur = null;
+  const draw = () => { const r = RP.rng(seed); base = PS.gen(r, N); ph = r.u() * 2 * Math.PI; };
+  const mix = () => { x = base.map((v, i) => v + A * Math.cos((2 * Math.PI * FT * i) / fs + ph)); X = PS.dft(x); };
+  draw(); mix(); cur = PS.band(X, f1, f2, fs);
+  const cs = PS.chart("ps-cv-bd-s", () => {
+    const C = MB.palette(), S = PS.curve(PS.S, 0, 500, 500), hit = f1 <= FT && FT <= f2;
+    return { x: [0, 500], y: [0, 0.021], xLabel: "f (Hz)", yFmt: (v) => v.toFixed(3), bands: [{ x0: f1, x1: f2, color: MB.color("accent-soft") }],
+      series: [{ data: PS.curve(PS.S, f1, f2, 200), color: C.accent, width: 1, fill: C.accent }, { data: S, color: C.text, width: 1.6 }], vlines: [{ x: f1, color: C.accent, dash: [] }, { x: f2, color: C.accent, dash: [] }],
+      after(ctx, m) { const px = m.X(FT), y0 = m.Y(0), y1 = m.Y(0.0165 * Math.min(1, 0.25 + (0.75 * A * A) / 2.25)); if (A <= 0) return; ctx.strokeStyle = ctx.fillStyle = C.accent2; ctx.lineWidth = hit ? 4 : 2.4; ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y1 + 8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(px, y1); ctx.lineTo(px - 6, y1 + 11); ctx.lineTo(px + 6, y1 + 11); ctx.fill(); ctx.font = "12px " + MB.color("font"); ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText(`넓이 ${PS.num((A * A) / 4, 2)}`, px, y1 - 3); } };
+  }, { aspect: 0.38, maxHeight: 230 });
+  const cx = PS.chart("ps-cv-bd-x", () => { const C = MB.palette(); return { x: [0, 0.4], y: [-4.5, 4.5], xLabel: "t (s)", series: [{ data: RP.xy(x.slice(0, 401), 0, 0.001), color: C.faint, width: 1 }, { data: RP.xy(cur.y.slice(0, 401), 0, 0.001), color: C.accent, width: 2 }] }; }, { aspect: 0.3, maxHeight: 180 });
+  const upd = () => {
+    cur = PS.band(X, f1, f2, fs); cs.redraw(); cx.redraw();
+    const th = 2 * PS.integ(PS.S, f1, f2) + (f1 <= FT && FT <= f2 ? (A * A) / 2 : 0), all = 1 + (A * A) / 2; let ms = 0; for (let i = 0; i < N; i++) ms += cur.y[i] ** 2 / N;
+    MB.stat("ps-bd-t", PS.num(th, 3) + " <small>V²</small>"); MB.stat("ps-bd-m", PS.num(ms, 3) + " <small>V²</small>"); MB.stat("ps-bd-all", PS.num(all, 3) + " <small>V²</small>"); MB.stat("ps-bd-r", PS.num((100 * th) / all, 1) + "%");
+  };
+  const ga = MB.range("ps-bd-a", (v) => v + " Hz", (v) => { f1 = v; if (f2 < f1 + 10) gb.set(f1 + 10, false), (f2 = f1 + 10); upd(); });
+  const gb = MB.range("ps-bd-b", (v) => v + " Hz", (v) => { f2 = v; if (f1 > f2 - 10) ga.set(f2 - 10, false), (f1 = f2 - 10); upd(); });
+  MB.range("ps-bd-A", (v) => v.toFixed(1) + " V", (v) => { A = v; mix(); upd(); });
+  let mode = "", off = 0;
+  PS.dragX(cs, (f, p) => {
+    if (p === "down") { const d1 = Math.abs(f - f1), d2 = Math.abs(f - f2); mode = Math.min(d1, d2) < 15 || f < f1 || f > f2 ? (d1 < d2 ? "a" : "b") : "m"; off = f - f1; }
+    const q = (v) => 2 * Math.round(v / 2);
+    if (mode === "a") ga.set(MB.clamp(q(f), 0, f2 - 10)); else if (mode === "b") gb.set(MB.clamp(q(f), f1 + 10, 500)); else { const w = f2 - f1, a = MB.clamp(q(f - off), 0, 500 - w); f1 = a; f2 = a + w; ga.set(a, false); gb.set(a + w, false); upd(); }
+  });
+  document.getElementById("ps-bd-re").addEventListener("click", () => { seed++; draw(); mix(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 5. 접힘 */
+(function () {
+  const a = 2 * Math.PI * 100, N = 16384; let fs = 500, ft = 430, lpf = false, W = null, pw = 1;
+  const S = (f) => (2 * a) / (a * a + (2 * Math.PI * f) ** 2);
+  const fold = (f) => { const p = Math.exp(-a / fs); return (1 - p * p) / (1 + p * p - 2 * p * Math.cos((2 * Math.PI * f) / fs)) / fs; };
+  const alias = (f) => { const r = MB.mod(f, fs); return r > fs / 2 ? fs - r : r; };
+  const build = () => {
+    let x; const r = RP.rng(77);
+    if (!lpf) x = RP.ar1(r, N, Math.exp(-a / fs), 1);
+    else { const n = N * 4, M = 16, X = PS.dft(RP.ar1(r, n, Math.exp(-a / (M * fs)), 1)), y = PS.band(X, 0, fs / 2, M * fs).y; x = new Float64Array(n / M); for (let i = 0; i < x.length; i++) x[i] = y[i * M]; }
+    W = RP.welch(x, fs, { nper: 128, win: "hann", overlap: 0.5 }); pw = RP.variance(x);
+  };
+  build();
+  const cs = PS.chart("ps-cv-al-s", () => {
+    const C = MB.palette(), d = (fn, A, B, n) => PS.curve((f) => PS.db(fn(f)), A, B, n), h = fs / 2, ser = [{ data: d(S, 0, 1000), color: C.text, width: 1.5, dash: [5, 4] }];
+    if (!lpf) for (let m = 1; m <= 3; m++) [m, -m].forEach((q) => ser.push({ data: d((f) => S(f - q * fs), 0, h, 120), color: C.faint, width: 1.2 }));
+    ser.push({ data: d(lpf ? S : fold, 0, h, 200), color: C.accent, width: 3 });
+    const pts = []; for (let k = 1; k < W.f.length - 1; k++) pts.push({ x: W.f[k], y: PS.db(W.S[k]), r: 2.2, color: C.accent2 });
+    const fa = alias(ft), gone = lpf && ft > h;
+    return { x: [0, 1000], y: [-50, -18], xLabel: "f (Hz)", bands: [{ x0: 0, x1: h, color: MB.color("accent-soft") }], series: ser, points: pts, vlines: [{ x: h, color: C.accent, dash: [], label: "" }],
+      after(ctx, m) {
+        const y = m.box.y + 14, x1 = m.X(ft), x2 = m.X(fa); ctx.fillStyle = ctx.strokeStyle = C.bad; ctx.font = "12px " + MB.color("font"); ctx.lineWidth = 2; ctx.textBaseline = "middle";
+        ctx.beginPath(); ctx.arc(x1, y, 5, 0, 7); ctx.stroke(); if (gone) { ctx.textAlign = "left"; ctx.fillText("필터가 막음", x1 + 9, y); return; }
+        ctx.beginPath(); ctx.arc(x2, y, 5, 0, 7); ctx.fill(); if (Math.abs(x1 - x2) > 14) { ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x1 - 7, y); ctx.lineTo(x2 + 7, y); ctx.stroke(); ctx.setLineDash([]); }
+        ctx.textAlign = x1 > m.box.x + m.box.w - 130 ? "right" : "left"; ctx.fillText(`${ft} → ${Math.round(fa)} Hz`, x1 + (ctx.textAlign === "right" ? 0 : 10), y + (ctx.textAlign === "right" ? 16 : 0));
+      } };
+  }, { aspect: 0.52, minHeight: 230, maxHeight: 330 });
+  const upd = () => { cs.redraw(); const out = 1 - (2 / Math.PI) * Math.atan(fs / 200); MB.stat("ps-al-out", PS.num(100 * out, 1) + "%"); MB.stat("ps-al-pw", `${PS.num(pw, 3)} <small>(이론 ${PS.num(lpf ? 1 - out : 1, 3)})</small>`); MB.stat("ps-al-t", lpf && ft > fs / 2 ? "없음 (필터가 제거)" : PS.num(alias(ft), 0) + " Hz" + (ft <= fs / 2 ? " <small>(제자리)</small>" : "")); };
+  MB.range("ps-al-fs", (v) => v + " Hz", (v) => { fs = v; build(); upd(); });
+  MB.range("ps-al-ft", (v) => v + " Hz", (v) => { ft = v; upd(); });
+  MB.check("ps-al-lpf", (v) => { lpf = v; build(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 6. 주기도표 */
+(function () {
+  const fs = PS.FS; let seed = 3, N = 1024, P = null, rat = [];
+  const build = () => { P = RP.periodogram(PS.gen(RP.rng(seed), N), fs); rat = []; for (let k = 1; k < N / 2; k++) rat.push(P.S[k] / PS.S(P.f[k])); };
+  build();
+  const cs = PS.chart("ps-cv-pg-s", () => { const C = MB.palette(); return { x: [0, 500], y: [-65, -5], xLabel: "f (Hz)", series: [{ data: RP.xy(Array.from(P.S.slice(1, N / 2), PS.db), fs / N, fs / N), color: C.accent, width: N > 3000 ? 0.7 : 1.3 }, { data: PS.curve((f) => PS.db(PS.S(f)), 0, 500), color: C.accent2, width: 2.8 }] }; }, { aspect: 0.4, maxHeight: 240 });
+  const ch = PS.chart("ps-cv-pg-h", () => {
+    const C = MB.palette(), bins = N <= 256 ? 12 : 24, d = RP.density(rat, bins, 0, 6), w = 6 / bins;
+    return { x: [0, 6], y: [0, 1.3], xLabel: "Ŝ/S", series: [{ data: PS.curve((v) => Math.exp(-v), 0, 6), color: C.accent2, width: 2.4 }],
+      after(ctx, m) { ctx.fillStyle = C.accent; ctx.globalAlpha = 0.4; d.forEach(([c, v]) => { const x = m.X(c - w / 2), y = m.Y(Math.min(v, 1.3)); ctx.fillRect(x + 0.5, y, m.X(c + w / 2) - x - 1, m.Y(0) - y); }); ctx.globalAlpha = 1; } };
+  }, { aspect: 0.28, maxHeight: 170 });
+  const upd = () => { cs.redraw(); ch.redraw(); const L = rat.map(PS.db); MB.stat("ps-pg-m", PS.num(RP.mean(rat), 3)); MB.stat("ps-pg-s", PS.num(Math.sqrt(RP.variance(rat)), 3)); MB.stat("ps-pg-d", PS.num(Math.sqrt(RP.variance(L)), 2) + " <small>dB</small>"); MB.stat("ps-pg-f", PS.num(fs / N, 3) + " <small>Hz</small>"); };
+  MB.steps("ps-pg-n", [128, 256, 512, 1024, 2048, 4096, 8192, 16384], (v) => v.toLocaleString("en-US"), 1024, (v) => { N = v; build(); upd(); });
+  document.getElementById("ps-pg-re").addEventListener("click", () => { seed++; build(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 7. 웰치 */
+(function () {
+  const fs = PS.FS, N = 8192, LS = [32, 64, 128, 256, 512, 1024, 2048, 4096, 8192], r0 = 0.985, FL = 0.05, V = 0.02;
+  const AR = [120, 160].map((f) => [1, -2 * r0 * Math.cos((2 * Math.PI * f) / fs), r0 * r0]);
+  const S = (f) => (V * (RP.gain2([1], AR[0], f / fs) + RP.gain2([1], AR[1], f / fs)) + FL) / fs;
+  let seed = 9, L = 256, win = "hann", ov = 0.5, x = null, U = [];
+  const gen = () => { const r = RP.rng(seed), b = 600, y = [0, 1].map((i) => RP.filter([1], AR[i], r.white(N + b, Math.sqrt(V)))); x = new Float64Array(N); for (let i = 0; i < N; i++) x[i] = y[0][i + b] + y[1][i + b] + r.n(0, Math.sqrt(FL)); };
+  const est = (l) => RP.welch(x, fs, { nper: l, win, overlap: ov });
+  const interp = (W, f) => { const k = (f / fs) * (W.f.length - 1) * 2, i = Math.floor(k), t = k - i; return W.S[i] * (1 - t) + W.S[Math.min(i + 1, W.S.length - 1)] * t; };
+  const err = (W) => { let s = 0, n = 0; for (let f = 40; f <= 480; f += 1) { const d = PS.db(interp(W, f)) - PS.db(S(f)); s += d * d; n++; } return Math.sqrt(s / n); };
+  const sweep = () => { U = LS.map((l) => [l, err(est(l))]); };
+  gen(); sweep();
+  let W = est(L);
+  const theory = () => { const w = RP.window(win, L), hop = Math.round(L * (1 - ov)), K = W.segments; let U0 = 0, s = 1; w.forEach((v) => (U0 += v * v)); for (let j = 1; j * hop < L && j < K; j++) { let c = 0; for (let i = 0; i + j * hop < L; i++) c += w[i] * w[i + j * hop]; s += 2 * (1 - j / K) * (c / U0) ** 2; } return Math.sqrt(s / K); };
+  const cs = PS.chart("ps-cv-we-s", () => { const C = MB.palette(); return { x: [0, 500], y: [-60, -8], xLabel: "f (Hz)", series: [{ data: PS.curve((f) => PS.db(S(f)), 0, 500, 600), color: C.accent2, width: 2.4 }, { data: RP.xy(Array.from(W.S.slice(1, -1), PS.db), W.f[1], W.f[1]), color: C.accent, width: L > 1000 ? 1 : 2 }] }; }, { aspect: 0.4, maxHeight: 235 });
+  const cu = PS.chart("ps-cv-we-u", () => { const C = MB.palette(), i = LS.indexOf(L); return { x: [5, 13], y: [0, 9], xTicks: [5, 6, 7, 8, 9, 10, 11, 12, 13], xFmt: (v) => String(Math.pow(2, v)), xLabel: "L (표본 수)", series: [{ data: U.map((p) => [Math.log2(p[0]), p[1]]), color: C.dim, width: 2 }], points: U.map((p, k) => ({ x: Math.log2(p[0]), y: p[1], r: k === i ? 7 : 3, color: k === i ? C.accent : C.dim })) }; }, { aspect: 0.26, minHeight: 140, maxHeight: 160 });
+  const upd = () => {
+    W = est(L); cs.redraw(); cu.redraw(); const w = RP.window(win, L); let a = 0, b = 0; w.forEach((v) => { a += v; b += v * v; }); const q = []; W.f.forEach((f, k) => { if (f >= 280 && f <= 480) q.push(W.S[k] / S(f)); });
+    MB.stat("ps-we-k", String(W.segments)); MB.stat("ps-we-df", PS.num(((b / a / a) * fs), b / a / a * fs < 1 ? 2 : 1) + " <small>Hz</small>"); MB.stat("ps-we-sd", `${PS.num(100 * theory(), 0)}% / ${q.length > 5 ? PS.num(100 * Math.sqrt(RP.variance(q)), 0) + "%" : "—"}`);
+    const pk = (fn) => Math.min(PS.db(fn(120)), PS.db(fn(160))) - PS.db(fn(140)); MB.stat("ps-we-dip", `${PS.num(pk(S), 1)} / ${PS.num(pk((f) => interp(W, f)), 1)} <small>dB</small>`);
+  };
+  MB.steps("ps-we-l", LS, (v) => v + "개", 256, (v) => { L = v; upd(); });
+  MB.seg("ps-we-w", (v) => { win = v; sweep(); upd(); });
+  MB.seg("ps-we-o", (v) => { ov = Number(v); sweep(); upd(); });
+  document.getElementById("ps-we-re").addEventListener("click", () => { seed++; gen(); sweep(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 8. 창과 누설 */
+(function () {
+  const N = 256, fs = 1024, Z = 8192; let win = "rect", f1 = 102, d = 50, lv = -45, A = null, B = null;
+  const spec = (amps) => { const w = RP.window(win, N), re = new Float64Array(Z), im = new Float64Array(Z); let s = 0; for (let i = 0; i < N; i++) { s += w[i]; re[i] = w[i] * (amps[0] * Math.cos((2 * Math.PI * f1 * i) / fs) + amps[1] * Math.cos((2 * Math.PI * (f1 + d) * i) / fs + 1.2)); } RP.fft(re, im); const o = new Float64Array(Z / 2); for (let k = 0; k < o.length; k++) o[k] = 10 * Math.log10((4 * (re[k] ** 2 + im[k] ** 2)) / (s * s) + 1e-14); return o; };
+  const build = () => { A = spec([1, Math.pow(10, lv / 20)]); B = spec([1, 0]); };
+  build();
+  const df = fs / Z, at = (f) => Math.round(f / df);
+  const cv = PS.chart("ps-cv-lk", () => {
+    const C = MB.palette(), pts = []; for (let k = 0; k * 4 <= 260; k++) pts.push({ x: k * 4, y: Math.max(-99, A[at(k * 4)]), r: 2.6, color: C.text });
+    return { x: [20, 260], y: [-100, 6], xLabel: "f (Hz)", yTicks: [-100, -80, -60, -40, -20, 0], series: [{ data: RP.xy(A.slice(at(20), at(260)), 20, df, 4000), color: C.accent, width: 1.8 }], points: pts.concat([{ x: f1 + d, y: lv, r: 6, color: C.accent2 }]), vlines: [{ x: f1 + d, color: C.accent2 }] };
+  }, { aspect: 0.5, minHeight: 230, maxHeight: 320 });
+  const upd = () => {
+    build(); cv.redraw(); const f2 = f1 + d; let leak = -200, top = -200, tk = 0; for (let k = at(f2 - 4); k <= at(f2 + 4); k++) leak = Math.max(leak, B[k]); for (let k = at(f2 - 2); k <= at(f2 + 2); k++) if (A[k] > top) { top = A[k]; tk = k; }
+    let lo = 200; for (let k = at(f1); k <= tk; k++) lo = Math.min(lo, A[k]);
+    const peak = A[tk] > A[tk - 1] && A[tk] >= A[tk + 1], ok = peak && top - lo > 1 && lv > leak - 1 - (d < 9 ? 200 : 0);
+    document.getElementById("ps-lk-msg").innerHTML = `약한 음 자리까지 새어 온 센 음의 누설은 <b>${PS.num(leak, 1)} dB</b>, 약한 음은 <b>${PS.num(lv, 0)} dB</b>. ` + (ok ? '<b style="color:var(--ok)">약한 음이 따로 솟아 보입니다.</b>' : d < 14 && lv > -25 ? '<b style="color:var(--bad)">두 봉우리가 한 주엽으로 붙어 가르기 어렵습니다.</b>' : '<b style="color:var(--bad)">누설에 묻혀 구별할 수 없습니다.</b>');
+  };
+  MB.seg("ps-lk-w", (v) => { win = v; upd(); });
+  MB.range("ps-lk-f", (v) => v.toFixed(2) + " Hz", (v) => { f1 = v; upd(); });
+  MB.range("ps-lk-d", (v) => v + " Hz", (v) => { d = v; upd(); });
+  MB.range("ps-lk-a", (v) => String(v).replace("-", "−") + " dB", (v) => { lv = v; upd(); });
+  upd();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>랜덤 신호의 LTI 시스템 통과: 출력 자기상관·PSD·잡음 등가 대역폭 · RandomBook</title>
+<meta name="description" content="필터를 지난 랜덤 신호의 평균, 자기상관, 전력스펙트럼밀도를 구하는 법. 컨볼루션 두 번과 |H(f)|²의 유도, 백색잡음과 RC 필터, 잡음 등가 대역폭, 최적 대역폭, 교차 스펙트럼 시스템 식별, 색 입히기와 백색화까지.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .lr-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); line-height: 1.7; min-height: 1.7em; }
+  .lr-msg b { color: var(--text); }
+  .lr-stack { display: grid; gap: 1px; background: var(--border); }
+  .lr-stack > div { position: relative; background: var(--canvas-bg); min-width: 0; }
+  .lr-stack > div > .cap { position: absolute; left: 10px; top: 6px; font: 600 11.5px var(--mono); color: var(--text-dim); pointer-events: none; background: color-mix(in srgb, var(--canvas-bg) 78%, transparent); padding: 1px 6px; border-radius: 5px; max-width: calc(100% - 20px); }
+  .lr-steps { margin: 8px 0 0; padding-left: 1.3em; }
+  .lr-steps li { margin: 6px 0; }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="lti-response">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 08</div>
+    <h1 data-no-glossary>랜덤 신호의 LTI 통과</h1>
+    <p class="definition"><dfn>랜덤 신호의 LTI 통과</dfn><span class="en">(filtering of random processes)</span>란 광의 정상인 랜덤 신호를 선형 시불변 시스템에 넣었을 때 출력의 평균, 자기상관, 전력스펙트럼밀도를 입력의 통계와 시스템의 응답으로 구하는 일입니다. 출력의 전력스펙트럼밀도는 입력의 전력스펙트럼밀도에 주파수 응답 크기의 제곱을 곱한 것입니다.</p>
+    <p class="lead"><a href="lti.html">7장</a>에서는 입력 파형을 알면 컨볼루션으로 출력 파형을 계산했습니다. 잡음은 파형을 미리 알 수 없으니 그 방법이 통하지 않습니다. 그런데 수신기를 설계하는 사람이 알고 싶은 것은 내일 오후 3시의 잡음 전압이 아니라 <b>잡음이 얼마나 큰가</b>, <b>어느 주파수에 몰려 있는가</b>입니다. 이런 통계는 필터를 예측 가능한 방식으로 지나갑니다. 이 장의 결론은 한 줄, \(S_Y(f) = \lvert H(f)\rvert^2 S_X(f)\)입니다. 이 식이 어디서 나오는지 한 걸음씩 확인하고, 잡음 전력 계산, 대역폭 고르기, 모르는 시스템 알아내기에 써 봅니다.</p>
+    <ul class="objectives">
+      <li>파형 대신 통계를 통과시킨다는 말의 뜻을 설명하고, 출력 평균 \(m_Y = m_X H(0)\)을 구한다.</li>
+      <li>출력 자기상관을 두 번의 컨볼루션 \(R_X \to R_{YX} \to R_Y\)로 유도하고, 왜 두 번인지 설명한다.</li>
+      <li>\(S_Y = \lvert H\rvert^2S_X\)를 유도하고 출력 전력을 시간·주파수 두 방법으로 계산한다.</li>
+      <li>백색잡음이 RC 필터를 지난 뒤의 PSD, 자기상관, 전력 \(N_0/(4RC)\)를 구한다.</li>
+      <li>잡음 등가 대역폭을 정의대로 구하고, 신호 왜곡과 잡음의 균형에서 최적 대역폭을 정한다.</li>
+      <li>교차 스펙트럼으로 모르는 시스템을 추정하고, 백색잡음에서 원하는 PSD를 만들거나 거꾸로 백색으로 되돌린다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>라디오 수신기의 감도</b></div>
+      <div class="o-body"><p>안테나에 들어오는 방송 신호는 아주 약하고, 저항과 트랜지스터는 온도만 있으면 스스로 잡음을 냅니다. 수신기에는 증폭기와 필터가 줄줄이 이어져 있습니다. 마지막 단자에 나오는 잡음이 신호보다 작을지 큰지를, 부품을 사서 조립하기 전에 알아야 합니다.</p>
+        <p>잡음 파형을 예측해서 회로에 넣어 볼 수는 없습니다. 대신 각 부품이 내는 잡음의 PSD를 적고, 출력까지 가는 길의 \(\lvert H(f)\rvert^2\)를 곱하고, 주파수로 적분합니다. 그 결과가 출력 잡음의 전력입니다. 휴대전화 수신기, 이미지 센서의 읽기 회로, 지진계의 증폭기까지 잡음 계산은 모두 이 순서를 따릅니다.</p>
+        <div class="o-chain"><span>파형을 모르는 잡음</span><i>→</i><span>입력 PSD</span><i>→</i><span class="tool">× |H(f)|²</span><i>→</i><span>적분하면 출력 전력</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== idea -->
+  <section id="idea">
+    <h2>파형이 아니라 통계를 통과시킨다</h2>
+    <div class="problem"><strong>내일의 잡음은 모른다</strong>
+      <p>차단 주파수 30 Hz인 저역 통과 필터에 잡음을 넣습니다. 오늘 녹화한 출력과 내일 녹화할 출력은 파형이 전혀 다릅니다. 그렇다면 필터의 출력에 대해 <b>측정하기 전에</b> 말할 수 있는 것이 있을까요?</p></div>
+    <p>입력 \(X(t)\)는 <a href="ensemble.html#idea">3장</a>에서 본 대로 파형을 뽑는 상자입니다. 뽑힌 파형 하나하나는 7장의 규칙대로 필터를 지나므로, 출력도 파형을 뽑는 새로운 상자 \(Y(t)\)가 됩니다.</p>
+    <div class="formula">$$Y(t) = \int_{-\infty}^{\infty} h(u)\,X(t-u)\,du$$
+      <div class="where">\(h\)는 정해진 함수, \(X\)는 랜덤. 그래서 \(Y\)도 랜덤이다. 이 장에서 \(X\)는 광의 정상(WSS)이고 \(h\)는 실수이며 \(\int\lvert h\rvert\,dt < \infty\)(안정)라고 둔다.</div></div>
+    <p>목표는 새 상자의 성질, 곧 평균과 자기상관과 PSD를 헌 상자의 성질과 \(h\)로 쓰는 것입니다. 먼저 정말로 정해지는지 눈으로 확인합시다. 뽑을 때마다 파형은 달라지지만, 출력의 크기(RMS)는 매번 거의 같은 자리에 찍힙니다.</p>
+
+    <div class="sim" id="sim-lr-draw">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>파형은 매번 다르고, 통계는 매번 같다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view lr-stack">
+          <div><canvas id="lr-cv-dr-wave"></canvas><span class="cap">입력 x(t) (회색)와 출력 y(t) (청록), 0.5초</span></div>
+          <div><canvas id="lr-cv-dr-dots"></canvas><span class="cap">뽑기마다 잰 RMS: 입력(회색) · 출력(청록), 점선은 이론값</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>차단 주파수 f_c <output id="lr-dr-fc-out"></output></span><input type="range" id="lr-dr-fc" min="5" max="150" step="1" value="30"></label>
+          <div class="btn-row"><button class="btn primary" id="lr-dr-one">새 입력 뽑기</button><button class="btn" id="lr-dr-many">20번 뽑기</button></div>
+          <div class="btn-row"><button class="btn" id="lr-dr-reset">처음부터</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">뽑은 횟수</span><span class="v" id="lr-dr-n">—</span></div>
+        <div class="stat"><span class="k">출력 RMS 평균</span><span class="v" id="lr-dr-m">—</span></div>
+        <div class="stat"><span class="k">출력 RMS 이론</span><span class="v" id="lr-dr-t">—</span></div>
+        <div class="stat"><span class="k">흩어짐 (표준편차/평균)</span><span class="v" id="lr-dr-s">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '새 입력 뽑기'를 여러 번 누르면 위 파형은 매번 달라지지만 아래 점은 점선 근처에 모입니다. ② f_c를 낮추면 출력이 작고 느려지며, 점들이 새 이론값으로 함께 내려갑니다. ③ 20번 뽑은 뒤 f_c를 150 Hz에서 5 Hz로 낮추면 '흩어짐'이 커집니다. 출력이 천천히 변해서 2초 안에 들어오는 독립적인 값의 수가 적기 때문입니다(4장의 유효 표본 수). 모델: 분산 1인 백색 가우시안 수열(1 kHz 표본화)과 1차 저역 통과 필터, RMS는 2초 기록에서 잰 값.</div>
+    </div>
+
+    <figure class="diagram">
+      <svg viewBox="0 0 760 214" role="img" aria-label="파형 층과 통계 층이 나란히 필터를 지나는 그림">
+        <defs><marker id="lr-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text-dim)"/></marker></defs>
+        <rect x="8" y="8" width="744" height="92" rx="10" class="f-surface"/><rect x="8" y="112" width="744" height="94" rx="10" class="f-acc-soft"/>
+        <text x="24" y="30" class="t-dim">파형 층: 뽑을 때마다 다르다</text><text x="24" y="134" class="t-acc">통계 층: 늘 같다</text>
+        <path d="M40 66l8-14 8 22 8-30 8 26 8-12 8 20 8-26 8 10 8 8 8-20 8 24 8-14 8 10 8-18" fill="none" style="stroke:var(--text-dim);stroke-width:1.8"/>
+        <path d="M172 64H276" style="stroke:var(--text-dim);stroke-width:1.8" marker-end="url(#lr-ar)"/>
+        <rect x="282" y="42" width="196" height="44" rx="8" class="f-elev" style="stroke:var(--border)"/><text x="380" y="69" text-anchor="middle" class="t">h(t)와 컨볼루션 한 번</text>
+        <path d="M482 64H584" style="stroke:var(--text-dim);stroke-width:1.8" marker-end="url(#lr-ar)"/>
+        <path d="M600 66c12-18 24-14 34 0s22 14 34-2 24-14 40 2" fill="none" class="s-acc" style="stroke-width:2.2"/>
+        <text x="100" y="172" text-anchor="middle" class="t">m<tspan dy="4" style="font-size:10px">X</tspan><tspan dy="-4">&#8203;</tspan>, R<tspan dy="4" style="font-size:10px">X</tspan><tspan dy="-4">&#8203;</tspan>(τ), S<tspan dy="4" style="font-size:10px">X</tspan><tspan dy="-4">&#8203;</tspan>(f)</text>
+        <path d="M184 167H252" class="s-acc" style="stroke-width:2" marker-end="url(#lr-ar)"/>
+        <rect x="258" y="144" width="244" height="46" rx="8" class="f-elev" style="stroke:var(--accent)"/><text x="380" y="164" text-anchor="middle" class="t">h(τ)와 h(−τ)로 두 번</text><text x="380" y="182" text-anchor="middle" class="t-dim">주파수에서는 × |H(f)|²</text>
+        <path d="M506 167H574" class="s-acc" style="stroke-width:2" marker-end="url(#lr-ar)"/>
+        <text x="662" y="172" text-anchor="middle" class="t">m<tspan dy="4" style="font-size:10px">Y</tspan><tspan dy="-4">&#8203;</tspan>, R<tspan dy="4" style="font-size:10px">Y</tspan><tspan dy="-4">&#8203;</tspan>(τ), S<tspan dy="4" style="font-size:10px">Y</tspan><tspan dy="-4">&#8203;</tspan>(f)</text>
+      </svg>
+      <figcaption><b>그림 8-1.</b> 필터는 파형을 바꾸면서 통계도 바꾼다. 위층은 측정하기 전에는 알 수 없지만 아래층은 미리 계산할 수 있다. 이 장은 아래층의 화살표를 유도한다.</figcaption>
+    </figure>
+  </section>
+
+  <!-- =============================================================== mean -->
+  <section id="mean">
+    <h2>출력의 평균: 직류 이득만 곱한다</h2>
+    <p>가장 쉬운 통계부터 통과시킵니다. 기댓값은 선형이므로 적분과 순서를 바꿀 수 있습니다.</p>
+    <div class="callout deep"><strong>정리 8.1 (출력의 평균)</strong> \(X(t)\)가 평균 \(m_X\)인 WSS 과정이고 시스템이 안정하면
+      <div class="formula">$$m_Y = E[Y(t)] = \int h(u)\,E[X(t-u)]\,du = m_X\int h(u)\,du = m_X\,H(0).$$</div>
+      출력의 평균도 시각에 따라 변하지 않는다.</div>
+    <p>평균은 신호의 직류 성분이고, 직류 성분은 주파수 0에서의 이득 \(H(0)\)만큼 커집니다. 직류를 막는 필터(결합 축전기, 고역 통과)를 지나면 평균은 0이 됩니다.</p>
+    <div class="callout"><strong>예제 8.1 (평균 2 V인 센서 신호)</strong> 평균 2 V, 분산 0.09 V²인 WSS 센서 신호를 (a) 이득 10인 1차 저역 통과 증폭기 \(H(f) = 10/(1 + jf/f_c)\), (b) 고역 통과 필터 \(H(f) = (jf/f_c)/(1 + jf/f_c)\)에 넣는다. 출력의 평균은?
+      <ol>
+        <li>(a) \(H(0) = 10\)이므로 \(m_Y = 20\) V. (b) \(H(0) = 0\)이므로 \(m_Y = 0\).</li>
+        <li>분산은 이 정보만으로 정할 수 없다. 분산이 어느 주파수에 퍼져 있는지, 곧 PSD를 알아야 한다. (a)의 분산이 \(10^2 \times 0.09 = 9\) V²가 되는 것은 변동이 모두 \(f_c\)보다 훨씬 느릴 때뿐이고, 그 밖에는 더 작다.</li>
+      </ol></div>
+    <p>평균은 따로 처리할 수 있으므로 이제부터는 특별한 말이 없으면 <b>평균 0</b>인 입력을 다룹니다. 그러면 자기상관이 자기공분산과 같고, \(R_Y(0)\)이 출력의 분산이자 전력입니다.</p>
+  </section>
+
+  <!-- =============================================================== autocorrelation -->
+  <section id="autocorrelation">
+    <h2>출력의 자기상관: 컨볼루션을 두 번</h2>
+    <p>여기가 이 장에서 가장 많이 막히는 곳입니다. 출력 \(Y\)는 입력을 \(h\)로 한 번 컨볼루션한 것인데, 자기상관에는 왜 컨볼루션이 두 번 붙을까요? \(R_Y(\tau) = E[Y(t+\tau)\,Y(t)]\)에 <b>\(Y\)가 두 번</b> 나오기 때문입니다. 한 번에 하나씩 \(Y\)를 \(X\)로 풀면 헷갈리지 않습니다. 중간 역으로 입력과 출력이 하나씩 들어간 교차상관 \(R_{YX}(\tau) = E[Y(t+\tau)X(t)]\)를 거칩니다.</p>
+    <div class="callout deep"><strong>정리 8.2 (입출력의 상관)</strong> \(X\)가 WSS이고 시스템이 안정하면
+      <div class="formula">$$R_{YX}(\tau) = \int h(u)\,R_X(\tau - u)\,du = (h * R_X)(\tau),$$</div>
+      <div class="formula">$$R_Y(\tau) = \int h(u)\,R_{YX}(\tau + u)\,du = (R_{YX} * \tilde h)(\tau),\qquad \tilde h(\tau) = h(-\tau).$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 첫째 걸음: 왼쪽의 \(Y\)만 푼다. \(E[Y(t+\tau)X(t)] = \int h(u)\,E[X(t+\tau-u)X(t)]\,du\)이고, 두 시각의 차는 \(\tau - u\)이므로 기댓값은 \(R_X(\tau-u)\)다.</p>
+      <p style="margin:8px 0 0">둘째 걸음: 이번에는 오른쪽의 \(Y\)를 푼다. \(E[Y(t+\tau)Y(t)] = \int h(u)\,E[Y(t+\tau)X(t-u)]\,du\)이고, 두 시각의 차는 \((t+\tau)-(t-u) = \tau + u\)이므로 기댓값은 \(R_{YX}(\tau+u)\)다. \(u \to -u\)로 바꾸면 뒤집힌 응답 \(h(-u)\)와의 컨볼루션이 된다. ∎</p></div>
+    <p>부호가 한쪽은 \(\tau - u\), 한쪽은 \(\tau + u\)인 것이 핵심입니다. 앞에 있는 \(Y(t+\tau)\)를 풀 때는 과거로 \(u\)만큼 물러나면 시각차가 <b>줄고</b>, 뒤에 있는 \(Y(t)\)를 풀 때 물러나면 시각차가 <b>늘어납니다</b>. 그래서 두 번째에는 \(h\)가 뒤집혀 들어갑니다. 결과적으로 첫 번째 컨볼루션은 그래프를 오른쪽으로 밀고 두 번째는 왼쪽으로 똑같이 밀어서, 중간의 \(R_{YX}\)는 비대칭이지만 마지막 \(R_Y\)는 다시 좌우 대칭이 됩니다.</p>
+
+    <div class="sim" id="sim-lr-twostep">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>두 걸음으로 만드는 출력 자기상관</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view lr-stack">
+          <div><canvas id="lr-cv-ts-1"></canvas><span class="cap">1걸음: R_X(v)와 h(τ − v)를 곱한 넓이 = R_YX(τ)</span></div>
+          <div><canvas id="lr-cv-ts-2"></canvas><span class="cap">2걸음: R_YX(v)와 h(v − τ)를 곱한 넓이 = R_Y(τ)</span></div>
+          <div><canvas id="lr-cv-ts-3"></canvas><span class="cap">결과 R_Y(τ)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>지연 τ <output id="lr-ts-tau-out"></output></span><input type="range" id="lr-ts-tau" min="-3" max="3" step="0.02" value="0.6"></label>
+          <label class="ctrl"><span>필터 시상수 RC <output id="lr-ts-rc-out"></output></span><input type="range" id="lr-ts-rc" min="0.2" max="1.5" step="0.05" value="0.6"></label>
+          <div class="ctrl"><span>입력 자기상관</span><div class="seg" id="lr-ts-in"><button data-value="white" class="on">거의 백색</button><button data-value="exp">지수</button><button data-value="tri">삼각</button></div></div>
+          <div class="btn-row"><button class="btn primary" id="lr-ts-play">▶ τ 훑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">R_YX(τ)</span><span class="v" id="lr-ts-yx">—</span></div>
+        <div class="stat"><span class="k">R_Y(τ)</span><span class="v" id="lr-ts-y">—</span></div>
+        <div class="stat"><span class="k">전력 R_Y(0)</span><span class="v" id="lr-ts-p">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '거의 백색'에서 τ를 훑으면 가운데 R_YX는 h(τ) 모양 그대로입니다. τ가 음수면 0입니다. 지금 출력은 미래의 백색 입력과 상관이 없기 때문입니다. ② 1걸음에서는 h가 왼쪽으로, 2걸음에서는 오른쪽으로 뻗은 것을 비교하세요. 그래서 마지막 곡선이 좌우 대칭으로 돌아옵니다. ③ RC를 키우면 R_Y가 넓고 낮아집니다. 출력은 더 느리고 더 작습니다. 모델: h(t) = (1/RC)e^(−t/RC), 넓이 1인 폭 0.2의 삼각형을 백색의 근사로 쓰고 적분은 간격 0.02의 합으로 계산. 점선 h와 색칠한 곱은 모양이 잘 보이게 세로 눈금을 줄여 그렸습니다.</div>
+    </div>
+
+    <div class="callout"><strong>예제 8.2 (백색 입력을 시간 영역에서)</strong> \(R_X(\tau) = \frac{N_0}{2}\delta(\tau)\)인 백색잡음이 \(h(t) = b\,e^{-bt}\)(\(t \ge 0\), \(b = 1/RC\))인 RC 필터를 지난다. \(R_{YX}\)와 \(R_Y\)를 구하라.
+      <ol>
+        <li>첫째 걸음: 델타와의 컨볼루션은 자기 자신이므로 \(R_{YX}(\tau) = \frac{N_0}{2}h(\tau) = \frac{N_0}{2}b\,e^{-b\tau}\)(\(\tau \ge 0\)), \(\tau \lt 0\)이면 0.</li>
+        <li>둘째 걸음(\(\tau \ge 0\)): \(R_Y(\tau) = \int_0^\infty b\,e^{-bu}\cdot\frac{N_0}{2}b\,e^{-b(\tau+u)}\,du = \frac{N_0}{2}b^2e^{-b\tau}\int_0^\infty e^{-2bu}\,du = \frac{N_0 b}{4}e^{-b\tau}\).</li>
+        <li>짝함수이므로 \(R_Y(\tau) = \dfrac{N_0}{4RC}\,e^{-\lvert\tau\rvert/RC}\). 출력의 상관 시간은 필터의 시상수 \(RC\)다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== wss-output -->
+  <section id="wss-output">
+    <h2>정상 신호를 넣으면 정상 신호가 나온다</h2>
+    <p>정리 8.1과 8.2에는 이미 중요한 사실이 하나 들어 있습니다. 답에 \(t\)가 없습니다.</p>
+    <div class="callout deep"><strong>정리 8.3 (정상성의 보존)</strong> 안정한 LTI 시스템에 WSS 과정을 <b>먼 과거부터 계속</b> 넣으면 출력도 WSS이고, 입력과 출력은 결합 WSS다. 곧 \(m_Y\)는 상수이고 \(R_Y\)와 \(R_{YX}\)는 시각차 \(\tau\)만의 함수다. 입력이 협의 정상이면 출력도 협의 정상이다.</div>
+    <p>세 가설 가운데 하나라도 빠지면 결론이 무너집니다. 시스템이 시간에 따라 변하면(예: 이득을 사인파로 흔드는 변조기) 출력의 통계도 시간에 따라 변해 <a href="stationarity.html#cyclo">4장</a>의 주기 정상 신호가 됩니다. 시스템이 불안정하거나 경계에 있으면 분산이 끝없이 자랍니다. 백색잡음을 적분기에 넣은 출력이 바로 <a href="brownian.html#white-noise">11장</a>의 브라운 운동입니다. 스위치를 막 켠 순간처럼 입력이 유한한 과거에서 시작하면 처음 얼마 동안은 정상이 아닙니다. 이 과도 구간은 <a href="#gaussian-transient">뒤에서</a> 다시 봅니다.</p>
+  </section>
+
+  <!-- =============================================================== psd -->
+  <section id="psd">
+    <h2>출력의 PSD: |H(f)|²를 곱한다</h2>
+    <p>컨볼루션 두 번은 손으로 하기 번거롭습니다. 주파수로 가면 컨볼루션은 곱셈이 됩니다(<a href="lti.html#convolution-theorem">7장</a>). <a href="psd.html#wiener-khinchin">6장</a>의 위너–힌친 정리에 따라 자기상관의 푸리에 변환이 PSD이므로, 정리 8.2의 두 식을 변환하면 됩니다.</p>
+    <div class="callout deep"><strong>정리 8.4 (출력의 PSD)</strong> 정리 8.2의 조건에서
+      <div class="formula">$$S_{YX}(f) = H(f)\,S_X(f),\qquad S_Y(f) = \lvert H(f)\rvert^2\,S_X(f),$$</div>
+      <div class="formula">$$E[Y^2(t)] = R_Y(0) = \int_{-\infty}^{\infty}\lvert H(f)\rvert^2\,S_X(f)\,df.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(h\)가 실수이면 \(\mathcal F\{h(-\tau)\} = H^*(f)\)다. 따라서 \(S_Y = S_{YX}\cdot H^* = H S_X H^* = \lvert H\rvert^2S_X\). 넓이가 전력이라는 것은 6장의 성질이다. ∎</p></div>
+    <p>제곱이 붙는 까닭은 간단합니다. \(H(f)\)는 <b>전압</b>의 이득이고 PSD는 <b>전력</b>의 밀도입니다. 전압이 3배면 전력은 9배입니다. 그리고 두 컨볼루션이 준 위상 \(H\)와 \(H^*\)가 서로 지워지므로, <b>출력의 PSD에는 필터의 위상이 남지 않습니다</b>. 크기가 같고 위상만 다른 두 필터는 출력의 PSD로 구별할 수 없습니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 226" role="img" aria-label="시간 영역의 두 번 컨볼루션과 주파수 영역의 두 번 곱셈">
+        <rect x="8" y="8" width="744" height="210" rx="10" class="f-surface"/>
+        <g class="t"><text x="112" y="62" text-anchor="middle">R<tspan dy="4" style="font-size:10px">X</tspan><tspan dy="-4">&#8203;</tspan>(τ)</text><text x="380" y="62" text-anchor="middle">R<tspan dy="4" style="font-size:10px">YX</tspan><tspan dy="-4">&#8203;</tspan>(τ)</text><text x="648" y="62" text-anchor="middle">R<tspan dy="4" style="font-size:10px">Y</tspan><tspan dy="-4">&#8203;</tspan>(τ)</text>
+        <text x="112" y="180" text-anchor="middle">S<tspan dy="4" style="font-size:10px">X</tspan><tspan dy="-4">&#8203;</tspan>(f)</text><text x="380" y="180" text-anchor="middle">S<tspan dy="4" style="font-size:10px">YX</tspan><tspan dy="-4">&#8203;</tspan>(f)</text><text x="648" y="180" text-anchor="middle">S<tspan dy="4" style="font-size:10px">Y</tspan><tspan dy="-4">&#8203;</tspan>(f)</text></g>
+        <g style="stroke:var(--accent);stroke-width:2"><path d="M160 57H324" marker-end="url(#lr-ar)"/><path d="M432 57H604" marker-end="url(#lr-ar)"/></g>
+        <text x="242" y="44" text-anchor="middle" class="t-acc">∗ h(τ)</text><text x="518" y="44" text-anchor="middle" class="t-acc">∗ h(−τ)</text>
+        <g style="stroke:var(--accent-2);stroke-width:2"><path d="M160 175H324" marker-end="url(#lr-ar)"/><path d="M432 175H604" marker-end="url(#lr-ar)"/></g>
+        <text x="242" y="200" text-anchor="middle" style="fill:var(--accent-2);font-weight:600;font-size:13px">× H(f)</text><text x="518" y="200" text-anchor="middle" style="fill:var(--accent-2);font-weight:600;font-size:13px">× H*(f)</text>
+        <g style="stroke:var(--text-dim);stroke-width:1.5;stroke-dasharray:4 4"><path d="M112 76V156" marker-end="url(#lr-ar)"/><path d="M380 76V156" marker-end="url(#lr-ar)"/><path d="M648 76V156" marker-end="url(#lr-ar)"/></g>
+        <text x="124" y="122" class="t-dim">푸리에 변환</text><text x="392" y="122" class="t-dim">푸리에 변환</text><text x="636" y="122" text-anchor="end" class="t-dim">푸리에 변환</text>
+      </svg>
+      <figcaption><b>그림 8-2.</b> 위로 가도 아래로 가도 같은 곳에 닿는다. 위는 컨볼루션 두 번, 아래는 곱셈 두 번이고 H·H* = |H|²다. 계산은 보통 아래로 간다.</figcaption>
+    </figure>
+    <p>이 정리는 PSD라는 이름이 왜 붙었는지도 설명해 줍니다. \(f_0\) 근처의 좁은 띠 \(\Delta f\)만 통과시키는 필터를 쓰면 출력 전력은 양쪽 주파수를 합쳐 \(2S_X(f_0)\Delta f\)입니다. 전력은 음수일 수 없으므로 \(S_X(f) \ge 0\)이고, \(S_X(f_0)\)는 정말로 '\(f_0\) 근처에서 1 Hz당 들어 있는 전력'입니다.</p>
+
+    <div class="sim" id="sim-lr-master">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>필터를 끌면 파형·자기상관·PSD가 함께 바뀐다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="lr-cv-ms-x"></canvas><span class="cap">입력 x(t)</span></div>
+          <div><canvas id="lr-cv-ms-y"></canvas><span class="cap">출력 y(t) · 눈금은 크기에 맞춤</span></div>
+          <div><canvas id="lr-cv-ms-s" style="touch-action:pan-y"></canvas><span class="cap">PSD (dB) · 여기를 끌어 f₀ 옮기기</span></div>
+          <div><canvas id="lr-cv-ms-r"></canvas><span class="cap">출력 R_Y(τ): 점은 측정, 선은 이론</span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>필터</span><div class="seg" id="lr-ms-type"><button data-value="rc" class="on">RC</button><button data-value="lp">2차 저역</button><button data-value="hp">고역</button><button data-value="bp">대역</button></div></div>
+          <label class="ctrl"><span>차단·중심 f₀ <output id="lr-ms-f0-out"></output></span><input type="range" id="lr-ms-f0" min="5" max="400" step="1" value="60"></label>
+          <label class="ctrl"><span>Q (2차 필터) <output id="lr-ms-q-out"></output></span><input type="range" id="lr-ms-q" min="0.5" max="15" step="0.1" value="4"></label>
+          <div class="ctrl"><span>입력</span><div class="seg" id="lr-ms-in"><button data-value="white" class="on">백색</button><button data-value="ar">유색</button><button data-value="tone">백색+120 Hz</button></div></div>
+          <div class="btn-row"><button class="btn" id="lr-ms-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">입력 전력 (측정 / 이론)</span><span class="v" id="lr-ms-px">—</span></div>
+        <div class="stat"><span class="k">출력 전력 (측정 / 이론)</span><span class="v" id="lr-ms-py">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '대역'을 고르고 Q를 10 이상으로 올리세요. 백색잡음을 넣었는데 출력은 f₀로 떨리는 사인파처럼 보이고, R_Y(τ)도 f₀로 진동하며 줄어듭니다. ② '백색+120 Hz'에서 f₀를 120 Hz로 옮기면 묻혀 있던 음이 출력에 드러납니다. ③ '유색'에 '고역'을 걸면 큰 저주파 전력이 잘려 출력 전력이 크게 줄어듭니다. 모델: 표본화 1 kHz의 디지털 필터, 입력 분산 1, 기록 16.4초. PSD는 웰치 추정(회색 입력, 청록 출력), 가는 선은 입력 이론값 × |H|².</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== white-rc -->
+  <section id="white-rc">
+    <h2>백색잡음과 RC 필터: 외워 둘 만한 한 예</h2>
+    <p>회로와 통신에서 가장 자주 만나는 조합입니다. 저항 \(R\)과 축전기 \(C\)로 만든 1차 저역 통과 필터는 \(H(f) = \dfrac{1}{1 + j2\pi fRC}\)이므로</p>
+    <div class="formula">$$S_Y(f) = \frac{N_0/2}{1 + (2\pi fRC)^2}\quad\longleftrightarrow\quad R_Y(\tau) = \frac{N_0}{4RC}\,e^{-\lvert\tau\rvert/RC},\qquad E[Y^2] = \frac{N_0}{4RC}.$$
+      <div class="where">왼쪽은 정리 8.4, 오른쪽은 6장의 변환 쌍 '지수 ↔ 로런츠'. 시간 영역에서 푼 예제 8.2와 같다.</div></div>
+    <p>입력의 백색잡음은 전력이 무한대였지만(<a href="noise.html#white">9장</a>), 필터를 지나면 유한해집니다. 백색 입력에 대해서는 필터 종류와 상관없이 쓸 수 있는 간단한 꼴이 있습니다.</p>
+    <div class="callout deep"><strong>정리 8.5 (백색 입력의 출력)</strong> \(S_X(f) = N_0/2\)이면
+      <div class="formula">$$R_Y(\tau) = \frac{N_0}{2}\int h(t+\tau)\,h(t)\,dt,\qquad E[Y^2] = \frac{N_0}{2}\int h^2(t)\,dt = \frac{N_0}{2}\int\lvert H(f)\rvert^2\,df.$$</div>
+      출력의 자기상관은 임펄스 응답의 (결정적) 자기상관에 비례하고, 출력 전력은 임펄스 응답의 에너지에 비례한다. 마지막 등호는 파세발 등식이다.</div>
+    <div class="callout"><strong>예제 8.3 (저항이 답에서 사라지는 잡음, kT/C)</strong> 절대 온도 \(T\)의 저항 \(R\)이 내는 열잡음 전압의 양쪽 PSD는 \(2kTR\)이다(한쪽으로 쓰면 \(4kTR\), <a href="noise.html#thermal">9장</a>). 이 저항으로 축전기 \(C\)를 충전할 때 축전기 전압의 잡음은?
+      <ol>
+        <li>잡음 전압원이 RC 필터를 지나는 문제다. \(N_0/2 = 2kTR\), 곧 \(N_0 = 4kTR\).</li>
+        <li>\(E[V_C^2] = \dfrac{N_0}{4RC} = \dfrac{4kTR}{4RC} = \dfrac{kT}{C}\). \(R\)이 사라졌다.</li>
+        <li>\(R\)이 크면 잡음 밀도가 높아지는 대신 대역폭이 그만큼 좁아져 넓이가 같기 때문이다.</li>
+        <li>\(T = 300\) K, \(C = 1\) pF이면 \(\sqrt{kT/C} \approx 64.4\) µV, 10 pF이면 20.4 µV. 표본화 회로에서 잡음을 줄이려면 저항이 아니라 축전기를 키워야 한다.</li>
+      </ol></div>
+    <div class="callout"><strong>예제 8.4 (유색 입력)</strong> \(R_X(\tau) = P e^{-a\lvert\tau\rvert}\)인 신호가 \(b = 1/RC \ne a\)인 RC 필터를 지난다. 출력 전력은?
+      <ol>
+        <li>\(S_Y(f) = \dfrac{2aP}{a^2 + (2\pi f)^2}\cdot\dfrac{b^2}{b^2 + (2\pi f)^2}\). 부분 분수로 나누면 두 로런츠의 차다.</li>
+        <li>역변환하면 \(R_Y(\tau) = \dfrac{Pb}{b^2 - a^2}\bigl(b\,e^{-a\lvert\tau\rvert} - a\,e^{-b\lvert\tau\rvert}\bigr)\).</li>
+        <li>\(\tau = 0\)에서 \(E[Y^2] = P\,\dfrac{b}{a+b}\). 필터가 신호보다 훨씬 넓으면(\(b \gg a\)) 거의 다 통과하고, 같으면(\(b \to a\)) 절반이 남는다.</li>
+        <li>검산: \(a = 2\), \(b = 5\), \(P = 1\)이면 \(5/7 = 0.7143\). 1번 식을 수치 적분한 값과 같다. ✓</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== noise-bandwidth -->
+  <section id="noise-bandwidth">
+    <h2>잡음 등가 대역폭: 필터를 직사각형으로 바꾸기</h2>
+    <div class="problem"><strong>대역폭 100 kHz인 필터의 출력 잡음은?</strong>
+      <p>잡음 밀도 × 대역폭으로 바로 계산하고 싶습니다. 그런데 실제 필터는 100 kHz에서 뚝 끊기지 않고 완만하게 내려갑니다. 100 kHz 너머로 새어 들어오는 잡음까지 세려면 대역폭을 얼마로 잡아야 할까요?</p></div>
+    <div class="callout deep"><strong>정의 8.6 (잡음 등가 대역폭)</strong> 최대 이득이 \(\lvert H\rvert_{\max}\)인 필터의 <span class="term">잡음 등가 대역폭</span><span class="en">(noise equivalent bandwidth)</span>은
+      <div class="formula">$$B_N = \frac{1}{\lvert H\rvert_{\max}^2}\int_0^\infty\lvert H(f)\rvert^2\,df\ \text{(Hz)}.$$</div>
+      높이가 \(\lvert H\rvert_{\max}^2\)이고 같은 백색잡음 전력을 통과시키는 이상적 직사각형 필터의 (양의 주파수 쪽) 폭이다. 백색 입력의 출력 전력은 \(N_0\,B_N\,\lvert H\rvert_{\max}^2\)이다.</div>
+    <p>양쪽 밀도 \(N_0/2\)를 양·음 주파수의 폭 \(2B_N\)에 곱하므로 전력은 \(N_0B_N\)입니다. RC 필터는 \(\int_0^\infty\frac{df}{1+(2\pi fRC)^2} = \frac{1}{4RC}\)이고 −3 dB 대역폭이 \(f_{3\text{dB}} = \frac{1}{2\pi RC}\)이므로</p>
+    <div class="formula">$$B_N = \frac{1}{4RC} = \frac{\pi}{2}\,f_{3\text{dB}} \approx 1.571\,f_{3\text{dB}}.$$</div>
+    <p>−3 dB 대역폭을 그대로 쓰면 잡음을 1.96 dB나 적게 셉니다. 필터가 가파를수록 둘의 차이는 줄어듭니다. 차수 \(n\)인 버터워스 필터에서는 \(B_N/f_{3\text{dB}} = \frac{\pi/2n}{\sin(\pi/2n)}\)이고, 2차 1.111, 3차 1.047, 4차 1.026입니다.</p>
+
+    <div class="sim" id="sim-lr-enbw">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>넓이가 같은 직사각형 찾기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="lr-cv-en" style="touch-action:pan-y"></canvas><span class="tag-tl">|H(f)|² · 직사각형의 오른쪽 변을 끌어 보세요</span></div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>필터</span><div class="seg" id="lr-en-type"><button data-value="1" class="on">RC(1차)</button><button data-value="2">2차</button><button data-value="4">4차</button><button data-value="bp">공진기 Q=5</button></div></div>
+          <label class="ctrl"><span>직사각형 폭 <output id="lr-en-b-out"></output></span><input type="range" id="lr-en-b" min="5" max="300" step="1" value="100"></label>
+          <div class="btn-row"><button class="btn primary" id="lr-en-ans">B_N 보기</button><button class="btn" id="lr-en-3db">−3 dB 폭으로</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">밖으로 샌 넓이</span><span class="v" id="lr-en-out">—</span></div>
+        <div class="stat"><span class="k">안의 빈 넓이</span><span class="v" id="lr-en-in">—</span></div>
+        <div class="stat"><span class="k">이 폭으로 센 잡음의 오차</span><span class="v" id="lr-en-err">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① RC에서 폭을 100 Hz(−3 dB 폭)로 두면 주황색(샌 넓이)이 청록색(빈 넓이)보다 훨씬 커서 잡음을 1.96 dB 적게 셉니다. 두 넓이가 같아지는 폭이 157 Hz입니다. ② 4차로 바꾸면 100 Hz로도 오차가 0.11 dB뿐입니다. ③ 공진기의 등가 대역폭은 πf₀/(2Q) = 31.4 Hz이고 −3 dB 폭 20 Hz의 π/2배입니다. 모델: 저역 필터는 f_3dB = 100 Hz 버터워스, 공진기는 f₀ = 100 Hz 단일 동조. 넓이는 수치 적분.</div>
+    </div>
+    <div class="callout"><strong>예제 8.5 (수신기의 잡음 바닥)</strong> 안테나 단자의 잡음이 한쪽 PSD \(N_0 = kT\)(\(T = 290\) K)인 백색이고, 필터는 \(f_{3\text{dB}} = 100\) kHz의 1차 저역 통과(통과 대역 이득 1)다. 출력 잡음 전력은 몇 dBm인가?
+      <ol>
+        <li>\(kT = 1.381\times10^{-23}\times290 = 4.00\times10^{-21}\) W/Hz, 곧 \(-174.0\) dBm/Hz.</li>
+        <li>\(B_N = 1.571\times100 = 157\) kHz, 곧 \(10\log_{10}(1.57\times10^5) = 52.0\) dBHz.</li>
+        <li>\(-174.0 + 52.0 = -122.0\) dBm. −3 dB 대역폭을 썼다면 \(-124.0\) dBm으로 잡음을 낮게 보았을 것이다.</li>
+      </ol></div>
+
+    <h3 id="best-bandwidth">좁힐수록 좋은가: 최적 대역폭</h3>
+    <p>잡음 전력은 \(B_N\)에 비례하니 좁은 필터일수록 좋아 보입니다. 하지만 필터는 신호도 깎습니다. 신호 \(S(t)\)와 독립인 백색잡음을 더한 입력을 RC 필터에 넣고, 출력이 원래 신호와 얼마나 다른지를 평균제곱 오차로 재 봅시다.</p>
+    <div class="callout"><strong>예제 8.6 (오차를 최소로 하는 RC)</strong> 신호는 \(R_S(\tau) = Pe^{-a\lvert\tau\rvert}\), 잡음은 양쪽 PSD \(N_0/2\)이고 서로 독립이며 평균은 0이다. 출력 \(Y\)의 오차 \(E[(Y-S)^2]\)를 최소로 하는 \(b = 1/RC\)는?
+      <ol>
+        <li>선형이므로 출력은 신호가 만든 부분 \(Y_S\)와 잡음이 만든 부분 \(Y_N\)의 합이고, 독립이라 전력이 따로 더해진다: \(E[(Y-S)^2] = E[(Y_S - S)^2] + E[Y_N^2]\).</li>
+        <li>\(E[Y_S^2] = \frac{Pb}{a+b}\)(예제 8.4). 정리 8.2에서 \(E[Y_SS] = \int_0^\infty b\,e^{-bu}Pe^{-au}du = \frac{Pb}{a+b}\).</li>
+        <li>왜곡 항은 \(\frac{Pb}{a+b} - 2\frac{Pb}{a+b} + P = \frac{Pa}{a+b}\), 잡음 항은 \(\frac{N_0b}{4}\). 하나는 \(b\)에 따라 줄고 하나는 는다.</li>
+        <li>\(b\)로 미분해 0으로 두면 \(\frac{Pa}{(a+b)^2} = \frac{N_0}{4}\), 곧 \(b^\ast = 2\sqrt{Pa/N_0} - a\)(양수일 때).</li>
+        <li>\(P = 1\) V², \(a = 2\pi\) s⁻¹, \(N_0 = 0.02\) V²/Hz이면 \(b^\ast = 29.2\) s⁻¹, 차단 주파수 4.64 Hz이고 오차는 \(0.177 + 0.146 = 0.323\) V². 신호 자신의 대역 1 Hz보다 넓게 여는 편이 낫다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-lr-mse">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>너무 좁으면 신호가 뭉개지고, 너무 넓으면 잡음이 샌다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view lr-stack">
+          <div><canvas id="lr-cv-mse-w"></canvas><span class="cap">신호 s(t) (주황) · 필터 출력 y(t) (청록) · 입력 (회색)</span></div>
+          <div><canvas id="lr-cv-mse-c"></canvas><span class="cap">평균제곱 오차 = 왜곡 + 잡음</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>필터 차단 주파수 <output id="lr-mse-fc-out"></output></span><input type="range" id="lr-mse-fc"></label>
+          <label class="ctrl"><span>잡음 N₀ (V²/Hz) <output id="lr-mse-n0-out"></output></span><input type="range" id="lr-mse-n0"></label>
+          <label class="ctrl"><span>신호 대역 a/2π <output id="lr-mse-a-out"></output></span><input type="range" id="lr-mse-a" min="0.2" max="5" step="0.1" value="1"></label>
+          <div class="btn-row"><button class="btn primary" id="lr-mse-opt">최적으로</button><button class="btn" id="lr-mse-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">오차 (측정)</span><span class="v" id="lr-mse-m">—</span></div>
+        <div class="stat"><span class="k">오차 (이론)</span><span class="v" id="lr-mse-t">—</span></div>
+        <div class="stat"><span class="k">최적 차단 주파수</span><span class="v" id="lr-mse-o">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 차단 주파수를 0.3 Hz로 낮추면 출력이 매끄럽지만 신호를 따라가지 못하고 늦습니다. 50 Hz로 올리면 신호를 따라가지만 잡음투성이입니다. ② N₀를 키우면 최적점이 왼쪽으로 옮겨 가고, N₀ = 0.02에서 신호 대역을 넓히면 오른쪽으로 옮겨 갑니다. ③ '최적으로'를 누르고 다시 뽑아도 측정한 오차는 이론값 근처에 머뭅니다. 모델: 신호는 지수 상관 가우시안(전력 1), 표본화 2 kHz, 오차는 40초 평균.</div>
+    </div>
+    <p>RC라는 모양을 정해 두고 폭만 골랐습니다. 필터의 모양까지 마음대로 고를 수 있다면 최적은 무엇일까요? 그 답이 <a href="filters.html#wiener">16장</a>의 위너 필터이고, 신호의 모양을 미리 알 때의 답이 <a href="filters.html#matched">정합 필터</a>입니다.</p>
+  </section>
+
+  <!-- =============================================================== discrete -->
+  <section id="discrete">
+    <h2>이산 시간: 이동 평균과 AR(1)</h2>
+    <p>디지털 신호 처리에서는 적분이 합으로 바뀔 뿐 모든 식이 그대로입니다. 주파수 \(\nu\)는 표본당 주기 수이고 \(\lvert\nu\rvert \le 1/2\)입니다.</p>
+    <div class="callout deep"><strong>정리 8.7 (이산 시간의 입출력 관계)</strong> \(Y[n] = \sum_i h[i]X[n-i]\)이고 \(\sum\lvert h[i]\rvert < \infty\)이면
+      <div class="formula">$$R_{YX}[k] = \sum_i h[i]R_X[k-i],\qquad R_Y[k] = \sum_i h[i]R_{YX}[k+i],\qquad S_Y(\nu) = \lvert H(\nu)\rvert^2S_X(\nu).$$</div>
+      입력이 분산 \(\sigma^2\)인 백색이면 \(R_Y[k] = \sigma^2\sum_i h[i]h[i+k]\), 특히 \(\operatorname{Var}(Y) = \sigma^2\sum_i h[i]^2\).</div>
+    <div class="callout"><strong>예제 8.7 (이동 평균과 지수 평균)</strong> 분산 \(\sigma^2\)인 백색 수열을 (a) 길이 \(M\)의 이동 평균 \(h[i] = 1/M\), (b) \(Y[n] = \phi Y[n-1] + (1-\phi)X[n]\)에 넣는다.
+      <ol>
+        <li>(a) \(\operatorname{Var}(Y) = \sigma^2 M\cdot\frac{1}{M^2} = \frac{\sigma^2}{M}\). 자기상관은 \(R_Y[k] = \frac{\sigma^2}{M}\bigl(1 - \frac{\lvert k\rvert}{M}\bigr)\)(\(\lvert k\rvert \lt M\)), 삼각형이다. \(\sigma^2 = 4\), \(M = 4\)이면 1, 0.75, 0.5, 0.25, 0.</li>
+        <li>(b) \(h[i] = (1-\phi)\phi^i\)이므로 \(\operatorname{Var}(Y) = \sigma^2(1-\phi)^2\frac{1}{1-\phi^2} = \sigma^2\frac{1-\phi}{1+\phi}\), \(R_Y[k] = \operatorname{Var}(Y)\,\phi^{\lvert k\rvert}\). RC 필터의 이산판이다.</li>
+        <li>잡음을 똑같이 줄이는 짝: \(\frac1M = \frac{1-\phi}{1+\phi}\)에서 \(\phi = \frac{M-1}{M+1}\). \(M = 9\)는 \(\phi = 0.8\)과 같다. 이동 평균은 값 9개를 기억해야 하지만 지수 평균은 하나면 된다.</li>
+      </ol></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 190" role="img" aria-label="이동 평균과 AR(1) 출력의 자기상관 막대 그림">
+        <rect x="8" y="8" width="744" height="174" rx="10" class="f-surface"/>
+        <g transform="translate(30,20)"><line x1="0" y1="120" x2="330" y2="120" class="s-axis"/>
+          <g style="stroke:var(--accent);stroke-width:7"><path d="M165 120V30M189 120V52.5M213 120V75M237 120V97.5M141 120V52.5M117 120V75M93 120V97.5"/></g>
+          <path d="M69 120L165 30L261 120" fill="none" style="stroke:var(--text-dim);stroke-width:1.4;stroke-dasharray:4 4"/>
+          <text x="165" y="138" text-anchor="middle" class="t-mono">0</text><text x="261" y="138" text-anchor="middle" class="t-mono">4</text><text x="69" y="138" text-anchor="middle" class="t-mono">−4</text>
+          <text x="4" y="14" class="t">이동 평균 M = 4: 삼각형</text></g>
+        <g transform="translate(398,20)"><line x1="0" y1="120" x2="330" y2="120" class="s-axis"/>
+          <g style="stroke:var(--accent-2);stroke-width:7"><path d="M165 120V30M189 120V66M213 120V87.6M237 120V100.6M261 120V108.3M285 120V113M309 120V115.8M141 120V66M117 120V87.6M93 120V100.6M69 120V108.3M45 120V113M21 120V115.8"/></g>
+          <text x="165" y="138" text-anchor="middle" class="t-mono">0</text><text x="261" y="138" text-anchor="middle" class="t-mono">4</text><text x="69" y="138" text-anchor="middle" class="t-mono">−4</text>
+          <text x="4" y="14" class="t">지수 평균 φ = 0.6: 지수</text></g>
+        <text x="380" y="176" text-anchor="middle" class="t-dim">같은 백색 입력(R<tspan dy="4" style="font-size:10px">X</tspan><tspan dy="-4">&#8203;</tspan>는 k = 0에만 막대), 두 출력의 분산은 똑같이 σ²/4</text>
+      </svg>
+      <figcaption><b>그림 8-3.</b> 백색 수열을 지난 두 필터의 출력 자기상관 R_Y[k]. 필터가 이웃한 표본을 섞었기 때문에 없던 상관이 생겼다. 이동 평균은 지연 4부터 상관이 정확히 0이고, 지수 평균은 꼬리가 남는다.</figcaption>
+    </figure>
+  </section>
+
+  <!-- =============================================================== identification -->
+  <section id="identification">
+    <h2>모르는 시스템 알아내기: 교차 스펙트럼</h2>
+    <div class="problem"><strong>방 안의 소리 길</strong>
+      <p>스피커에서 마이크까지 소리가 가는 길(직접음과 벽의 반사음)도 LTI 시스템입니다. 그 주파수 응답을 재고 싶은데 마이크에는 에어컨 소리도 섞여 들어옵니다. 출력의 PSD를 입력의 PSD로 나누면 될까요?</p></div>
+    <p>두 가지가 문제입니다. \(S_Y/S_X\)는 \(\lvert H\rvert^2\)뿐이라 <b>위상을 모르고</b>, 섞인 소음의 전력까지 시스템의 이득으로 셉니다. 교차 스펙트럼을 쓰면 둘 다 풀립니다. 소음은 스피커 신호와 상관이 없어 평균하면 사라지기 때문입니다.</p>
+    <div class="callout deep"><strong>정리 8.8 (교차 스펙트럼에 의한 식별)</strong> \(Y = h * X + V\)이고 측정 잡음 \(V\)가 \(X\)와 무상관이며 평균 0이면, \(V\)의 크기와 상관없이
+      <div class="formula">$$H(f) = \frac{S_{YX}(f)}{S_X(f)}\qquad(S_X(f) \gt 0\text{인 곳}).$$</div>
+      입력이 백색이면 \(R_{YX}(\tau) = \frac{N_0}{2}h(\tau)\), 곧 입출력 교차상관이 임펄스 응답이다.</div>
+    <div class="callout deep"><strong>정의 8.9 (코히런스)</strong> <span class="term">코히런스</span><span class="en">(magnitude-squared coherence)</span>는
+      <div class="formula">$$\gamma^2(f) = \frac{\lvert S_{YX}(f)\rvert^2}{S_X(f)\,S_Y(f)} = \frac{\lvert H\rvert^2S_X}{\lvert H\rvert^2S_X + S_V},\qquad 0 \le \gamma^2 \le 1.$$</div>
+      출력 전력 가운데 입력으로 설명되는 비율이다. 가운데 식은 언제나 쓰는 정의이고 오른쪽은 정리 8.8의 모형일 때 성립한다.</div>
+    <p>코히런스는 측정의 성적표입니다. 어떤 주파수에서 \(\gamma^2 = 0.8\)이면 출력의 80%는 입력에서, 20%는 잡음에서(또는 비선형성에서) 왔다는 뜻입니다. 낮은 곳의 \(\hat H\)는 믿지 말아야 합니다. 주의할 점이 하나 있습니다. 추정할 때 구간을 하나만 쓰면 \(\hat\gamma^2\)는 자료와 상관없이 항상 1이 됩니다. 반드시 여러 구간을 평균해야 뜻이 생깁니다.</p>
+
+    <div class="sim" id="sim-lr-sysid">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>잡음을 넣어 상자 속 필터 알아내기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view lr-stack">
+          <div><canvas id="lr-cv-id-h"></canvas><span class="cap">|Ĥ(f)| dB: 교차 스펙트럼(청록), √(S_Y/S_X)(회색 점선)</span></div>
+          <div><canvas id="lr-cv-id-c"></canvas><span class="cap">코히런스 γ²(f)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>기록 길이 <output id="lr-id-n-out"></output></span><input type="range" id="lr-id-n"></label>
+          <label class="ctrl"><span>측정 잡음 σ_V <output id="lr-id-v-out"></output></span><input type="range" id="lr-id-v" min="0" max="2" step="0.05" value="0.5"></label>
+          <div class="ctrl"><span>시험 입력</span><div class="seg" id="lr-id-in"><button data-value="white" class="on">백색</button><button data-value="low">저역만</button></div></div>
+          <label class="check"><input type="checkbox" id="lr-id-show"> 상자 속 정답 보기</label>
+          <div class="btn-row"><button class="btn primary" id="lr-id-box">다른 상자</button><button class="btn" id="lr-id-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균한 구간 수</span><span class="v" id="lr-id-k">—</span></div>
+        <div class="stat"><span class="k">교차법 오차 (dB)</span><span class="v" id="lr-id-e1">—</span></div>
+        <div class="stat"><span class="k">PSD 비 오차 (dB)</span><span class="v" id="lr-id-e2">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 잡음을 1까지 올리면 회색 점선은 골짜기를 메우며 위로 뜨지만, 청록은 훨씬 아래까지 정답을 따라갑니다(코히런스가 0에 가까운 곳에서는 크게 흔들립니다). ② 기록을 늘리면 청록의 흔들림이 줄어듭니다. 회색의 치우침은 아무리 늘려도 남습니다. ③ '저역만'으로 바꾸면 입력이 없는 높은 주파수에서 코히런스가 무너지고 추정이 튑니다. 넣지 않은 주파수는 알 수 없습니다. 모델: 표본화 1 kHz, 256점 한(Hann) 창 50% 겹침. 오차는 10~450 Hz에서 |dB 차이|의 중앙값.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== shaping -->
+  <section id="shaping">
+    <h2>거꾸로 설계하기: 색 입히기와 백색화</h2>
+    <p>지금까지는 필터를 알고 출력의 PSD를 구했습니다. 뒤집으면 설계 문제가 됩니다. 백색잡음은 컴퓨터로 쉽게 만들 수 있으니, \(S_X = 1\)인 백색잡음을 넣고 \(\lvert H(f)\rvert^2 = S_{\text{목표}}(f)\)가 되도록 필터를 고르면 원하는 PSD의 잡음이 나옵니다. 도로 요철, 바람의 난류, 분홍 잡음을 시뮬레이션할 때 이 방법을 씁니다. 이것을 <span class="term">색 입히기</span><span class="en">(coloring, shaping)</span>라 하고, 반대로 \(\lvert G\rvert^2 = 1/S_X\)인 필터로 유색 잡음을 평평하게 펴는 일을 <span class="term">백색화</span><span class="en">(whitening)</span>라 합니다. <a href="random-vectors.html#whitening">1장</a>에서 벡터에 했던 일을 신호에 하는 것입니다.</p>
+
+    <div class="sim" id="sim-lr-shape">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>PSD를 손으로 그리면 그런 잡음이 나온다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view lr-stack">
+          <div><canvas id="lr-cv-sh-s"></canvas><span class="cap">PSD (dB): 점을 위아래로 끌기 · 측정(청록)</span></div>
+          <div><canvas id="lr-cv-sh-w"></canvas><span class="cap" id="lr-sh-cap">색을 입힌 신호</span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>모양</span><div class="seg" id="lr-sh-pre"><button data-value="low" class="on">저역</button><button data-value="peak">봉우리</button><button data-value="high">고역</button><button data-value="notch">골</button><button data-value="flat">백색</button></div></div>
+          <div class="ctrl"><span>출력</span><div class="seg" id="lr-sh-mode"><button data-value="color" class="on">색 입히기</button><button data-value="white">다시 백색화</button></div></div>
+          <div class="btn-row"><button class="btn" id="lr-sh-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">전력 (측정)</span><span class="v" id="lr-sh-p">—</span></div>
+        <div class="stat"><span class="k">전력 (∫|H|²)</span><span class="v" id="lr-sh-t">—</span></div>
+        <div class="stat"><span class="k">이웃 표본 상관 ρ[1]</span><span class="v" id="lr-sh-r">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '저역'과 '고역'을 번갈아 고르세요. 저역은 천천히 흐르고(ρ[1]이 1에 가까움), 고역은 위아래로 톱니처럼 튑니다(ρ[1]이 음수). ② 점 하나만 끝까지 끌어 올려 봉우리를 만들면 그 주파수로 떨리는 파형이 됩니다. ③ '다시 백색화'를 누르면 어떤 색이든 PSD가 0 dB 근처로 펴지고 ρ[1]이 0에 가까워집니다. 모델: 점 사이를 이은 목표에서 √S를 역변환해 만든 129차 선형 위상 FIR 필터, 표본 32,768개, 웰치 추정.</div>
+    </div>
+    <div class="callout deep"><strong>정리 8.10 (스펙트럼 인수분해)</strong> 유리함수인 PSD \(S_X(\nu)\)가 단위원 위에서 0이나 무한대가 되지 않으면, \(S_X(\nu) = \sigma^2\lvert H(\nu)\rvert^2\)이고 <b>자기 자신과 역필터가 모두 인과적이고 안정한</b> \(H\)(\(h[0] = 1\))가 단 하나 있다. 이것을 <span class="term">최소 위상</span><span class="en">(minimum phase)</span> 인수라 한다. (증명 생략: 영점과 극점을 모두 단위원 안쪽 것으로 고르면 된다.)</div>
+    <div class="callout"><strong>예제 8.8 (목표 자기상관에서 필터까지)</strong> \(R_Y[0] = 1.25\), \(R_Y[\pm1] = 0.5\), 나머지는 0인 신호를 분산 1인 백색 수열로 만들고, 백색으로 되돌리는 필터도 구하라.
+      <ol>
+        <li>상관이 지연 1까지만 있으므로 두 탭 필터 \(h = [c_0, c_1]\)이면 된다. \(c_0^2 + c_1^2 = 1.25\), \(c_0c_1 = 0.5\).</li>
+        <li>해는 \([1, 0.5]\)와 \([0.5, 1]\)(부호를 바꾼 것 포함). 둘 다 PSD가 \(1.25 + \cos 2\pi\nu\)로 똑같다. PSD에는 위상이 남지 않기 때문이다.</li>
+        <li>역필터: \([1, 0.5]\)는 \(X[n] = Y[n] - 0.5X[n-1]\)로 안정하다. \([0.5, 1]\)은 \(X[n] = 2Y[n] - 2X[n-1]\)이 되어 폭발한다.</li>
+        <li>그러므로 백색화까지 하려면 영점이 단위원 안에 있는 \([1, 0.5]\)를 고른다. 이것이 정리 8.10의 최소 위상 인수다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== gaussian-transient -->
+  <section id="gaussian-transient">
+    <h2>출력의 분포와 과도 구간</h2>
+    <p>평균과 PSD를 안다고 해서 \(P(Y \gt 3)\) 같은 확률까지 아는 것은 아닙니다. 분포를 알아야 합니다. 가우시안 입력이면 걱정이 없습니다.</p>
+    <div class="callout deep"><strong>정리 8.11 (가우시안의 보존)</strong> 가우시안 과정이 안정한 LTI 시스템을 지나면 출력도 가우시안 과정이고, 입력과 출력은 결합 가우시안이다. 따라서 평균과 \(R_Y\)가 출력의 모든 확률을 정한다. (이유: 적분은 합의 극한이고, 가우시안의 선형 결합은 가우시안이다. <a href="gaussian-process.html#linear">10장</a>)</div>
+    <p>입력이 가우시안이 아니면 출력의 분포는 일반적으로 간단히 쓸 수 없습니다. 다만 필터의 기억이 입력의 상관 시간보다 훨씬 길면 출력은 거의 독립인 값 여럿의 가중합이 되어 가우시안에 가까워집니다. 이 이야기는 <a href="non-gaussian.html#nonlinear">17장</a>에서 잇습니다.</p>
+    <p>또 하나 챙길 것은 <b>시작 순간</b>입니다. 필터의 축전기가 비어 있다가 \(t = 0\)에 잡음이 들어오면, 출력의 분산은 0에서 출발해 자랍니다. 백색잡음과 RC 필터에서는 \(Y(t) = \int_0^t h(u)X(t-u)du\)이므로</p>
+    <div class="formula">$$\operatorname{Var}(Y(t)) = \frac{N_0}{2}\int_0^t h^2(u)\,du = \frac{N_0}{4RC}\bigl(1 - e^{-2t/RC}\bigr).$$
+      <div class="where">분산은 시상수의 절반인 RC/2로 자란다. \(t = 2RC\)면 정상값의 98.2%다.</div></div>
+
+    <div class="sim" id="sim-lr-transient">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>스위치를 켠 직후: 아직 정상이 아니다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="lr-cv-tr-p"></canvas><span class="cap">출력 경로 40개와 ±2σ(t) 띠</span></div>
+          <div><canvas id="lr-cv-tr-v"></canvas><span class="cap">Var Y(t): 측정(청록) · 이론(점선)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>시상수 RC <output id="lr-tr-rc-out"></output></span><input type="range" id="lr-tr-rc" min="0.05" max="1" step="0.05" value="0.4"></label>
+          <label class="ctrl"><span>살펴볼 시각 t <output id="lr-tr-t-out"></output></span><input type="range" id="lr-tr-t" min="0.05" max="2" step="0.05" value="0.2"></label>
+          <div class="ctrl"><span>필터의 처음 상태</span><div class="seg" id="lr-tr-init"><button data-value="zero" class="on">비어 있음</button><button data-value="stat">오래전부터 켜 둠</button></div></div>
+          <div class="btn-row"><button class="btn" id="lr-tr-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">Var Y(t) 측정</span><span class="v" id="lr-tr-m">—</span></div>
+        <div class="stat"><span class="k">Var Y(t) 이론</span><span class="v" id="lr-tr-th">—</span></div>
+        <div class="stat"><span class="k">정상값 대비</span><span class="v" id="lr-tr-r">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '비어 있음'에서는 경로들이 0에서 부채꼴로 퍼지다가 폭이 일정해집니다. RC를 늘리면 정상에 닿기까지 더 오래 걸립니다. ② '오래전부터 켜 둠'으로 바꾸면 처음부터 폭이 일정합니다. 정리 8.3의 '먼 과거부터'가 이 뜻입니다. ③ 측정 데이터를 처리할 때 필터 출력의 앞부분을 시상수 몇 배만큼 버리는 까닭이 여기 있습니다. 모델: 정상 분산을 1로 맞춘 백색잡음, 간격 5 ms, 경로 600개로 분산을 측정.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <p>PSD에 \(\lvert H\rvert^2\)를 곱하고 적분하는 계산은 잡음이 있는 모든 시스템의 기본 셈입니다.</p>
+    <div class="uses">
+      <a href="noise.html"><small>9장 · 백색·유색·협대역 잡음</small>잡음의 종류와 SNR<br><span>이 장의 입력으로 넣을 잡음들이 어디서 오는지 다룬다.</span></a>
+      <a href="filters.html"><small>16장 · 정합·위너·칼만 필터</small>최적의 필터<br><span>폭만 고르는 데서 모양까지 고르는 데로 나아간다.</span></a>
+      <a href="https://semi.euiyun.com/analog/chapters/noise.html"><small>ANALOGBOOK</small>회로의 잡음 예산<br><span>부품마다 |H|²를 곱해 출력에서 더하고 입력으로 되돌린다.</span></a>
+      <a href="https://semi.euiyun.com/analog/chapters/sigmadelta.html"><small>ANALOGBOOK</small>시그마–델타 변환기<br><span>양자화 잡음을 필터로 신호 대역 밖에 밀어낸다(잡음 성형).</span></a>
+      <a href="../../ode/chapters/transfer.html"><small>ODEBOOK</small>전달 함수<br><span>결정적 입력에 대한 H(s)와 극점. H(f)는 허수축 위의 값이다.</span></a>
+      <a href="../../numerical/chapters/fft.html"><small>NUMERICALBOOK</small>FFT와 빠른 컨볼루션<br><span>이 장의 추정과 필터를 실제로 계산하는 방법.</span></a>
+    </div>
+  </section>
+
+  <!-- =============================================================== summary -->
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>랜덤 신호가 필터를 지날 때 미리 계산할 수 있는 것은 파형이 아니라 통계다. 평균은 \(m_Y = m_XH(0)\).</li>
+      <li>\(R_Y\)에는 \(Y\)가 두 번 들어 있으므로 컨볼루션도 두 번이다: \(R_{YX} = h * R_X\), \(R_Y = R_{YX} * h(-\tau)\). 중간의 \(R_{YX}\)는 비대칭, 마지막 \(R_Y\)는 대칭이다.</li>
+      <li>주파수에서는 \(S_{YX} = HS_X\), \(S_Y = \lvert H\rvert^2S_X\). 위상은 지워지고, 출력 전력은 \(\int\lvert H\rvert^2S_X\,df\)다.</li>
+      <li>WSS 입력이 안정한 LTI 시스템을 먼 과거부터 지나면 출력도 WSS다. 켠 직후의 과도 구간은 정상이 아니다.</li>
+      <li>백색잡음 + RC: \(R_Y(\tau) = \frac{N_0}{4RC}e^{-\lvert\tau\rvert/RC}\). 저항의 열잡음이면 \(kT/C\)가 되어 \(R\)이 사라진다.</li>
+      <li>잡음 등가 대역폭 \(B_N\)을 쓰면 백색잡음의 출력 전력은 \(N_0B_N\lvert H\rvert_{\max}^2\). RC는 \(B_N = \frac\pi2f_{3\text{dB}}\).</li>
+      <li>모르는 시스템은 \(H = S_{YX}/S_X\)로 알아낸다. 입력과 무상관인 잡음은 평균에서 사라지고, 코히런스가 믿을 만한 주파수를 알려 준다.</li>
+      <li>\(\lvert H\rvert^2 = S_{\text{목표}}\)로 색을 입히고 \(1/S_X\)로 백색화한다. 가우시안 입력의 출력은 가우시안이다.</li>
+    </ol>
+  </section>
+
+  <!-- =============================================================== quiz -->
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>출력 자기상관을 구할 때 h와의 컨볼루션이 두 번 나오는 까닭은?</p><div class="opts">
+        <button class="opt">필터가 입력을 두 번 통과시키기 때문</button><button class="opt" data-correct>자기상관의 정의에 출력 Y가 두 번 곱해져 있고, 각각이 X의 컨볼루션이기 때문</button><button class="opt">양의 주파수와 음의 주파수를 따로 계산하기 때문</button><button class="opt">입력이 정상 과정이기 때문</button>
+      </div><div class="quiz-exp">\(E[Y(t+\tau)Y(t)]\)의 두 \(Y\)를 하나씩 \(X\)로 푼다. 앞의 것은 \(h(u)\)로, 뒤의 것은 뒤집힌 \(h(-u)\)로 들어간다.</div></div>
+      <div class="quiz-q"><p>양쪽 PSD가 \(10^{-6}\) V²/Hz인 백색잡음이 \(RC = 1\) ms인 필터를 지난다. 출력의 분산은?</p><div class="opts">
+        <button class="opt">\(2.5\times10^{-4}\) V²</button><button class="opt" data-correct>\(5\times10^{-4}\) V²</button><button class="opt">\(10^{-3}\) V²</button><button class="opt">\(3.2\times10^{-4}\) V²</button>
+      </div><div class="quiz-exp">\(N_0/2 = 10^{-6}\)이므로 \(N_0 = 2\times10^{-6}\). \(N_0/(4RC) = 2\times10^{-6}/(4\times10^{-3}) = 5\times10^{-4}\) V². 양쪽 밀도를 \(N_0\)로 잘못 넣으면 절반이 된다.</div></div>
+      <div class="quiz-q"><p>두 필터의 \(\lvert H(f)\rvert\)는 같고 위상만 다르다. 같은 WSS 입력을 넣을 때 옳은 것은?</p><div class="opts">
+        <button class="opt" data-correct>출력의 자기상관과 PSD는 같고, 입출력 교차상관은 다르다</button><button class="opt">출력의 PSD는 같지만 자기상관은 다르다</button><button class="opt">출력 파형까지 같다</button><button class="opt">출력의 전력이 다르다</button>
+      </div><div class="quiz-exp">\(S_Y = \lvert H\rvert^2S_X\)에는 위상이 없고 \(R_Y\)는 \(S_Y\)의 역변환이므로 둘 다 같다. \(S_{YX} = HS_X\)에는 위상이 남아 있다.</div></div>
+      <div class="quiz-q"><p>1차 RC 필터의 −3 dB 대역폭이 20 kHz다. 백색잡음의 출력 전력을 '밀도 × 대역폭'으로 셀 때 써야 할 대역폭은?</p><div class="opts">
+        <button class="opt">12.7 kHz</button><button class="opt">20 kHz</button><button class="opt" data-correct>31.4 kHz</button><button class="opt">40 kHz</button>
+      </div><div class="quiz-exp">\(B_N = \frac\pi2\times20 = 31.4\) kHz(한쪽 PSD \(N_0\)와 함께 쓴다). 완만하게 내려가는 꼬리로 들어오는 잡음까지 센 값이다.</div></div>
+      <div class="quiz-q"><p>분산 1인 백색 수열을 길이 16의 이동 평균에 넣었다. 출력의 분산과 \(R_Y[4]\)는?</p><div class="opts">
+        <button class="opt">1/16, 0</button><button class="opt" data-correct>1/16, 3/64</button><button class="opt">1/4, 3/16</button><button class="opt">1/16, 1/64</button>
+      </div><div class="quiz-exp">\(R_Y[k] = \frac{1}{M}(1 - \frac{\lvert k\rvert}{M})\). \(\frac1{16}\times\frac{12}{16} = \frac{3}{64}\). 두 평균이 표본 16개 중 12개를 함께 쓰기 때문에 상관이 생긴다.</div></div>
+      <div class="quiz-q"><p>마이크에 섞인 소음 때문에 \(S_Y/S_X\)로 구한 이득이 골짜기에서 실제보다 크게 나왔다. 기록을 100배 길게 재면?</p><div class="opts">
+        <button class="opt">\(S_Y/S_X\)도 정답으로 수렴한다</button><button class="opt" data-correct>\(S_Y/S_X\)의 치우침은 그대로이고, \(\lvert S_{YX}\rvert/S_X\)는 정답에 가까워진다</button><button class="opt">둘 다 나아지지 않는다</button><button class="opt">코히런스가 모든 주파수에서 1이 된다</button>
+      </div><div class="quiz-exp">\(S_Y/S_X = \lvert H\rvert^2 + S_V/S_X\)라서 소음 몫이 남는다. 교차 스펙트럼에서는 소음이 입력과 무상관이라 평균할수록 사라진다. 코히런스는 소음이 있는 한 1보다 작다.</div></div>
+      <div class="quiz-q"><p>백색 가우시안 잡음을 \(t = 0\)에 처음 넣은 RC 필터의 출력에 대해 옳은 것은?</p><div class="opts">
+        <button class="opt">처음부터 광의 정상이다</button><button class="opt">가우시안이 아니다</button><button class="opt" data-correct>분산이 \(1 - e^{-2t/RC}\)에 비례해 커지며 정상 상태에 다가간다</button><button class="opt">분산이 \(t\)에 비례해 끝없이 커진다</button>
+      </div><div class="quiz-exp">\(\operatorname{Var}Y(t) = \frac{N_0}{4RC}(1 - e^{-2t/RC})\). 매 시각 가우시안이지만 처음에는 정상이 아니다. 끝없이 커지는 것은 적분기(브라운 운동)의 경우다.</div></div>
+      <div class="quiz-q"><p>백색 수열(분산 1)로 PSD가 \(1.25 + \cos 2\pi\nu\)인 신호를 만들고, 그 신호를 인과적이고 안정한 필터로 다시 백색화하려 한다. 색 입히기 필터는?</p><div class="opts">
+        <button class="opt" data-correct>\([1,\ 0.5]\)</button><button class="opt">\([0.5,\ 1]\)</button><button class="opt">\([1.25,\ 1]\)</button><button class="opt">둘 다 상관없다</button>
+      </div><div class="quiz-exp">\([1, 0.5]\)와 \([0.5, 1]\)의 PSD는 같지만, 역필터가 안정한 것은 영점이 단위원 안에 있는 \([1, 0.5]\)(최소 위상)뿐이다.</div></div>
+    </div>
+  </section>
+</main>
+<script>
+/* ================================================================ 이 장의 도우미 */
+const LR = {
+  /** 고정 소수점 문자열(음수 부호는 −) */
+  n(v, d = 3) { return isFinite(v) ? v.toFixed(d).replace("-", "−") : "—"; },
+  /** 작은 그래프 상자: 위에는 캡션 자리를 둔다 */
+  box(w, h, o = {}) { const x = o.x || 44, y = o.y || 28; return { x, y, w: w - x - 26, h: h - y - (o.b || 24) }; },
+  /** 눈금 숫자(0.30000000000000004 방지) */
+  t: (v) => String(Number(v.toPrecision(4))).replace("-", "−"),
+  db: (v) => 10 * Math.log10(Math.max(v, 1e-12)),
+  /** 1차 저역(쌍선형 변환, f0에서 정확히 −3 dB) */
+  rc(nu0) { const K = Math.tan(Math.PI * nu0); return { b: [K / (1 + K), K / (1 + K)], a: [1, (K - 1) / (K + 1)] }; },
+  /** 이산 PSD 함수 S(ν)의 자기상관 R[k], k = 0..K (격자 역변환) */
+  acfOf(S, K, M = 2048) { const re = new Float64Array(M), im = new Float64Array(M); for (let i = 0; i < M; i++) re[i] = S(Math.min(i, M - i) / M); RP.fft(re, im, true); return Array.from(re.slice(0, K + 1)); },
+  rms(x) { let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / x.length); },
+  dots(ctx, C, data, col, r = 2) { ctx.save(); ctx.fillStyle = col; data.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(C.X(x), C.Y(y), r, 0, 7); ctx.fill(); }); ctx.restore(); },
+};
+
+/* ================================================================ 1. 파형은 다르고 통계는 같다 */
+(function () {
+  const FS = 1000, N = 2000, WARM = 400;
+  let seeds = [11, 12, 13], next = 14;
+  const redraw = MB.throttle(() => { calc(); A.redraw(); B.redraw(); });
+  const fc = MB.range("lr-dr-fc", (v) => v + " Hz", redraw);
+  let rec = [], last = null, th = 0;
+  function calc() {
+    const F = LR.rc(fc() / FS);
+    rec = seeds.map((sd, i) => {
+      const x = RP.rng(sd * 7919).white(N + WARM), y = RP.filter(F.b, F.a, x).slice(WARM);
+      if (i === seeds.length - 1) last = { x: x.slice(WARM), y };
+      return [LR.rms(x.slice(WARM)), LR.rms(y)];
+    });
+    th = Math.sqrt(LR.acfOf((nu) => RP.gain2(F.b, F.a, nu), 0)[0]);
+    MB.stat("lr-dr-n", seeds.length + "번"); MB.stat("lr-dr-m", LR.n(RP.mean(rec.map((r) => r[1])))); MB.stat("lr-dr-t", LR.n(th)); const o = rec.map((r) => r[1]); MB.stat("lr-dr-s", o.length > 1 ? LR.n((100 * Math.sqrt(RP.variance(o))) / RP.mean(o), 1) + "%" : "—");
+  }
+  calc();
+  const A = MB.canvas("#lr-cv-dr-wave", (ctx, w, h) => {
+    const P = MB.palette();
+    MB.chart(ctx, LR.box(w, h), { x: [0, 0.5], y: [-3.6, 3.6], yTicks: [-2, 0, 2], xFmt: (v) => LR.t(v) + (v >= 0.5 ? " s" : ""), series: [{ data: RP.xy(last.x.slice(0, 501), 0, 1 / FS), color: P.faint, width: 1 }, { data: RP.xy(last.y.slice(0, 501), 0, 1 / FS), color: P.accent, width: 2.4 }] });
+  }, { height: 190 });
+  const B = MB.canvas("#lr-cv-dr-dots", (ctx, w, h) => {
+    const P = MB.palette(), n = Math.max(24, seeds.length);
+    const C = MB.chart(ctx, LR.box(w, h), { x: [0, n + 1], y: [0, 1.25], yTicks: [0, 0.5, 1], xFmt: (v) => (v === 0 ? "" : v + "번째"), hlines: [{ y: 1, color: P.faint }, { y: th, color: P.accent }] });
+    LR.dots(ctx, C, rec.map((r, i) => [i + 1, r[0]]), P.dim, 3); LR.dots(ctx, C, rec.map((r, i) => [i + 1, r[1]]), P.accent, 3.6);
+  }, { height: 170 });
+  const add = (k) => { for (let i = 0; i < k; i++) seeds.push(next++); if (seeds.length > 80) seeds = seeds.slice(-80); redraw(); };
+  document.getElementById("lr-dr-one").addEventListener("click", () => add(1));
+  document.getElementById("lr-dr-many").addEventListener("click", () => add(20));
+  document.getElementById("lr-dr-reset").addEventListener("click", () => { seeds = [next++]; redraw(); });
+})();
+
+/* ================================================================ 2. 두 걸음 컨볼루션 */
+(function () {
+  const D = 0.02, L = 8, M = Math.round(L / D), V = (i) => -L + i * D; // v 격자 −8..8
+  const redraw = MB.throttle(() => { calc(); cs.forEach((c) => c.redraw()); });
+  const sgn = (v) => LR.n(v, 2);
+  const tau = MB.range("lr-ts-tau", sgn, redraw), rc = MB.range("lr-ts-rc", sgn, redraw), kind = MB.seg("lr-ts-in", redraw);
+  const RX = { white: (v) => Math.max(0, 1 - Math.abs(v) / 0.1) / 0.1, exp: (v) => Math.exp(-1.5 * Math.abs(v)), tri: (v) => Math.max(0, 1 - Math.abs(v)) };
+  let rx, ryx, ry, hf, key = "", cs = [];
+  function calc() {
+    const k = kind() + rc();
+    if (k !== key) {
+      key = k; const b = 1 / rc(), n = 2 * M + 1, f = RX[kind()];
+      hf = (t) => (t < -1e-9 ? 0 : b * Math.exp(-b * t));
+      rx = Float64Array.from({ length: n }, (_, i) => f(V(i)));
+      // 첫 표본에 1/2 가중(사다리꼴)
+      const hs = []; for (let u = 0; u * D < 12 * rc() && u < M; u++) hs.push(hf(u * D) * D * (u ? 1 : 0.5));
+      ryx = new Float64Array(n); ry = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let s = 0; for (let u = 0; u < hs.length && u <= i; u++) s += hs[u] * rx[i - u]; ryx[i] = s; }
+      for (let i = 0; i < n; i++) { let s = 0; for (let u = 0; u < hs.length && i + u < n; u++) s += hs[u] * ryx[i + u]; ry[i] = s; }
+    }
+    const i = Math.round((tau() + L) / D);
+    MB.stat("lr-ts-yx", LR.n(ryx[i])); MB.stat("lr-ts-y", LR.n(ry[i])); MB.stat("lr-ts-p", LR.n(ry[M]));
+  }
+  calc();
+  const pts = (arr) => { const o = []; for (let i = Math.round((L - 4) / D); i <= Math.round((L + 4) / D); i++) o.push([V(i), arr[i]]); return o; };
+  const fill = (ctx, C, f, col) => { ctx.save(); ctx.beginPath(); ctx.moveTo(C.X(-4), C.Y(0)); for (let v = -4; v <= 4.0001; v += D) ctx.lineTo(C.X(v), C.Y(f(v))); ctx.lineTo(C.X(4), C.Y(0)); ctx.closePath(); ctx.globalAlpha = 0.3; ctx.fillStyle = col; ctx.fill(); ctx.restore(); };
+  const at = (arr, v) => arr[MB.clamp(Math.round((v + L) / D), 0, 2 * M)];
+  const label = (ctx, C, s, x, y, col) => { ctx.save(); ctx.fillStyle = col; ctx.font = "600 12px " + getComputedStyle(document.body).getPropertyValue("--mono"); ctx.textBaseline = "bottom"; ctx.fillText(s, C.X(x), C.Y(y)); ctx.restore(); };
+  function panel(arr, hOf, name, hname) {
+    return (ctx, w, h) => {
+      const P = MB.palette(), t = tau(), src = arr(), hmax = 1 / rc(), a = Math.max(...src), sc = a * 0.85 / hmax; // h는 보기 좋게 줄여 그린다
+      const C = MB.chart(ctx, LR.box(w, h), { x: [-4, 4], y: [0, a * 1.22], yTicks: [0, +(a).toPrecision(2)], vlines: [{ x: t, color: P.dim }] });
+      fill(ctx, C, (v) => at(src, v) * hOf(v, t) / hmax, P.accent);
+      MB.chart(ctx, LR.box(w, h), { x: [-4, 4], y: [0, a * 1.22], yTicks: [], xTicks: [], series: [{ data: Array.from({ length: 401 }, (_, i) => [-4 + i * D, hOf(-4 + i * D, t) * sc]), color: P.accent2, width: 1.8, dash: [5, 3] }, { data: pts(src), color: P.text, width: 2 }] });
+      label(ctx, C, name, -3.9, a * 0.72, P.text); label(ctx, C, hname, -3.9, a * 0.48, P.accent2);
+    };
+  }
+  cs = [
+    MB.canvas("#lr-cv-ts-1", panel(() => rx, (v, t) => hf(t - v), "R_X(v)", "h(τ − v)"), { height: 168 }),
+    MB.canvas("#lr-cv-ts-2", panel(() => ryx, (v, t) => hf(v - t), "R_YX(v)", "h(v − τ)"), { height: 168 }),
+    MB.canvas("#lr-cv-ts-3", (ctx, w, h) => {
+      const P = MB.palette(), a = Math.max(...ry);
+      MB.chart(ctx, LR.box(w, h), { x: [-4, 4], y: [0, a * 1.22], yTicks: [0, +a.toPrecision(2)], vlines: [{ x: tau(), color: P.dim }], series: [{ data: pts(ry), color: P.accent, width: 2.6 }], points: [{ x: tau(), y: at(ry, tau()), color: P.accent, r: 5 }] });
+    }, { height: 158 }),
+  ];
+  let on = false; const btn = document.getElementById("lr-ts-play");
+  const loop = MB.loop(document.getElementById("lr-cv-ts-1"), (dt) => { if (!on) return; let t = tau() + dt * 1.1; if (t > 3) t = -3; tau.set(Math.round(t / D) * D < tau() + D && t > -3 ? tau() + D : t); });
+  loop.stop();
+  btn.addEventListener("click", () => { on = !on; btn.textContent = on ? "■ 멈춤" : "▶ τ 훑기"; on ? loop.start() : loop.stop(); });
+})();
+
+/* ================================================================ 3. 필터를 끌면 모두 바뀐다 */
+(function () {
+  const FS = 1000, N = 16384, K = 80, PHI = 0.9;
+  let seed = 21, x, y, WX, WY, R, thR, Sx, F, line = null, src = "";
+  const redraw = MB.throttle(() => { calc(); cs.forEach((c) => c.redraw()); });
+  const type = MB.seg("lr-ms-type", redraw), f0 = MB.range("lr-ms-f0", (v) => v + " Hz", redraw), Q = MB.range("lr-ms-q", (v) => LR.n(v, 1), redraw), inp = MB.seg("lr-ms-in", redraw);
+  const TONE = 0.12, AMP = 0.7; // 음의 진폭: 전력 AMP²/2
+  function calc() {
+    const nu = f0() / FS; F = type() === "rc" ? LR.rc(nu) : RP.biquad(type(), nu, Q());
+    const k = inp() + seed;
+    if (k !== src) {
+      src = k; const r = RP.rng(seed);
+      if (inp() === "ar") x = RP.ar1(r, N, PHI, 1);
+      else { x = r.white(N); if (inp() === "tone") { const ph = 2 * Math.PI * r.u(); for (let i = 0; i < N; i++) x[i] = x[i] + AMP * Math.cos(2 * Math.PI * TONE * i + ph); } }
+      WX = RP.welch(x, FS, { nper: 512 });
+    }
+    Sx = inp() === "ar" ? (v) => (1 - PHI * PHI) * RP.gain2([1], [1, -PHI], v) : () => 1; // 표본당 밀도
+    y = RP.filter(F.b, F.a, x); WY = RP.welch(y.slice(512), FS, { nper: 512 });
+    R = RP.acf(y.slice(512), K); thR = LR.acfOf((v) => Sx(v) * RP.gain2(F.b, F.a, v), K);
+    let px = 1; if (inp() === "tone") { const g = RP.gain2(F.b, F.a, TONE) * AMP * AMP / 2; thR = thR.map((v, i) => v + g * Math.cos(2 * Math.PI * TONE * i)); px += AMP * AMP / 2; }
+    const ms = (a) => LR.rms(a) ** 2;
+    MB.stat("lr-ms-px", `${LR.n(ms(x))} / ${LR.n(px)}`); MB.stat("lr-ms-py", `${LR.n(ms(y.slice(512)), 4)} / ${LR.n(thR[0], 4)}`);
+    Q.el.disabled = type() === "rc";
+  }
+  calc();
+  const wave = (get, col, top) => (ctx, w, h) => { const P = MB.palette(), d = get(), n = 251, q = top(), tk = Number((0.75 * q).toPrecision(1)); MB.chart(ctx, LR.box(w, h), { x: [0, 0.25], y: [-q, q], yTicks: [-tk, 0, tk], xTicks: [0, 0.1, 0.2], xFmt: (v) => LR.t(v) + " s", series: [{ data: RP.xy(d.slice(1000, 1000 + n), 0, 1 / FS), color: P[col], width: 1.5 }] }); };
+  let CS = null;
+  const cs = [
+    MB.canvas("#lr-cv-ms-x", wave(() => x, "dim", () => 4), { height: 170 }),
+    MB.canvas("#lr-cv-ms-y", wave(() => y, "accent", () => Math.max(0.05, 3.6 * Math.sqrt(thR[0]))), { height: 170 }),
+    MB.canvas("#lr-cv-ms-s", (ctx, w, h) => {
+      const P = MB.palette(), th = [], fs = [];
+      for (let i = 0; i <= 250; i++) { const f = i * 2; th.push([f, LR.db(Sx(f / FS) * RP.gain2(F.b, F.a, f / FS))]); }
+      const S = (W) => Array.from(W.f, (f, i) => [f, LR.db(W.S[i] * FS)]);
+      CS = MB.chart(ctx, LR.box(w, h), { x: [0, 500], y: [-45, 22], yTicks: [-40, -20, 0, 20], xTicks: [0, 100, 200, 300, 400, 500], series: [{ data: S(WX), color: P.faint, width: 1.2 }, { data: S(WY), color: P.accent, width: 1.7 }, { data: th, color: P.accent2, width: 1.6, dash: [5, 3] }], vlines: [{ x: f0(), color: P.accent2, dash: [], width: 1.6, label: "f₀" }] });
+    }, { height: 200 }),
+    MB.canvas("#lr-cv-ms-r", (ctx, w, h) => {
+      const P = MB.palette(), m = Math.max(thR[0], R[0]) * 1.12, lo = Math.min(-0.12 * m, ...thR.map((v) => v * 1.15));
+      const C = MB.chart(ctx, LR.box(w, h), { x: [-K, K], y: [lo, m], xFmt: (v) => LR.t(v) + (v === 0 ? "" : " ms"), xTicks: [-50, 0, 50], yFmt: (v) => String(+v.toPrecision(2)), series: [{ data: Array.from({ length: 2 * K + 1 }, (_, i) => [i - K, thR[Math.abs(i - K)]]), color: P.accent2, width: 1.8 }] });
+      LR.dots(ctx, C, Array.from({ length: 2 * K + 1 }, (_, i) => [i - K, R[Math.abs(i - K)]]).filter((_, i) => i % 2 === 0), P.accent, 1.9);
+    }, { height: 200 }),
+  ];
+  const cv = document.getElementById("lr-cv-ms-s"); let drag = false;
+  const move = (e) => { const b = cv.getBoundingClientRect(), px = e.clientX - b.left; f0.set(MB.clamp(Math.round(((px - CS.box.x) / CS.box.w) * 500), 5, 400)); };
+  cv.style.cursor = "ew-resize";
+  cv.addEventListener("pointerdown", (e) => { drag = true; cv.setPointerCapture(e.pointerId); move(e); });
+  cv.addEventListener("pointermove", (e) => { if (drag) move(e); });
+  ["pointerup", "pointercancel"].forEach((n) => cv.addEventListener(n, () => { drag = false; }));
+  document.getElementById("lr-ms-new").addEventListener("click", () => { seed++; redraw(); });
+})();
+
+/* ================================================================ 4. 잡음 등가 대역폭 */
+(function () {
+  const F3 = 100, FM = 300;
+  const G = { 1: (f) => 1 / (1 + (f / F3) ** 2), 2: (f) => 1 / (1 + (f / F3) ** 4), 4: (f) => 1 / (1 + (f / F3) ** 8), bp: (f) => (f <= 0 ? 0 : 1 / (1 + 25 * (f / F3 - F3 / f) ** 2)) };
+  const BN = { 1: F3 * Math.PI / 2, 2: F3 * (Math.PI / 4) / Math.sin(Math.PI / 4), 4: F3 * (Math.PI / 8) / Math.sin(Math.PI / 8), bp: Math.PI * F3 / 10 };
+  const type = MB.seg("lr-en-type", (v) => { B.set(v === "bp" ? 20 : 100); });
+  const redraw = MB.throttle(() => cv.redraw());
+  const B = MB.range("lr-en-b", (v) => v + " Hz", redraw);
+  let C = null;
+  const edges = () => (type() === "bp" ? [F3 - B() / 2, F3 + B() / 2] : [0, B()]);
+  const cv = MB.canvas("#lr-cv-en", (ctx, w, h) => {
+    const P = MB.palette(), g = G[type()], [a, b] = edges(), bn = BN[type()];
+    // 전체 넓이는 닫힌 식(꼬리 포함), 안쪽 넓이는 수치 적분
+    let inside = 0; const n = 2000; for (let i = 0; i < n; i++) inside += g(Math.max(0, a) + ((b - Math.max(0, a)) * (i + 0.5)) / n) * (b - Math.max(0, a)) / n;
+    const spill = bn - inside, gap = (b - a) - inside;
+    C = MB.chart(ctx, LR.box(w, h, { y: 34 }), { x: [0, FM], y: [0, 1.15], yTicks: [0, 0.5, 1], xFmt: (v) => LR.t(v) + (v === FM ? " Hz" : "") });
+    const area = (x0, x1, lo, hi, col) => { if (x1 <= x0) return; ctx.save(); ctx.beginPath(); for (let i = 0; i <= 200; i++) { const x = x0 + ((x1 - x0) * i) / 200; ctx.lineTo(C.X(x), C.Y(hi(x))); } for (let i = 200; i >= 0; i--) { const x = x0 + ((x1 - x0) * i) / 200; ctx.lineTo(C.X(x), C.Y(lo(x))); } ctx.closePath(); ctx.globalAlpha = 0.38; ctx.fillStyle = col; ctx.fill(); ctx.restore(); };
+    const zero = () => 0, one = () => 1, x0 = Math.max(0, a), x1 = Math.min(FM, b);
+    area(x1, FM, zero, g, P.accent2); if (type() === "bp") area(0.01, x0, zero, g, P.accent2); area(x0, x1, g, one, P.accent);
+    MB.chart(ctx, LR.box(w, h, { y: 34 }), { x: [0, FM], y: [0, 1.15], yTicks: [], xTicks: [], series: [{ data: Array.from({ length: 401 }, (_, i) => [(FM * i) / 400, g((FM * i) / 400)]), color: P.text, width: 2.4 }, { data: [[a, 0], [a, 1], [b, 1], [b, 0]], color: P.accent, width: 2 }] });
+    ctx.save(); ctx.fillStyle = P.accent; ctx.beginPath(); ctx.arc(C.X(x1), C.Y(0.5), 7, 0, 7); ctx.fill(); ctx.restore();
+    MB.stat("lr-en-out", LR.n(spill, 1) + " <small>Hz</small>"); MB.stat("lr-en-in", LR.n(gap, 1) + " <small>Hz</small>");
+    const e = 10 * Math.log10((b - a) / bn); MB.stat("lr-en-err", (e > 0.005 ? "+" : "") + LR.n(Math.abs(e) < 0.005 ? 0 : e, 2) + " <small>dB</small>");
+  }, { height: 300 });
+  const el = document.getElementById("lr-cv-en"); let drag = false; el.style.cursor = "ew-resize";
+  const move = (e) => { const f = ((e.clientX - el.getBoundingClientRect().left - C.box.x) / C.box.w) * FM; B.set(MB.clamp(Math.round(type() === "bp" ? 2 * Math.abs(f - F3) : f), 5, 300)); };
+  el.addEventListener("pointerdown", (e) => { drag = true; el.setPointerCapture(e.pointerId); move(e); });
+  el.addEventListener("pointermove", (e) => { if (drag) move(e); });
+  ["pointerup", "pointercancel"].forEach((n) => el.addEventListener(n, () => { drag = false; }));
+  document.getElementById("lr-en-ans").addEventListener("click", () => B.set(Math.round(BN[type()])));
+  document.getElementById("lr-en-3db").addEventListener("click", () => B.set(type() === "bp" ? 20 : 100));
+})();
+
+/* ================================================================ 5. 왜곡과 잡음의 균형 */
+(function () {
+  const FS = 2000, N = 82000, SHOW = 3 * FS, FC = [0.3, 0.5, 0.7, 1, 1.4, 2, 2.8, 4, 4.6, 5.6, 8, 11, 16, 22, 32, 50], NN = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2];
+  let seed = 5, s, x, y, key = "", trail = [], tkey = "";
+  const redraw = MB.throttle(() => { calc(); A.redraw(); B.redraw(); });
+  const fc = MB.steps("lr-mse-fc", FC, (v) => v + " Hz", 1.4, () => { fine = null; redraw(); }), n0 = MB.steps("lr-mse-n0", NN, (v) => String(v), 0.02, redraw), a = MB.range("lr-mse-a", (v) => LR.n(v, 1) + " Hz", redraw);
+  let fine = null; const F = () => fine || fc();
+  const A2 = () => 2 * Math.PI * a(), th = (f) => { const b = 2 * Math.PI * f, A = A2(); return [A / (A + b), (n0() * b) / 4]; };
+  const best = () => Math.max(0.05, (2 * Math.sqrt(A2() / n0()) - A2()) / (2 * Math.PI));
+  function calc() {
+    const k = [seed, n0(), a()].join();
+    if (k !== key) { key = k; const r = RP.rng(seed); s = RP.ar1(r, N, Math.exp(-A2() / FS), 1); const g = r.white(N, Math.sqrt((n0() / 2) * FS)); x = new Float64Array(N); for (let i = 0; i < N; i++) x[i] = s[i] + g[i]; }
+    const al = Math.exp((-2 * Math.PI * F()) / FS); y = RP.filter([1 - al], [1, -al], x);
+    let e = 0; const w = 2000; for (let i = w; i < N; i++) e += (y[i] - s[i]) ** 2; e /= N - w;
+    const t = th(F()); MB.stat("lr-mse-m", LR.n(e)); MB.stat("lr-mse-t", LR.n(t[0] + t[1])); MB.stat("lr-mse-o", LR.n(best(), 2) + " <small>Hz</small>");
+    if (key !== tkey) { tkey = key; trail = []; } trail = trail.filter((p) => p[0] !== F()); trail.push([F(), e]);
+  }
+  calc();
+  const A = MB.canvas("#lr-cv-mse-w", (ctx, w, h) => {
+    const P = MB.palette(), o = 4000, d = (z, m) => RP.xy(z.slice(o, o + SHOW), 0, 1 / FS, m);
+    MB.chart(ctx, LR.box(w, h), { x: [0, 3], y: [-3.6, 3.6], yTicks: [-2, 0, 2], xFmt: (v) => LR.t(v) + (v === 3 ? " s" : ""), series: [{ data: d(x, 700), color: MB.isDark() ? "rgba(150,160,175,.22)" : "rgba(90,100,115,.20)", width: 1 }, { data: d(s, 1400), color: P.accent2, width: 2.2 }, { data: d(y, 1400), color: P.accent, width: 2 }] });
+  }, { height: 200 });
+  const B = MB.canvas("#lr-cv-mse-c", (ctx, w, h) => {
+    const P = MB.palette(), g = Array.from({ length: 121 }, (_, i) => 0.3 * Math.pow(50 / 0.3, i / 120)), top = 1.3;
+    const C = MB.chart(ctx, LR.box(w, h), { x: [0.3, 50], y: [0, top], logX: true, xTicks: [0.3, 1, 3, 10, 30], xFmt: (v) => LR.t(v) + " Hz", yTicks: [0, 0.5, 1], series: [{ data: g.map((f) => [f, th(f)[0]]), color: P.accent2, width: 1.6, dash: [5, 3] }, { data: g.map((f) => [f, th(f)[1]]), color: P.dim, width: 1.6, dash: [2, 3] }, { data: g.map((f) => [f, th(f)[0] + th(f)[1]]), color: P.text, width: 2.4 }], vlines: [{ x: best(), color: P.ok, label: "최적" }] });
+    LR.dots(ctx, C, trail.filter((p) => p[1] < top), P.accent, 3.4); const m = th(F()); LR.dots(ctx, C, [[F(), Math.min(top, m[0] + m[1])]], P.accent, 6);
+    ctx.save(); ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--font"); ctx.textBaseline = "bottom"; ctx.fillStyle = P.accent2; ctx.fillText("왜곡", C.X(0.33), C.Y(Math.max(0.12, th(0.33)[0])) + 20);
+    const fN = Math.min(40, 2 * 0.75 / (Math.PI * n0())); ctx.fillStyle = P.dim; ctx.textAlign = "right"; ctx.fillText("잡음", C.X(fN) - 6, C.Y(th(fN)[1]) - 2); ctx.restore();
+  }, { height: 190 });
+  document.getElementById("lr-mse-opt").addEventListener("click", () => { const v = best(); fc.set(FC[MB.nearest(FC, v)], false); fine = +v.toFixed(2); document.getElementById("lr-mse-fc-out").textContent = LR.n(v, 2) + " Hz"; redraw(); });
+  document.getElementById("lr-mse-new").addEventListener("click", () => { seed++; redraw(); });
+})();
+
+/* ================================================================ 6. 시스템 식별 */
+(function () {
+  const FS = 1000, NP = 256, NS = [512, 1024, 2048, 4096, 8192, 16384, 32768, 65536];
+  // 상자: 두 바이쿼드를 이은 필터(봉우리 하나, 골 하나)
+  const notch = (nu, q) => { const w = 2 * Math.PI * nu, al = Math.sin(w) / (2 * q), d = 1 + al; return { b: [1 / d, (-2 * Math.cos(w)) / d, 1 / d], a: [1, (-2 * Math.cos(w)) / d, (1 - al) / d] }; };
+  const BOX = [[["lp", 0.12, 4], [0.3, 1.2]], [["bp", 0.2, 1.5], [0.08, 1]], [["hp", 0.1, 3], [0.33, 1.5]], [["lp", 0.25, 6], [0.12, 1.4]]];
+  let box = 0, seed = 31, est = null;
+  const redraw = MB.throttle(() => { calc(); A.redraw(); B.redraw(); });
+  const n = MB.steps("lr-id-n", NS, (v) => LR.n(v / FS, 1) + " s", 16384, redraw), sv = MB.range("lr-id-v", (v) => LR.n(v, 2), redraw), inp = MB.seg("lr-id-in", redraw), show = MB.check("lr-id-show", redraw);
+  const filt = () => { const [p, q] = BOX[box]; return [RP.biquad(...p), notch(...q)]; };
+  const gain = (nu) => filt().reduce((g, f) => g * RP.gain2(f.b, f.a, nu), 1);
+  function calc() {
+    const r = RP.rng(seed), N = n(), lp = RP.biquad("lp", 0.12), W = 600; let x = r.white(N + W); if (inp() === "low") x = RP.filter(lp.b, lp.a, RP.filter(lp.b, lp.a, x));
+    let y = filt().reduce((z, f) => RP.filter(f.b, f.a, z), x); x = x.slice(W); y = y.slice(W); for (let i = 0; i < N; i++) y[i] += r.n(0, sv());
+    const w = RP.window("hann", NP), m = NP / 2 + 1, xx = new Float64Array(m), yy = new Float64Array(m), cr = new Float64Array(m), ci = new Float64Array(m); let K = 0;
+    for (let s = 0; s + NP <= N; s += NP / 2) {
+      const a = new Float64Array(NP), b = new Float64Array(NP), c = new Float64Array(NP), d = new Float64Array(NP);
+      for (let i = 0; i < NP; i++) { a[i] = x[s + i] * w[i]; c[i] = y[s + i] * w[i]; }
+      RP.fft(a, b); RP.fft(c, d); K++;
+      for (let i = 0; i < m; i++) { xx[i] += a[i] * a[i] + b[i] * b[i]; yy[i] += c[i] * c[i] + d[i] * d[i]; cr[i] += c[i] * a[i] + d[i] * b[i]; ci[i] += d[i] * a[i] - c[i] * b[i]; } // Y·X*
+    }
+    const H = [], H2 = [], G = [], e1 = [], e2 = [];
+    for (let i = 1; i < m - 1; i++) { const f = (i * FS) / NP, c2 = cr[i] * cr[i] + ci[i] * ci[i], h = LR.db(c2 / (xx[i] * xx[i])), g = LR.db(yy[i] / xx[i]), t = LR.db(gain(i / NP)); H.push([f, h]); H2.push([f, g]); G.push([f, c2 / (xx[i] * yy[i])]); if (f >= 10 && f <= 450) { e1.push(Math.abs(h - t)); e2.push(Math.abs(g - t)); } }
+    const med = (a) => a.slice().sort((p, q) => p - q)[a.length >> 1];
+    est = { H, H2, G }; MB.stat("lr-id-k", K + "개"); MB.stat("lr-id-e1", LR.n(med(e1), 2)); MB.stat("lr-id-e2", LR.n(med(e2), 2));
+  }
+  calc();
+  const A = MB.canvas("#lr-cv-id-h", (ctx, w, h) => {
+    const P = MB.palette(), t = Array.from({ length: 249 }, (_, i) => [(i + 1) * 2, LR.db(gain((i + 1) / 500))]);
+    MB.chart(ctx, LR.box(w, h), { x: [0, 500], y: [-42, 24], yTicks: [-40, -20, 0, 20], xFmt: (v) => LR.t(v) + (v === 500 ? " Hz" : ""), series: [{ data: est.H2, color: P.dim, width: 1.4, dash: [4, 3] }, ...(show() ? [{ data: t, color: P.accent2, width: 4 }] : []), { data: est.H, color: P.accent, width: 1.9 }] });
+  }, { height: 240 });
+  const B = MB.canvas("#lr-cv-id-c", (ctx, w, h) => {
+    const P = MB.palette();
+    MB.chart(ctx, LR.box(w, h), { x: [0, 500], y: [0, 1.08], yTicks: [0, 0.5, 1], xFmt: (v) => LR.t(v) + (v === 500 ? " Hz" : ""), series: [{ data: est.G, color: P.accent, width: 1.8, fill: MB.isDark() ? "rgba(59,201,219,.14)" : "rgba(11,114,133,.12)" }] });
+  }, { height: 150 });
+  document.getElementById("lr-id-box").addEventListener("click", () => { box = (box + 1) % BOX.length; redraw(); });
+  document.getElementById("lr-id-new").addEventListener("click", () => { seed++; redraw(); });
+})();
+
+/* ================================================================ 7. 색 입히기와 백색화 */
+(function () {
+  const N = 32768, T = 64, M = 512, NU = [0, 0.06, 0.12, 0.2, 0.28, 0.36, 0.43, 0.5];
+  const PRE = { low: [15, 9, 0, -8, -13, -17, -19, -20], peak: [-15, -12, -4, 16, -4, -12, -15, -16], high: [-20, -18, -14, -7, 0, 7, 12, 14], notch: [5, 5, 3, -18, 3, 5, 5, 5], flat: [0, 0, 0, 0, 0, 0, 0, 0] };
+  let seed = 41, dB = PRE.low.slice(), x = null, xs = 0, out, W, h, pow;
+  const redraw = MB.throttle(() => { calc(); pl.redraw(); B.redraw(); });
+  const pre = MB.seg("lr-sh-pre", (v) => { dB = PRE[v].slice(); pl.points.forEach((p, i) => { p.y = dB[i]; }); redraw(); }), mode = MB.seg("lr-sh-mode", redraw);
+  const target = (nu) => { let i = 0; while (i < NU.length - 2 && nu > NU[i + 1]) i++; const t = MB.clamp((nu - NU[i]) / (NU[i + 1] - NU[i]), 0, 1); return dB[i] + (dB[i + 1] - dB[i]) * (0.5 - 0.5 * Math.cos(Math.PI * t)); };
+  function fir(sign) { const re = new Float64Array(M), im = new Float64Array(M); for (let i = 0; i < M; i++) re[i] = Math.pow(10, (sign * target(Math.min(i, M - i) / M)) / 20); RP.fft(re, im, true); return Array.from({ length: 2 * T + 1 }, (_, i) => { const k = i - T; return re[MB.mod(k, M)] * (0.5 + 0.5 * Math.cos((Math.PI * k) / (T + 1))); }); }
+  /** 긴 FIR은 겹침 저장 없이 FFT 한 번으로(원형 컨볼루션) */
+  function conv(z, f) { const L = z.length, a = Float64Array.from(z), b = new Float64Array(L), c = new Float64Array(L), d = new Float64Array(L); f.forEach((v, i) => { c[MB.mod(i - T, L)] = v; }); RP.fft(a, b); RP.fft(c, d); for (let i = 0; i < L; i++) { const p = a[i] * c[i] - b[i] * d[i]; b[i] = a[i] * d[i] + b[i] * c[i]; a[i] = p; } RP.fft(a, b, true); return a; }
+  function calc() {
+    if (xs !== seed) { xs = seed; x = RP.rng(seed).white(N); }
+    h = fir(1); out = conv(x, h); pow = h.reduce((s, v) => s + v * v, 0);
+    if (mode() === "white") { const g = fir(-1); out = conv(out, g); pow = 1; }
+    W = RP.welch(out, 1, { nper: 256 }); const R = RP.acf(out, 1);
+    MB.stat("lr-sh-p", LR.n(R[0], 2)); MB.stat("lr-sh-t", LR.n(pow, 2)); MB.stat("lr-sh-r", LR.n(R[1] / R[0], 2));
+    document.getElementById("lr-sh-cap").textContent = mode() === "white" ? "다시 백색화한 신호, 표본 300개 (크기는 표준편차 단위)" : "색을 입힌 신호, 표본 300개 (크기는 표준편차 단위)";
+  }
+  calc();
+  const pl = MB.plane("#lr-cv-sh-s", {
+    x: [-0.06, 0.535], y: [-29, 32], aspect: 0.4, maxHeight: 260, minHeight: 210, grid: false, axes: false,
+    points: NU.map((v, i) => ({ x: v, y: dB[i], lock: "x", constrain(p) { return { x: v, y: MB.clamp(p.y, -20, 20) }; } })),
+    draw(P, api) {
+      const c = P.P; api.points.forEach((p) => { p.color = c.accent2; });
+      [-20, -10, 0, 10, 20].forEach((d) => { P.line(0, d, 0.5, d, { color: d ? c.grid : c.axis, width: 1 }); P.text(String(d).replace("-", "−"), -0.004, d, { align: "right", baseline: "middle", size: 11, color: c.dim }); });
+      [0, 0.1, 0.2, 0.3, 0.4, 0.5].forEach((v) => { P.line(v, -22, v, 22, { color: c.grid, width: 1 }); P.text(v === 0.5 ? "ν=0.5" : String(v), v, -23, { align: "center", baseline: "top", size: 11, color: c.dim }); });
+      const pt = (f, o) => { const q = []; for (let i = 0; i <= 200; i++) q.push([i / 400, MB.clamp(f(i / 400), -24, 24)]); for (let i = 1; i < q.length; i++) P.line(q[i - 1][0], q[i - 1][1], q[i][0], q[i][1], o); };
+      pt(target, { color: c.accent2, width: 2 });
+      for (let i = 1; i < W.f.length; i++) P.line(W.f[i - 1], MB.clamp(LR.db(W.S[i - 1]), -24, 24), W.f[i], MB.clamp(LR.db(W.S[i]), -24, 24), { color: c.accent, width: 1.8 });
+    },
+    onDrag(p, i) { dB[i] = p.y; redraw(); },
+  });
+  const B = MB.canvas("#lr-cv-sh-w", (ctx, w, hh) => {
+    const P = MB.palette(), s = LR.rms(out);
+    MB.chart(ctx, LR.box(w, hh), { x: [0, 300], y: [-4, 4], yTicks: [-3, 0, 3], yFmt: (v) => String(v).replace("-", "−") + "σ", series: [{ data: RP.xy(out.slice(1000, 1301).map((v) => v / s)), color: P.accent, width: 1.5 }] });
+  }, { height: 170 });
+  document.getElementById("lr-sh-new").addEventListener("click", () => { seed++; redraw(); });
+})();
+
+/* ================================================================ 8. 과도 구간 */
+(function () {
+  const DT = 0.005, n = 400, M = 600;
+  let seed = 51, Y = null, V = null;
+  const redraw = MB.throttle(() => { calc(); A.redraw(); B.redraw(); });
+  const rc = MB.range("lr-tr-rc", (v) => LR.n(v, 2) + " s", redraw), t = MB.range("lr-tr-t", (v) => LR.n(v, 2) + " s", redraw), init = MB.seg("lr-tr-init", redraw);
+  const th = (u) => (init() === "stat" ? 1 : 1 - Math.exp((-2 * u) / rc()));
+  function calc() {
+    const r = RP.rng(seed), al = Math.exp(-DT / rc()), s = Math.sqrt(1 - al * al), z = init() === "stat" ? 1 : 0; Y = []; V = new Float64Array(n + 1);
+    for (let m = 0; m < M; m++) { const y = new Float64Array(n + 1); y[0] = z * r.n(); for (let i = 1; i <= n; i++) y[i] = al * y[i - 1] + s * r.n(); for (let i = 0; i <= n; i++) V[i] += (y[i] * y[i]) / M; if (m < 40) Y.push(y); }
+    const v = V[Math.round(t() / DT)]; MB.stat("lr-tr-m", LR.n(v)); MB.stat("lr-tr-th", LR.n(th(t()))); MB.stat("lr-tr-r", LR.n(100 * th(t()), 1) + "%");
+  }
+  calc();
+  const band = (s) => Array.from({ length: 101 }, (_, i) => [i / 50, s * 2 * Math.sqrt(th(i / 50))]);
+  const A = MB.canvas("#lr-cv-tr-p", (ctx, w, h) => {
+    const P = MB.palette(); ctx.save();
+    MB.chart(ctx, LR.box(w, h), { x: [0, 2], y: [-3.6, 3.6], yTicks: [-2, 0, 2], xFmt: (v) => LR.t(v) + (v === 2 ? " s" : ""), series: [...Y.map((y, i) => ({ data: RP.xy(y, 0, DT, 300), color: i === 0 ? P.accent : MB.isDark() ? "rgba(59,201,219,.26)" : "rgba(11,114,133,.22)", width: i === 0 ? 2 : 1 })), { data: band(1), color: P.accent2, width: 2 }, { data: band(-1), color: P.accent2, width: 2 }], vlines: [{ x: t(), color: P.dim }] }); ctx.restore();
+  }, { height: 280 });
+  const B = MB.canvas("#lr-cv-tr-v", (ctx, w, h) => {
+    const P = MB.palette(), i = Math.round(t() / DT);
+    MB.chart(ctx, LR.box(w, h), { x: [0, 2], y: [0, 1.4], yTicks: [0, 0.5, 1], xFmt: (v) => LR.t(v) + (v === 2 ? " s" : ""), series: [{ data: RP.xy(V, 0, DT, 500), color: P.accent, width: 2 }, { data: Array.from({ length: 201 }, (_, k) => [k / 100, th(k / 100)]), color: P.accent2, width: 2, dash: [6, 4] }], vlines: [{ x: t(), color: P.dim }], points: [{ x: t(), y: V[i], color: P.accent, r: 5 }] });
+  }, { height: 280 });
+  document.getElementById("lr-tr-new").addEventListener("click", () => { seed++; redraw(); });
+})();
+</script>
+</body>
+</html>

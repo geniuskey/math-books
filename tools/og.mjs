@@ -1,4 +1,4 @@
-// Render the 1200×630 share images: og.png (shelf home), linear/og.png (LinearBook), calculus/og.png (CalculusBook), ode/og.png (ODEBook) and numerical/og.png (NumericalBook).
+// Render the 1200×630 share images: og.png (shelf home), linear/og.png (LinearBook), calculus/og.png (CalculusBook), ode/og.png (ODEBook), numerical/og.png (NumericalBook) and random/og.png (RandomBook).
 // Usage: node tools/og.mjs   (rerun after books, chapters or simulators change). Needs Playwright.
 // Covers use the same shelf.css and covers.js as the home page; stats are counted like shared/js/shelf.js.
 import { chromium } from 'playwright';
@@ -14,7 +14,7 @@ const books = window.MATH_BOOKS;
 const live = books.filter((b) => b.status !== 'planned');
 const chapters = live.reduce((n, b) => n + (b.chapters || 0), 0);
 const simulators = Math.floor(live.reduce((n, b) => n + (b.simulators || 0), 0) / 50) * 50;
-const titles = { mathbook: '공학 수학', linearbook: '선형대수', 'probability-statistics': '확률과 통계', calculusbook: '미적분', odebook: '미분방정식', numericalbook: '수치해석' };
+const titles = { mathbook: '공학 수학', linearbook: '선형대수', 'probability-statistics': '확률과 통계', calculusbook: '미적분', odebook: '미분방정식', numericalbook: '수치해석', randombook: '랜덤 프로세스' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const base = `
@@ -39,7 +39,7 @@ const shelfCovers = books.map((b) => `<div class="book${b.status === 'planned' ?
   </div></div></div>`).join('');
 
 const shelf = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>${read('shelf.css')}</style><style>${base}
-  .case { --gap:34px; position:absolute; left:640px; top:70px; width:470px; display:grid; grid-template-columns:repeat(3,1fr); column-gap:var(--gap); row-gap:34px; }
+  .case { --gap:28px; position:absolute; left:572px; top:112px; width:574px; display:grid; grid-template-columns:repeat(4,1fr); column-gap:var(--gap); row-gap:34px; }
   .book.planned .book-cover { filter:saturate(.55) brightness(.8); }
   .book-cover { padding:12% 9% 9% 13%; }
   .book-cover strong { margin-top:0; font-size:15px; white-space:nowrap; letter-spacing:-.05em; }
@@ -50,7 +50,7 @@ const shelf = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style
     <div class="brand">${read('favicon.svg')}<span>MathBooks</span></div>
     <div class="eyebrow">INTERACTIVE MATH TEXTBOOKS</div>
     <h1>정의를 외우기 전에,<br><span class="soft">직접 끌고 바꿔 보며</span><br><span class="warm">배우는 수학</span></h1>
-    <p class="lead">공학 수학 입문, 선형대수, 미적분, 미분방정식,<br>확률과 통계에서 수치해석까지 한 서가에서.</p>
+    <p class="lead">공학 수학 입문, 선형대수, 미적분, 미분방정식,<br>수치해석, 확률과 통계, 랜덤 프로세스를 한 서가에서.</p>
     <div class="stats"><span><b>${live.length}</b>권 공개</span><span><b>${chapters}</b>개 장</span><span><b>${simulators.toLocaleString('ko-KR')}+</b>시뮬레이터</span></div>
   </div>
   <div class="url">math.euiyun.com</div>
@@ -202,9 +202,41 @@ const numericalPage = `<!doctype html><html lang="ko"><head><meta charset="utf-8
   <div class="art">${numArt}</div>
 </body></html>`;
 
+// RandomBook: Brownian sample paths fanning out inside ±2√t, with the Gaussian cross-section on the right.
+const randomArt = (() => {
+  const W = {}; new Function('window', read('random/js/random.js'))(W);
+  const r = W.RP.rng(11), N = 200, x0 = 60, len = 350, cy = 290, k = 78, X = (i) => x0 + len * i / N, Y = (v) => cy - k * v;
+  const D = Array.from({ length: 1500 }, () => W.RP.brown(r, N, 1)), path = (d) => 'M' + Array.from(d, (v, i) => X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('L');
+  let s = `<line x1="40" y1="${cy}" x2="560" y2="${cy}" stroke="#ffffff40" stroke-width="2"/>`;
+  D.slice(1, 70).forEach((d) => { s += `<path d="${path(d)}" fill="none" stroke="#3bc9db" stroke-opacity=".32" stroke-width="1.6"/>`; });
+  [2, -2].forEach((q) => { s += `<path d="${path(Array.from({ length: N + 1 }, (_, i) => q * Math.sqrt(i / N)))}" fill="none" stroke="#ffffffa0" stroke-width="2.4" stroke-dasharray="9 7"/>`; });
+  s += `<path d="${path(D[0])}" fill="none" stroke="#ffc53d" stroke-width="4" stroke-linejoin="round"/><circle cx="${X(N)}" cy="${Y(D[0][N])}" r="9" fill="#ffc53d" stroke="#0f1228" stroke-width="3"/>`;
+  const B = 26, bw = 6.4 / B, H = new Array(B).fill(0); D.forEach((d) => { const b = Math.floor((d[N] + 3.2) / bw); if (b >= 0 && b < B) H[b]++; });
+  const hx = X(N) + 16, sc = 290;
+  H.forEach((n, b) => { s += `<rect x="${hx}" y="${(Y(-3.2 + (b + 1) * bw) + 1).toFixed(1)}" width="${(n / D.length / bw * sc).toFixed(1)}" height="${(k * bw - 2).toFixed(1)}" fill="#3bc9db" fill-opacity=".5"/>`; });
+  let g = ''; for (let i = 0; i <= 120; i++) { const v = -3.2 + 6.4 * i / 120; g += (i ? 'L' : 'M') + (hx + sc * Math.exp(-v * v / 2) / Math.sqrt(2 * Math.PI)).toFixed(1) + ' ' + Y(v).toFixed(1); }
+  s += `<path d="${g}" fill="none" stroke="#fff" stroke-width="3"/><text x="44" y="556" fill="#ffc53d" font-family="monospace" font-size="30" font-weight="700">B(t) ~ N(0, t)</text>`;
+  return `<svg viewBox="0 0 600 600" width="600" height="600"><defs><clipPath id="c"><rect x="20" y="20" width="560" height="560" rx="28"/></clipPath></defs><rect x="20" y="20" width="560" height="560" rx="28" fill="#0f1228" stroke="#2a2f55"/><g clip-path="url(#c)">${s}</g></svg>`;
+})();
+const random = books.find((b) => b.id === 'randombook');
+const randomPage = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>${read('shelf.css')}</style><style>${base}
+  .art { position:absolute; right:40px; top:15px; }
+  .eyebrow, .url, h1 .warm { color:#3bc9db; } h1 .soft { color:#ffd98a; }
+</style></head><body>
+  <div class="left">
+    <div class="brand">${read('random/favicon.svg')}<span>RandomBook</span></div>
+    <div class="eyebrow">INTERACTIVE RANDOM PROCESSES</div>
+    <h1>파형은<br><span class="soft">매번 달라도</span><br><span class="warm">통계는 매번 같다</span></h1>
+    <p class="lead">정상성과 전력스펙트럼, LTI 통과와 잡음,<br>브라운 운동과 대기행렬을 뿌려 보며 익히는 랜덤 프로세스.</p>
+    <div class="stats"><span><b>4</b>부</span><span><b>18</b>개 장</span><span><b>${Math.floor(random.simulators / 10) * 10}+</b>시뮬레이터</span></div>
+  </div>
+  <div class="url">math.euiyun.com/random/</div>
+  <div class="art">${randomArt}</div>
+</body></html>`;
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-for (const [html, out] of [[shelf, 'og.png'], [linearPage, 'linear/og.png'], [calculusPage, 'calculus/og.png'], [odePage, 'ode/og.png'], [numericalPage, 'numerical/og.png']]) {
+for (const [html, out] of [[shelf, 'og.png'], [linearPage, 'linear/og.png'], [calculusPage, 'calculus/og.png'], [odePage, 'ode/og.png'], [numericalPage, 'numerical/og.png'], [randomPage, 'random/og.png']]) {
   await page.setContent(html, { waitUntil: 'networkidle' });
   await page.addScriptTag({ content: read('shared/js/covers.js') });
   await page.evaluate(async () => {
@@ -214,4 +246,4 @@ for (const [html, out] of [[shelf, 'og.png'], [linearPage, 'linear/og.png'], [ca
   await page.screenshot({ path: join(root, out) });
 }
 await browser.close();
-console.log(`og.png: ${live.length} books, ${chapters} chapters, ${simulators}+ simulators; linear/og.png: ${linear.simulators} simulators; calculus/og.png: ${calculus.simulators} simulators; ode/og.png: ${ode.simulators} simulators; numerical/og.png: ${numerical.simulators} simulators`);
+console.log(`og.png: ${live.length} books, ${chapters} chapters, ${simulators}+ simulators; linear/og.png: ${linear.simulators} simulators; calculus/og.png: ${calculus.simulators} simulators; ode/og.png: ${ode.simulators} simulators; numerical/og.png: ${numerical.simulators} simulators; random/og.png: ${random.simulators} simulators`);

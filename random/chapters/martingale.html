@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>마팅게일: 조건부 기댓값·정지 시간·선택 정지 정리·도박꾼의 파산·순차 검정 · RandomBook</title>
+<meta name="description" content="측도론 없이 읽는 마팅게일. 조건부 기댓값과 정보의 흐름, 공정한 게임의 정의, 정지 시간과 선택 정지 정리의 조건, 도박꾼의 파산, 두 배 걸기의 함정, 순차 확률비 검정, 둡 부등식과 수렴 정리를 시뮬레이터로 익힌다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .mg-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); line-height: 1.65; overflow-wrap: anywhere; }
+  .mg-msg b { color: var(--text); }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="martingale">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 15</div>
+    <h1 data-no-glossary>마팅게일</h1>
+    <p class="definition"><dfn>마팅게일</dfn><span class="en">(martingale)</span>이란 지금까지의 모든 기록을 알 때 다음 값의 기댓값이 언제나 지금 값과 같은 랜덤 프로세스입니다. 공정한 게임에서 도박꾼이 가진 돈의 모형이며, 알맞은 조건 아래에서는 언제 멈추어도 평균이 변하지 않는다는 성질 덕분에 도달 확률과 대기 시간, 순차 검정을 계산하는 도구로 쓰입니다.</p>
+    <p class="lead">마팅게일은 측도론 책에서 처음 만나면 기호의 벽처럼 보입니다. 그러나 알맹이는 한 문장입니다. <b>"공정한 게임은 어떻게 걸어도, 언제 그만두어도 공정하다."</b> 이 장은 이 문장을 정확하게 만들고, 어떤 조건이 빠지면 거짓이 되는지 밝힙니다. 그런 다음 이 한 문장으로 도박꾼의 파산 확률, 동전 무늬의 대기 시간, 임상시험을 도중에 멈추는 규칙을 계산합니다. 필요한 것은 조건부 확률과 평균뿐입니다.</p>
+    <ul class="objectives">
+      <li>조건부 기댓값 \(E[Y\mid X]\)가 수가 아니라 확률 변수임을 설명하고, 최선의 예측이라는 뜻을 증명한다.</li>
+      <li>주어진 과정이 마팅게일인지 한 걸음 기댓값으로 확인하고, 랜덤 워크에서 여러 마팅게일을 만든다.</li>
+      <li>베팅 전략이 공정함을 바꾸지 못하는 까닭을 말하고, 정지 시간인 규칙과 아닌 규칙을 가른다.</li>
+      <li>선택 정지 정리를 <b>조건과 함께</b> 쓰고, 두 배 걸기가 어느 조건을 어기는지 짚는다.</li>
+      <li>파산 확률과 기대 시간, 왈드 등식, 순차 확률비 검정의 경계를 마팅게일로 유도한다.</li>
+      <li>둡의 최대 부등식과 수렴 정리를 폴리아 항아리와 브라운 운동에서 확인한다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>도중에 멈출 수 있는 임상시험</b></div>
+      <div class="o-body"><p>신약 시험에 환자 1,000명을 계획했습니다. 200명째에 벌써 효과가 뚜렷해 보이면, 남은 환자에게 가짜 약을 계속 주는 것은 옳지 않습니다. 그렇다고 결과를 볼 때마다 "유의하면 멈추자"고 하면 안 됩니다. 효과가 없는 약도 다섯 번 들여다보면 5%가 아니라 14%의 확률로 한 번은 '유의'하게 나옵니다. 우연이 가장 좋아 보이는 순간을 골라 멈추기 때문입니다.</p>
+        <p>제2차 세계대전 중 군수품 검사를 연구하던 왈드<span class="en">(Abraham Wald)</span>는 <b>언제 멈추어도 오류 확률이 지켜지는</b> 검정을 만들었습니다. 비결은 우도비라는 양이 마팅게일이라는 데 있습니다. 공정한 게임은 (뒤에서 밝힐 조건 아래) 언제 멈추어도 공정하므로, 멈추는 순간을 골라 이득을 볼 수 없습니다.</p>
+        <div class="o-chain"><span>자료를 보며 멈추고 싶다</span><i>→</i><span>멈추는 순간을 고르면 오류가 부푼다</span><i>→</i><span class="tool">E[M<sub>τ</sub>] = E[M₀]</span><i>→</i><span>순차 검정</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="conditional-expectation">
+    <h2>조건부 기댓값: 일부만 알 때의 최선의 예측</h2>
+    <div class="problem"><strong>주사위 하나만 보았다</strong>
+      <p>주사위 두 개를 던졌고 첫째 눈 \(X\)만 보았습니다. 두 눈의 합 \(X+Y\)를 얼마로 예측해야 할까요? 첫째가 2였다면 \(2+3.5 = 5.5\), 6이었다면 \(9.5\)입니다. 예측은 <b>본 것에 따라</b> 달라집니다.</p></div>
+    <p>\(X = x\)라는 정보를 얻은 뒤의 평균 \(E[Y\mid X=x]\)는 \(x\)마다 하나의 수입니다. 그런데 \(x\)는 던져 봐야 압니다. 그래서 \(x\) 자리에 아직 모르는 \(X\)를 그대로 넣은 \(E[Y\mid X]\)는 <b>\(X\)의 함수인 확률 변수</b>입니다. 주사위 예에서 \(E[X+Y\mid X] = X+3.5\)입니다. 이 구별이 마팅게일의 절반입니다.</p>
+    <div class="callout deep"><strong>정의 15.1 (조건부 기댓값)</strong> \(g(x) = E[Y\mid X=x]\)라 할 때 \(E[Y\mid X] = g(X)\)를 \(X\)가 주어진 \(Y\)의 <span class="term">조건부 기댓값</span>이라 한다. 여러 개를 알 때도 똑같이 \(E[Y\mid X_1,\dots,X_n] = g(X_1,\dots,X_n)\)이다. (엄밀한 정의는 확률 0인 조건까지 다루지만, 이 장의 예는 모두 이 정의로 충분하다.)</div>
+    <div class="callout deep"><strong>정리 15.2 (네 가지 계산 규칙)</strong> 기댓값이 모두 존재할 때
+      <ol>
+        <li><b>평균의 평균</b>: \(E\big[E[Y\mid X]\big] = E[Y]\).</li>
+        <li><b>아는 것은 상수</b>: \(E[h(X)\,Y\mid X] = h(X)\,E[Y\mid X]\).</li>
+        <li><b>상관없는 정보</b>: \(Y\)가 \(X\)와 독립이면 \(E[Y\mid X] = E[Y]\).</li>
+        <li><b>탑 성질</b>: 정보를 적게 가진 쪽이 이긴다. \(E\big[E[Y\mid X_1,X_2]\,\big|\,X_1\big] = E[Y\mid X_1]\).</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>1의 증명(이산).</b> \(\sum_x E[Y\mid X=x]\,P(X=x) = \sum_x\sum_y y\,P(X=x,Y=y) = E[Y]\). 나머지도 같은 방식으로 합의 순서를 바꾸어 얻는다. ∎</p></div>
+    <div class="callout deep"><strong>정리 15.3 (최선의 예측)</strong> \(X\)의 함수 \(h(X)\)로 \(Y\)를 예측할 때 평균제곱 오차 \(E[(Y-h(X))^2]\)를 가장 작게 하는 것은 \(h(X) = E[Y\mid X]\)이다. (분산이 유한할 때)
+      <p style="margin:8px 0 0"><b>증명.</b> \(\hat Y = E[Y\mid X]\)라 하고 \(Y - h = (Y-\hat Y) + (\hat Y - h)\)로 나눈다. 규칙 1, 2에서 교차항은 \(E[(\hat Y-h)(Y-\hat Y)] = E\big[(\hat Y-h)\,E[Y-\hat Y\mid X]\big] = 0\). 따라서 \(E[(Y-h)^2] = E[(Y-\hat Y)^2] + E[(\hat Y-h)^2]\)이고 둘째 항은 \(h = \hat Y\)일 때 0이다. ∎</p></div>
+    <p><a href="random-vectors.html#lmmse">1장</a>에서는 직선으로만 예측했습니다. 여기서는 어떤 함수든 허용했을 때의 답입니다. 정보가 한 조각씩 늘어나면 예측이 어떻게 바뀌는지 봅시다. 동전을 세 번 던져 결과에 따라 상금 \(Y\)를 받는 게임입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 300" role="img" aria-label="정보가 늘수록 여덟 결과를 더 잘게 나누어 평균 내는 그림">
+        <rect x="10" y="10" width="740" height="280" rx="10" class="f-surface"/>
+        <text x="28" y="44" class="t">n = 0 · 아무것도 모름</text><text x="28" y="62" class="t-mono">E[Y]</text><rect x="198" y="54.5" width="524" height="15.5" class="f-acc-soft"/><text x="460" y="50.5" text-anchor="middle" class="t" style="font-weight:700">4</text><text x="28" y="102" class="t">n = 1 · 첫 동전</text><text x="28" y="120" class="t-mono">E[Y | 𝓕₁]</text><rect x="198" y="108.6" width="260" height="19.4" class="f-acc2-soft"/><text x="328" y="104.6" text-anchor="middle" class="t" style="font-weight:700">5</text><rect x="462" y="116.4" width="260" height="11.6" class="f-acc2-soft"/><text x="592" y="112.4" text-anchor="middle" class="t" style="font-weight:700">3</text><text x="28" y="160" class="t">n = 2 · 두 동전</text><text x="28" y="178" class="t-mono">E[Y | 𝓕₂]</text><rect x="198" y="162.8" width="128" height="23.3" class="f-acc-soft"/><text x="262" y="158.8" text-anchor="middle" class="t" style="font-weight:700">6</text><rect x="330" y="170.5" width="128" height="15.5" class="f-acc-soft"/><text x="394" y="166.5" text-anchor="middle" class="t" style="font-weight:700">4</text><rect x="462" y="174.4" width="128" height="11.6" class="f-acc-soft"/><text x="526" y="170.4" text-anchor="middle" class="t" style="font-weight:700">3</text><rect x="594" y="174.4" width="128" height="11.6" class="f-acc-soft"/><text x="658" y="170.4" text-anchor="middle" class="t" style="font-weight:700">3</text><text x="28" y="218" class="t">n = 3 · 전부</text><text x="28" y="236" class="t-mono">Y</text><rect x="198" y="213" width="62" height="31" class="f-acc2-soft"/><text x="229" y="209" text-anchor="middle" class="t" style="font-weight:700">8</text><rect x="264" y="228.5" width="62" height="15.5" class="f-acc2-soft"/><text x="295" y="224.5" text-anchor="middle" class="t" style="font-weight:700">4</text><rect x="330" y="220.8" width="62" height="23.3" class="f-acc2-soft"/><text x="361" y="216.8" text-anchor="middle" class="t" style="font-weight:700">6</text><rect x="396" y="236.3" width="62" height="7.8" class="f-acc2-soft"/><text x="427" y="232.3" text-anchor="middle" class="t" style="font-weight:700">2</text><rect x="462" y="224.6" width="62" height="19.4" class="f-acc2-soft"/><text x="493" y="220.6" text-anchor="middle" class="t" style="font-weight:700">5</text><rect x="528" y="240.1" width="62" height="3.9" class="f-acc2-soft"/><text x="559" y="236.1" text-anchor="middle" class="t" style="font-weight:700">1</text><rect x="594" y="232.4" width="62" height="11.6" class="f-acc2-soft"/><text x="625" y="228.4" text-anchor="middle" class="t" style="font-weight:700">3</text><rect x="660" y="232.4" width="62" height="11.6" class="f-acc2-soft"/><text x="691" y="228.4" text-anchor="middle" class="t" style="font-weight:700">3</text><text x="229" y="276" text-anchor="middle" class="t-dim">앞앞앞</text><text x="295" y="276" text-anchor="middle" class="t-dim">앞앞뒤</text><text x="361" y="276" text-anchor="middle" class="t-dim">앞뒤앞</text><text x="427" y="276" text-anchor="middle" class="t-dim">앞뒤뒤</text><text x="493" y="276" text-anchor="middle" class="t-dim">뒤앞앞</text><text x="559" y="276" text-anchor="middle" class="t-dim">뒤앞뒤</text><text x="625" y="276" text-anchor="middle" class="t-dim">뒤뒤앞</text><text x="691" y="276" text-anchor="middle" class="t-dim">뒤뒤뒤</text>
+      </svg>
+      <figcaption><b>그림 15-1.</b> 여덟 결과의 상금 Y를 정보의 굵기로 평균 낸다. 아무것도 모르면 전체 평균 하나, 동전 하나를 보면 두 토막, 두 개를 보면 네 토막의 평균이 된다. 토막 안에서 아래 줄을 평균 내면 위 줄이 되는 것이 탑 성질이다.</figcaption>
+    </figure>
+
+    <div class="sim" id="sim-mg-tree">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>나무의 평균: 정보가 늘 때 예측이 움직이는 법</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view"><canvas id="mg-cv-tr"></canvas></div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>상금 규칙</span><select id="mg-tr-y">
+            <option value="custom">손으로 정하기 (막대 끌기)</option>
+            <option value="heads">앞면 하나에 2원</option>
+            <option value="all">셋 다 앞면이면 8원</option>
+            <option value="run">가장 긴 앞면 연속 × 3원</option>
+          </select></label>
+          <label class="ctrl"><span>앞면 확률 p <output id="mg-tr-p-out"></output></span><input type="range" id="mg-tr-p" min="0.1" max="0.9" step="0.05" value="0.5"></label>
+          <label class="ctrl"><span>지금까지 본 동전 n <output id="mg-tr-n-out"></output></span><input type="range" id="mg-tr-n" min="0" max="3" step="1" value="1"></label>
+          <div class="btn-row"><button class="btn primary" id="mg-tr-toss">동전 하나 더</button><button class="btn" id="mg-tr-new">다시 던지기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">지금의 예측 M<sub>n</sub></span><span class="v" id="mg-tr-m">—</span></div>
+        <div class="stat"><span class="k">다음 예측의 평균 p·위 + (1−p)·아래</span><span class="v" id="mg-tr-nx">—</span></div>
+        <div class="stat"><span class="k">여기서 4000번 이어 던진 평균</span><span class="v" id="mg-tr-sim">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '동전 하나 더'를 눌러 보세요. 예측 M은 오르내리지만, 어느 마디에서든 다음 두 값의 가중 평균은 지금 값과 똑같습니다. 이것이 마팅게일입니다. ② 오른쪽 상금 막대의 손잡이를 좌우로 끌면 그 잎에서 뿌리까지의 마디만 바뀝니다. ③ p를 바꿔도 "다음의 평균 = 지금"은 깨지지 않습니다. 마디를 누르면 그곳으로 옮겨 갑니다. 모델: 위쪽 가지가 앞면. 마디의 값은 정확한 계산, 마지막 칸만 난수 실험입니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="information">
+    <h2>정보 𝓕ₙ: 지금까지 본 것</h2>
+    <p>동전 예에서 "\(n\)개를 보았다"는 말을 기호로 \(\mathcal F_n\)이라 씁니다. 책에 따라 시그마 대수나 필트레이션이라는 이름으로 등장해 어렵게 보이지만, 읽는 법은 하나입니다. <b>\(\mathcal F_n\)은 시각 \(n\)까지의 기록 전체</b>입니다.</p>
+    <div class="formula">$$E[Y\mid\mathcal F_n] = E[Y\mid X_1,X_2,\dots,X_n] = \text{시각 } n\text{까지의 기록을 다 아는 사람의 예측}$$
+      <div class="where">\(\mathcal F_0\)는 아무것도 모르는 상태이므로 \(E[Y\mid\mathcal F_0] = E[Y]\).</div></div>
+    <ul>
+      <li>기록은 늘기만 합니다. \(\mathcal F_0\subset\mathcal F_1\subset\mathcal F_2\subset\cdots\). 잊지 않는다는 뜻입니다.</li>
+      <li>"\(M_n\)이 \(\mathcal F_n\)으로 정해진다"(적합<span class="en">(adapted)</span>)는 시각 \(n\)의 기록만으로 \(M_n\)을 계산할 수 있다는 뜻입니다. \(S_n = X_1+\dots+X_n\)은 그렇고, \(S_{n+1}\)은 그렇지 않습니다.</li>
+      <li>"\(C_n\)이 \(\mathcal F_{n-1}\)로 정해진다"(예측 가능<span class="en">(predictable)</span>)는 \(n\)번째 동전을 <b>던지기 전에</b> 정해진다는 뜻입니다. 판돈이 여기에 해당합니다.</li>
+    </ul>
+    <p>정리 15.2의 네 규칙은 \(X\)를 \(\mathcal F_n\)으로 바꾸어도 그대로입니다. 특히 규칙 2는 "이미 본 것은 밖으로 꺼낸다", 규칙 3은 "앞으로 던질 동전에 대해서는 그냥 평균을 낸다"가 됩니다. 이 두 개로 이 장의 거의 모든 계산이 끝납니다.</p>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="definition">
+    <h2>정의: 다음의 평균이 지금과 같다</h2>
+    <div class="callout deep"><strong>정의 15.4 (마팅게일)</strong> 랜덤 프로세스 \(M_0,M_1,M_2,\dots\)가 다음을 만족하면 \(\mathcal F_n\)에 대한 <span class="term">마팅게일</span>이라 한다.
+      <ol>
+        <li>\(M_n\)은 \(\mathcal F_n\)으로 정해진다(지금 값은 지금 안다).</li>
+        <li>모든 \(n\)에서 \(E|M_n| \lt \infty\)(평균을 말할 수 있다).</li>
+        <li>\(E[M_{n+1}\mid\mathcal F_n] = M_n\). 같은 말로 \(E[M_{n+1}-M_n\mid\mathcal F_n] = 0\).</li>
+      </ol></div>
+    <p>양변에 기댓값을 취하면 \(E[M_{n+1}] = E[M_n]\), 되풀이하면 \(E[M_n] = E[M_0]\)입니다. 평균이 일정하다는 이 결론은 정의보다 <b>약합니다</b>. 예를 들어 \(X_n = (-1)^n Z\)(\(Z\)는 대칭)는 평균이 늘 0이지만, \(X_1\)을 보면 \(X_2 = -X_1\)을 정확히 알 수 있으므로 마팅게일이 아닙니다. 마팅게일은 "<b>무엇을 보았든</b>" 다음의 평균이 지금과 같아야 합니다.</p>
+    <div class="callout tip"><strong>마팅게일은 마르코프와 다르다</strong> 마르코프 성질은 미래의 <b>분포 전체</b>가 지금 값에만 달려 있다는 말이고, 마팅게일은 미래의 <b>평균</b>만 지금 값과 같다는 말입니다. 과거의 변동 크기에 따라 다음 변동이 커지거나 작아지는 과정은 마르코프가 아니면서도 마팅게일일 수 있습니다. 반대로 한쪽으로 치우친 랜덤 워크는 마르코프이지만 마팅게일이 아닙니다.</div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="examples">
+    <h2>마팅게일의 보기 다섯 가지</h2>
+    <p>아래에서 \(\xi_1,\xi_2,\dots\)는 iid이고, 확인하는 방법은 늘 같습니다. <b>\(M_{n+1}\)을 \(M_n\)과 새 동전으로 쓰고, 아는 것은 꺼내고, 새 동전은 평균을 냅니다.</b></p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>이름</th><th>\(M_n\)</th><th>한 걸음 확인</th></tr></thead>
+      <tbody>
+        <tr><td>공정한 랜덤 워크</td><td>\(S_n = \xi_1+\dots+\xi_n\), \(E[\xi]=0\)</td><td>\(E[S_n+\xi_{n+1}\mid\mathcal F_n] = S_n + 0\)</td></tr>
+        <tr><td>제곱의 보정</td><td>\(S_n^2 - n\sigma^2\)</td><td>\(E[(S_n+\xi)^2\mid\mathcal F_n] = S_n^2 + 2S_n\cdot0 + \sigma^2\)</td></tr>
+        <tr><td>곱 마팅게일</td><td>\(\prod_{i\le n}Y_i\), \(Y_i\ge0\), \(E[Y]=1\)</td><td>\(E[M_nY_{n+1}\mid\mathcal F_n] = M_n\cdot1\)</td></tr>
+        <tr><td>우도비</td><td>\(L_n = \prod_{i\le n}\dfrac{f_1(X_i)}{f_0(X_i)}\)</td><td>\(f_0\)가 참일 때 \(E_0\Big[\dfrac{f_1(X)}{f_0(X)}\Big] = \displaystyle\int f_1 = 1\)</td></tr>
+        <tr><td>예측의 갱신(둡 마팅게일)</td><td>\(E[Y\mid\mathcal F_n]\)</td><td>탑 성질 그대로</td></tr>
+      </tbody></table></div>
+    <p>마지막 줄은 특별합니다. <b>어떤</b> 확률 변수 \(Y\)든(평균만 있으면) 정보가 늘면서 예측을 고쳐 나가는 과정은 마팅게일입니다. 내일의 예측이 오늘보다 평균적으로 높을 것을 안다면, 오늘 이미 높여 불러야 했을 것이기 때문입니다. 선거 당선 확률이나 경기 승률 그래프를 제대로 계산했다면 마팅게일이어야 합니다.</p>
+    <div class="callout"><strong>예제 15.1 (폴리아 항아리)</strong> 항아리에 빨간 공 \(r\)개, 파란 공 \(b\)개가 있다. 하나를 뽑아 색을 보고 <b>같은 색 공 하나를 더해</b> 되돌려 넣는다. 빨간 공의 비율 \(X_n\)은 마팅게일인가?
+      <ol>
+        <li>지금 공이 모두 \(m\)개, 그중 빨간 공이 \(k\)개라 하자(\(X_n = k/m\)).</li>
+        <li>확률 \(\frac km\)으로 비율이 \(\frac{k+1}{m+1}\), 확률 \(1-\frac km\)으로 \(\frac{k}{m+1}\)이 된다.</li>
+        <li>\(E[X_{n+1}\mid\mathcal F_n] = \dfrac km\cdot\dfrac{k+1}{m+1} + \dfrac{m-k}{m}\cdot\dfrac{k}{m+1} = \dfrac{k(k+1+m-k)}{m(m+1)} = \dfrac km\). 마팅게일이다. ✓</li>
+        <li>많은 쪽이 더 뽑히고 더 늘어나는데도 <b>비율의 평균</b>은 그대로다. 이 비율이 어디로 가는지는 <a href="#convergence">수렴 정리</a> 절에서 본다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="sub-super">
+    <h2>우마팅게일과 열마팅게일</h2>
+    <p>카지노의 룰렛은 공정하지 않습니다. 등호를 부등호로 바꾸면 유리한 게임과 불리한 게임이 됩니다.</p>
+    <div class="callout deep"><strong>정의 15.5</strong> \(E[M_{n+1}\mid\mathcal F_n]\ge M_n\)이면 <span class="term">우마팅게일</span><span class="en">(submartingale)</span>, \(\le M_n\)이면 <span class="term">열마팅게일</span><span class="en">(supermartingale)</span>이라 한다. 마팅게일은 둘 다에 속한다.
+      <p style="margin:8px 0 0">이름이 거꾸로처럼 들린다. sub는 "지금 값이 미래의 평균 <b>아래</b>에 있다"는 뜻이므로 평균이 오르는 쪽이다.</p></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 210" role="img" aria-label="열마팅게일, 마팅게일, 우마팅게일의 경로와 평균선">
+        <rect x="10" y="10" width="740" height="190" rx="10" class="f-surface"/>
+        <line x1="40" y1="112" x2="240" y2="112" class="s-axis"/><g fill="none" style="stroke:var(--text-dim);stroke-width:1;opacity:.55"><path d="M40 112L46.7 117.4L53.3 117.4L60 117.4L66.7 117.4L73.3 122.8L80 122.8L86.7 128.2L93.3 128.2L100 133.6L106.7 133.6L113.3 139L120 144.4L126.7 149.8L133.3 149.8L140 144.4L146.7 144.4L153.3 144.4L160 149.8L166.7 155.2L173.3 155.2L180 149.8L186.7 149.8L193.3 149.8L200 149.8L206.7 155.2L213.3 160.6L220 160.6L226.7 160.6L233.3 166L240 166"/><path d="M40 112L46.7 117.4L53.3 122.8L60 128.2L66.7 128.2L73.3 128.2L80 128.2L86.7 128.2L93.3 128.2L100 133.6L106.7 139L113.3 139L120 139L126.7 144.4L133.3 149.8L140 149.8L146.7 155.2L153.3 160.6L160 160.6L166.7 155.2L173.3 155.2L180 149.8L186.7 155.2L193.3 155.2L200 155.2L206.7 160.6L213.3 160.6L220 166L226.7 166L233.3 171.4L240 171.4"/><path d="M40 112L46.7 112L53.3 117.4L60 117.4L66.7 117.4L73.3 112L80 117.4L86.7 117.4L93.3 122.8L100 117.4L106.7 112L113.3 112L120 117.4L126.7 117.4L133.3 122.8L140 122.8L146.7 122.8L153.3 128.2L160 122.8L166.7 122.8L173.3 128.2L180 133.6L186.7 133.6L193.3 128.2L200 122.8L206.7 122.8L213.3 128.2L220 133.6L226.7 128.2L233.3 122.8L240 122.8"/><path d="M40 112L46.7 106.6L53.3 106.6L60 106.6L66.7 112L73.3 112L80 112L86.7 112L93.3 106.6L100 112L106.7 112L113.3 106.6L120 106.6L126.7 101.2L133.3 106.6L140 106.6L146.7 112L153.3 112L160 106.6L166.7 106.6L173.3 101.2L180 101.2L186.7 106.6L193.3 112L200 112L206.7 117.4L213.3 122.8L220 117.4L226.7 122.8L233.3 117.4L240 117.4"/><path d="M40 112L46.7 117.4L53.3 117.4L60 117.4L66.7 112L73.3 112L80 106.6L86.7 112L93.3 106.6L100 112L106.7 112L113.3 112L120 106.6L126.7 106.6L133.3 112L140 112L146.7 106.6L153.3 106.6L160 106.6L166.7 106.6L173.3 106.6L180 112L186.7 112L193.3 117.4L200 122.8L206.7 117.4L213.3 117.4L220 117.4L226.7 117.4L233.3 112L240 112"/><path d="M40 112L46.7 112L53.3 106.6L60 112L66.7 106.6L73.3 101.2L80 101.2L86.7 101.2L93.3 101.2L100 106.6L106.7 106.6L113.3 112L120 117.4L126.7 122.8L133.3 122.8L140 122.8L146.7 122.8L153.3 117.4L160 122.8L166.7 122.8L173.3 117.4L180 117.4L186.7 112L193.3 117.4L200 117.4L206.7 122.8L213.3 128.2L220 128.2L226.7 128.2L233.3 133.6L240 133.6"/><path d="M40 112L46.7 112L53.3 112L60 112L66.7 117.4L73.3 117.4L80 122.8L86.7 122.8L93.3 117.4L100 112L106.7 112L113.3 106.6L120 106.6L126.7 106.6L133.3 106.6L140 112L146.7 106.6L153.3 112L160 112L166.7 117.4L173.3 117.4L180 122.8L186.7 117.4L193.3 122.8L200 128.2L206.7 128.2L213.3 128.2L220 128.2L226.7 128.2L233.3 128.2L240 128.2"/><path d="M40 112L46.7 117.4L53.3 117.4L60 117.4L66.7 117.4L73.3 112L80 112L86.7 106.6L93.3 106.6L100 106.6L106.7 106.6L113.3 112L120 112L126.7 112L133.3 117.4L140 112L146.7 112L153.3 112L160 117.4L166.7 117.4L173.3 122.8L180 122.8L186.7 128.2L193.3 122.8L200 122.8L206.7 128.2L213.3 133.6L220 133.6L226.7 133.6L233.3 133.6L240 128.2"/></g><path d="M40 112L240 144.4" fill="none" style="stroke:var(--accent-2);stroke-width:3;stroke-dasharray:7 4"/><text x="140" y="190" text-anchor="middle" class="t">열마팅게일 (불리, p = 0.4)</text><line x1="280" y1="112" x2="480" y2="112" class="s-axis"/><g fill="none" style="stroke:var(--text-dim);stroke-width:1;opacity:.55"><path d="M280 112L286.7 117.4L293.3 117.4L300 117.4L306.7 112L313.3 112L320 112L326.7 112L333.3 112L340 112L346.7 117.4L353.3 117.4L360 117.4L366.7 117.4L373.3 117.4L380 122.8L386.7 128.2L393.3 133.6L400 133.6L406.7 139L413.3 133.6L420 139L426.7 133.6L433.3 139L440 133.6L446.7 139L453.3 139L460 144.4L466.7 139L473.3 139L480 139"/><path d="M280 112L286.7 106.6L293.3 106.6L300 112L306.7 112L313.3 106.6L320 106.6L326.7 106.6L333.3 112L340 112L346.7 117.4L353.3 117.4L360 117.4L366.7 117.4L373.3 117.4L380 112L386.7 117.4L393.3 112L400 112L406.7 106.6L413.3 112L420 106.6L426.7 106.6L433.3 106.6L440 106.6L446.7 112L453.3 117.4L460 122.8L466.7 122.8L473.3 128.2L480 128.2"/><path d="M280 112L286.7 106.6L293.3 106.6L300 106.6L306.7 106.6L313.3 112L320 112L326.7 112L333.3 112L340 117.4L346.7 122.8L353.3 117.4L360 122.8L366.7 122.8L373.3 117.4L380 122.8L386.7 122.8L393.3 128.2L400 128.2L406.7 133.6L413.3 133.6L420 139L426.7 133.6L433.3 139L440 144.4L446.7 139L453.3 144.4L460 144.4L466.7 139L473.3 139L480 133.6"/><path d="M280 112L286.7 112L293.3 112L300 106.6L306.7 106.6L313.3 112L320 112L326.7 117.4L333.3 117.4L340 117.4L346.7 112L353.3 112L360 112L366.7 106.6L373.3 112L380 112L386.7 112L393.3 112L400 106.6L406.7 106.6L413.3 112L420 117.4L426.7 112L433.3 117.4L440 117.4L446.7 117.4L453.3 112L460 117.4L466.7 112L473.3 112L480 112"/><path d="M280 112L286.7 112L293.3 117.4L300 112L306.7 106.6L313.3 101.2L320 101.2L326.7 101.2L333.3 95.8L340 95.8L346.7 95.8L353.3 90.4L360 90.4L366.7 95.8L373.3 90.4L380 85L386.7 79.6L393.3 74.2L400 74.2L406.7 79.6L413.3 79.6L420 74.2L426.7 74.2L433.3 74.2L440 68.8L446.7 68.8L453.3 63.4L460 63.4L466.7 68.8L473.3 68.8L480 74.2"/><path d="M280 112L286.7 106.6L293.3 106.6L300 101.2L306.7 101.2L313.3 95.8L320 95.8L326.7 95.8L333.3 101.2L340 101.2L346.7 101.2L353.3 106.6L360 101.2L366.7 106.6L373.3 101.2L380 101.2L386.7 101.2L393.3 95.8L400 95.8L406.7 90.4L413.3 90.4L420 95.8L426.7 95.8L433.3 101.2L440 106.6L446.7 106.6L453.3 101.2L460 101.2L466.7 106.6L473.3 101.2L480 95.8"/><path d="M280 112L286.7 117.4L293.3 122.8L300 128.2L306.7 128.2L313.3 128.2L320 122.8L326.7 122.8L333.3 117.4L340 117.4L346.7 112L353.3 106.6L360 101.2L366.7 106.6L373.3 106.6L380 101.2L386.7 106.6L393.3 106.6L400 106.6L406.7 101.2L413.3 101.2L420 106.6L426.7 101.2L433.3 106.6L440 106.6L446.7 101.2L453.3 101.2L460 101.2L466.7 101.2L473.3 101.2L480 101.2"/><path d="M280 112L286.7 117.4L293.3 117.4L300 117.4L306.7 117.4L313.3 117.4L320 117.4L326.7 122.8L333.3 122.8L340 117.4L346.7 122.8L353.3 128.2L360 133.6L366.7 139L373.3 139L380 133.6L386.7 128.2L393.3 128.2L400 128.2L406.7 122.8L413.3 117.4L420 112L426.7 112L433.3 112L440 112L446.7 106.6L453.3 112L460 112L466.7 112L473.3 117.4L480 117.4"/></g><path d="M280 112L480 112" fill="none" style="stroke:var(--accent-2);stroke-width:3;stroke-dasharray:7 4"/><text x="380" y="190" text-anchor="middle" class="t">마팅게일 (공정, p = 0.5)</text><line x1="520" y1="112" x2="720" y2="112" class="s-axis"/><g fill="none" style="stroke:var(--text-dim);stroke-width:1;opacity:.55"><path d="M520 112L526.7 112L533.3 112L540 106.6L546.7 106.6L553.3 106.6L560 112L566.7 106.6L573.3 106.6L580 112L586.7 112L593.3 112L600 117.4L606.7 112L613.3 112L620 106.6L626.7 106.6L633.3 101.2L640 95.8L646.7 95.8L653.3 101.2L660 95.8L666.7 90.4L673.3 90.4L680 90.4L686.7 90.4L693.3 85L700 90.4L706.7 85L713.3 79.6L720 74.2"/><path d="M520 112L526.7 112L533.3 112L540 106.6L546.7 106.6L553.3 106.6L560 106.6L566.7 101.2L573.3 101.2L580 95.8L586.7 90.4L593.3 95.8L600 90.4L606.7 90.4L613.3 90.4L620 85L626.7 79.6L633.3 79.6L640 79.6L646.7 79.6L653.3 74.2L660 68.8L666.7 63.4L673.3 58L680 52.6L686.7 58L693.3 52.6L700 52.6L706.7 47.2L713.3 52.6L720 52.6"/><path d="M520 112L526.7 112L533.3 106.6L540 101.2L546.7 101.2L553.3 95.8L560 101.2L566.7 101.2L573.3 95.8L580 95.8L586.7 90.4L593.3 95.8L600 95.8L606.7 90.4L613.3 90.4L620 95.8L626.7 101.2L633.3 101.2L640 101.2L646.7 95.8L653.3 90.4L660 90.4L666.7 90.4L673.3 85L680 79.6L686.7 74.2L693.3 68.8L700 63.4L706.7 68.8L713.3 68.8L720 63.4"/><path d="M520 112L526.7 106.6L533.3 106.6L540 106.6L546.7 106.6L553.3 106.6L560 101.2L566.7 95.8L573.3 95.8L580 90.4L586.7 85L593.3 85L600 85L606.7 85L613.3 85L620 85L626.7 90.4L633.3 95.8L640 90.4L646.7 90.4L653.3 90.4L660 85L666.7 79.6L673.3 74.2L680 74.2L686.7 74.2L693.3 68.8L700 68.8L706.7 63.4L713.3 63.4L720 63.4"/><path d="M520 112L526.7 106.6L533.3 106.6L540 112L546.7 106.6L553.3 112L560 112L566.7 112L573.3 112L580 112L586.7 106.6L593.3 106.6L600 101.2L606.7 101.2L613.3 101.2L620 106.6L626.7 101.2L633.3 101.2L640 101.2L646.7 95.8L653.3 90.4L660 85L666.7 79.6L673.3 74.2L680 74.2L686.7 68.8L693.3 68.8L700 68.8L706.7 68.8L713.3 68.8L720 68.8"/><path d="M520 112L526.7 112L533.3 112L540 106.6L546.7 101.2L553.3 101.2L560 95.8L566.7 95.8L573.3 90.4L580 90.4L586.7 90.4L593.3 90.4L600 95.8L606.7 95.8L613.3 95.8L620 90.4L626.7 85L633.3 79.6L640 79.6L646.7 74.2L653.3 74.2L660 74.2L666.7 68.8L673.3 68.8L680 74.2L686.7 68.8L693.3 63.4L700 58L706.7 58L713.3 63.4L720 63.4"/><path d="M520 112L526.7 117.4L533.3 122.8L540 122.8L546.7 122.8L553.3 122.8L560 122.8L566.7 117.4L573.3 122.8L580 122.8L586.7 122.8L593.3 128.2L600 128.2L606.7 128.2L613.3 128.2L620 122.8L626.7 117.4L633.3 112L640 112L646.7 112L653.3 106.6L660 112L666.7 106.6L673.3 101.2L680 101.2L686.7 106.6L693.3 112L700 112L706.7 106.6L713.3 106.6L720 101.2"/><path d="M520 112L526.7 106.6L533.3 106.6L540 106.6L546.7 106.6L553.3 106.6L560 106.6L566.7 106.6L573.3 101.2L580 106.6L586.7 106.6L593.3 101.2L600 106.6L606.7 101.2L613.3 101.2L620 101.2L626.7 101.2L633.3 101.2L640 101.2L646.7 101.2L653.3 106.6L660 101.2L666.7 106.6L673.3 101.2L680 95.8L686.7 90.4L693.3 95.8L700 95.8L706.7 90.4L713.3 90.4L720 90.4"/></g><path d="M520 112L720 79.6" fill="none" style="stroke:var(--accent-2);stroke-width:3;stroke-dasharray:7 4"/><text x="620" y="190" text-anchor="middle" class="t">우마팅게일 (유리, p = 0.6)</text>
+      </svg>
+      <figcaption><b>그림 15-2.</b> 앞면 확률 p = 0.4, 0.5, 0.6인 동전 랜덤 워크의 경로 여덟 개와 평균(굵은 점선). 경로 하나만 보면 가려내기 어렵지만 평균은 내려가고, 그대로이고, 올라간다.</figcaption>
+    </figure>
+    <p>우마팅게일은 마팅게일에서 저절로 생깁니다. \(\varphi\)가 볼록 함수이면 옌센 부등식<span class="en">(Jensen)</span> \(E[\varphi(M_{n+1})\mid\mathcal F_n]\ge\varphi(E[M_{n+1}\mid\mathcal F_n]) = \varphi(M_n)\)이 성립하므로(평균이 존재할 때) \(M_n^2\)과 \(|M_n|\)은 우마팅게일입니다. 이때 늘어나는 만큼을 빼 주면 다시 마팅게일이 됩니다. \(S_n^2\)에서 \(n\sigma^2\)을 뺀 것이 그 예이고, 이 "빼 주기"를 <span class="term">보상</span><span class="en">(compensation)</span>이라 부릅니다. 포아송 과정에서도 \(N(t)-\lambda t\)가 마팅게일입니다(<a href="poisson.html#definition">12장</a>).</p>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="strategy">
+    <h2>어떤 베팅 전략도 공정함을 못 바꾼다</h2>
+    <div class="problem"><strong>판돈을 잘 조절하면 이길 수 있을까</strong>
+      <p>공정한 동전에 거는 게임입니다. 세 번 연속 졌으면 크게 걸고, 이기고 있을 때는 줄이고, 느낌이 나쁘면 쉽니다. 과거의 기록을 얼마든지 써서 판돈을 정할 수 있다면, 평균 이득을 양수로 만드는 전략이 있을까요?</p></div>
+    <p>\(n\)번째 판의 판돈을 \(C_n\)이라 합시다. 판돈은 결과를 보기 전에 정하므로 \(\mathcal F_{n-1}\)만의 함수입니다. 1원을 걸 때의 손익이 \(M_n - M_{n-1}\)이면 가진 돈은 판돈을 곱해 더한 것입니다.</p>
+    <div class="callout deep"><strong>정리 15.6 (마팅게일 변환)</strong> \(M_n\)이 마팅게일이고, \(C_n\)이 \(\mathcal F_{n-1}\)로 정해지며 유계이면
+      <div class="formula">$$W_n = W_0 + \sum_{i=1}^{n} C_i\,(M_i - M_{i-1})$$</div>
+      도 마팅게일이다. 따라서 \(E[W_n] = W_0\).
+      <p style="margin:8px 0 0"><b>증명.</b> \(E[W_{n+1}-W_n\mid\mathcal F_n] = E[C_{n+1}(M_{n+1}-M_n)\mid\mathcal F_n] = C_{n+1}\,E[M_{n+1}-M_n\mid\mathcal F_n] = 0\). \(C_{n+1}\)은 이미 아는 값이라 밖으로 나왔다. ∎</p></div>
+    <p>증명은 한 줄이지만 뜻은 큽니다. 전략은 이득의 <b>분포</b>를 마음대로 바꿉니다. "거의 늘 조금 따고 드물게 크게 잃기"도, 그 반대도 됩니다. 바꿀 수 없는 것은 <b>평균</b>입니다. 앞면 확률이 \(p\)인 불공정한 동전이라면 같은 계산이 \(E[W_n]-W_0 = (2p-1)\,E[C_1+\dots+C_n]\)을 줍니다. 불리한 게임에서 평균 손실은 오로지 <b>건 돈의 총액</b>에 비례합니다.</p>
+
+    <div class="sim" id="sim-mg-strat">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>베팅 전략 실험실: 분포는 바뀌고 평균은 그대로</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="mg-cv-st-path"></canvas><span class="cap">도박꾼 40명의 손익 (100판)</span></div>
+          <div><canvas id="mg-cv-st-hist"></canvas><span class="cap">4000명의 최종 손익 분포</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>전략 (판돈 정하기)</span><select id="mg-st-k">
+            <option value="flat">늘 1원</option>
+            <option value="dbl">지면 두 배, 이기면 1원 (최대 64)</option>
+            <option value="lose3">3연패 뒤에만 5원</option>
+            <option value="win">이기면 두 배, 지면 1원 (최대 64)</option>
+            <option value="chase">본전 되찾기: 잃은 만큼 + 1원</option>
+          </select></label>
+          <label class="ctrl"><span>앞면(승리) 확률 p <output id="mg-st-p-out"></output></span><input type="range" id="mg-st-p" min="0.45" max="0.55" step="0.01" value="0.5"></label>
+          <div class="btn-row"><button class="btn" id="mg-st-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균 손익 ± 표준오차</span><span class="v" id="mg-st-m">—</span></div>
+        <div class="stat"><span class="k">이론 (2p−1) × 평균 총판돈</span><span class="v" id="mg-st-t">—</span></div>
+        <div class="stat"><span class="k">딴 사람의 비율</span><span class="v" id="mg-st-w">—</span></div>
+        <div class="stat"><span class="k">하위 1%의 손익</span><span class="v" id="mg-st-q">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① p = 0.5에서 전략을 바꿔 보세요. 분포의 모양과 딴 사람의 비율은 크게 달라지는데 평균 손익은 늘 표준오차의 두세 배 안에서 0입니다. ② '본전 되찾기'는 열에 아홉이 조금 따지만 하위 1%의 손실이 큽니다. '이기면 두 배'는 거꾸로 분포가 오른쪽으로 길게 늘어집니다. ③ p를 0.48로 낮추면 많이 거는 전략일수록 평균 손실이 큽니다. 모델: 모든 전략이 같은 난수(같은 동전)를 씁니다. 이론의 총판돈은 표본에서 잰 평균입니다. '본전 되찾기'의 판돈은 최대 50원입니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="stopping-time">
+    <h2>정지 시간: 미래를 보지 않는 멈춤 규칙</h2>
+    <p>전략 가운데 가장 단순한 것은 "어느 순간 그만두기"입니다. 단, 규칙이 반칙이 아니어야 합니다. "주가가 최고일 때 판다"는 규칙은 좋아 보이지만 쓸 수 없습니다. 지금이 최고인지는 나중에야 알기 때문입니다.</p>
+    <div class="callout deep"><strong>정의 15.7 (정지 시간)</strong> 멈추는 시각 \(\tau\)에 대해, 모든 \(n\)에서 "\(\tau \le n\)인가?"를 \(\mathcal F_n\), 곧 시각 \(n\)까지의 기록만으로 답할 수 있으면 \(\tau\)를 <span class="term">정지 시간</span><span class="en">(stopping time)</span>이라 한다. 영영 멈추지 않는 경우 \(\tau = \infty\)도 허용한다.</div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 240" role="img" aria-label="한 경로 위에서 합법인 정지 규칙과 반칙인 규칙의 위치">
+        <rect x="10" y="10" width="740" height="220" rx="10" class="f-surface"/>
+        <line x1="50" y1="170.1" x2="720" y2="170.1" class="s-axis"/><line x1="60" y1="24" x2="60" y2="214" class="s-axis"/><line x1="50" y1="110.2" x2="720" y2="110.2" style="stroke:var(--accent);stroke-dasharray:6 4;stroke-width:1.3"/><text x="44" y="114.2" text-anchor="end" class="t-mono">5</text><text x="44" y="174.1" text-anchor="end" class="t-mono">0</text><path d="M60 170.1L70.7 182.1L81.3 170.1L92 182.1L102.7 194L113.3 206L124 194L134.7 182.1L145.3 170.1L156 182.1L166.7 170.1L177.3 182.1L188 194L198.7 206L209.3 194L220 182.1L230.7 170.1L241.3 158.1L252 146.1L262.7 134.2L273.3 122.2L284 110.2L294.7 122.2L305.3 134.2L316 122.2L326.7 110.2L337.3 98.3L348 110.2L358.7 122.2L369.3 110.2L380 98.3L390.7 110.2L401.3 122.2L412 110.2L422.7 98.3L433.3 86.3L444 74.3L454.7 62.3L465.3 74.3L476 86.3L486.7 74.3L497.3 86.3L508 74.3L518.7 86.3L529.3 98.3L540 110.2L550.7 122.2L561.3 134.2L572 122.2L582.7 134.2L593.3 146.1L604 158.1L614.7 170.1L625.3 182.1L636 194L646.7 182.1L657.3 170.1L668 182.1L678.7 170.1L689.3 182.1L700 194" fill="none" style="stroke:var(--text-dim);stroke-width:1.7"/><circle cx="284" cy="110.2" r="7" style="fill:var(--ok)"/><circle cx="454.7" cy="62.3" r="7" style="fill:var(--bad)"/><text x="272" y="96.2" text-anchor="end" class="t" style="font-weight:700;fill:var(--ok)">처음 5에 닿음: 합법</text><text x="468.7" y="58.3" class="t" style="font-weight:700;fill:var(--bad)">최고점: 반칙 (끝까지 봐야 앎)</text>
+      </svg>
+      <figcaption><b>그림 15-3.</b> 같은 경로, 두 규칙. '처음 5에 닿으면 멈춤'은 그 순간 바로 알 수 있으므로 정지 시간이다. '60걸음 중 최고점에서 멈춤'은 끝까지 다 봐야 어디였는지 알 수 있으므로 정지 시간이 아니다.</figcaption>
+    </figure>
+    <div class="table-wrap"><table>
+      <thead><tr><th>규칙</th><th>정지 시간?</th><th>까닭</th></tr></thead>
+      <tbody>
+        <tr><td>100번째 판 뒤에 멈춤</td><td><span class="badge ok">예</span></td><td>미리 정한 시각</td></tr>
+        <tr><td>처음으로 \(S_n = 10\)이 될 때</td><td><span class="badge ok">예</span></td><td>그 순간 확인할 수 있다</td></tr>
+        <tr><td>처음 10에 닿거나 100번째 판, 둘 중 먼저</td><td><span class="badge ok">예</span></td><td>정지 시간 둘 중 이른 쪽도 정지 시간</td></tr>
+        <tr><td>처음 10에 닿은 뒤 다섯 판 더</td><td><span class="badge ok">예</span></td><td>과거의 사건에 상수를 더한 것</td></tr>
+        <tr><td>처음 10에 닿기 바로 전</td><td><span class="badge bad">아니오</span></td><td>다음 판을 미리 알아야 한다</td></tr>
+        <tr><td>100판 중 가장 많이 땄을 때</td><td><span class="badge bad">아니오</span></td><td>나머지 판을 다 봐야 안다</td></tr>
+        <tr><td>마지막으로 0을 지날 때</td><td><span class="badge bad">아니오</span></td><td>다시는 0에 오지 않음을 알아야 한다</td></tr>
+      </tbody></table></div>
+    <div class="callout deep"><strong>정리 15.8 (멈춘 마팅게일)</strong> \(M_n\)이 마팅게일이고 \(\tau\)가 정지 시간이면, 멈춘 뒤에는 값을 얼려 둔 과정 \(M_{n\wedge\tau}\)(\(n\wedge\tau = \min(n,\tau)\))도 마팅게일이다. 따라서 <b>모든 유한한 \(n\)에서</b> \(E[M_{n\wedge\tau}] = E[M_0]\).
+      <p style="margin:8px 0 0"><b>증명.</b> 판돈을 "아직 멈추지 않았으면 1, 멈췄으면 0", 즉 \(C_n = 1\{\tau\ge n\}\)으로 둔 정리 15.6이다. \(\{\tau\ge n\} = \{\tau\le n-1\}\)의 여집합이므로 \(C_n\)은 \(\mathcal F_{n-1}\)로 정해진다. 정지 시간의 정의가 정확히 여기서 쓰인다. ∎</p></div>
+
+    <div class="sim" id="sim-mg-stop">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>멈춤 규칙 고르기: 합법과 반칙</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="mg-cv-sp-path"></canvas><span class="cap">경로 하나와 멈춘 자리</span></div>
+          <div><canvas id="mg-cv-sp-hist"></canvas><span class="cap">멈춘 값 S<sub>τ</sub>의 분포 (1만 번)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>멈춤 규칙 (최대 50판)</span><select id="mg-sp-k">
+            <option value="fix">20번째 판 뒤</option>
+            <option value="hit">+4 또는 −6에 처음 닿으면</option>
+            <option value="one">+1에 처음 닿으면</option>
+            <option value="peak">50판 중 최고점에서</option>
+            <option value="before">처음 지기 바로 전</option>
+          </select></label>
+          <div class="btn-row"><button class="btn primary" id="mg-sp-next">다음 경로</button><button class="btn" id="mg-sp-new">1만 번 다시</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">정지 시간인가</span><span class="v" id="mg-sp-ok">—</span></div>
+        <div class="stat"><span class="k">E[S<sub>τ</sub>]: 측정 / 이론</span><span class="v" id="mg-sp-m">—</span></div>
+        <div class="stat"><span class="k">딴 채로 멈춘 비율</span><span class="v" id="mg-sp-w">—</span></div>
+        <div class="stat"><span class="k">평균 멈춘 시각</span><span class="v" id="mg-sp-t">—</span></div>
+      </div>
+      <div class="mg-msg" id="mg-sp-msg"></div>
+      <div class="sim-note">해볼 것: ① 합법 규칙 셋은 분포가 딴판인데도 E[S<sub>τ</sub>]가 모두 0 근처입니다. ② '+1에 처음 닿으면'은 열에 아홉 번 가까이 1원을 따지만, 50판을 채우고도 못 닿은 경우의 손실이 정확히 그 이득을 지웁니다. ③ 반칙 규칙 둘은 평균이 뚜렷이 양수입니다. 공짜 이득이 보이면 규칙이 미래를 훔쳐보지 않는지 의심하세요. 과거 자료로 투자 전략을 시험할 때 흔히 생기는 오류입니다. 모델: 공정한 ±1 랜덤 워크, 50판에서 강제로 멈춤. 최고점이 여럿이면 처음 것.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="optional-stopping">
+    <h2>선택 정지 정리와 그 조건</h2>
+    <p>정리 15.8은 시각 \(n\)에서 강제로 끊은 \(E[M_{n\wedge\tau}] = E[M_0]\)까지는 <b>아무 조건 없이</b> 보장합니다. 우리가 원하는 것은 \(n\to\infty\)로 보내 얻는 \(E[M_\tau] = E[M_0]\)입니다. \(\tau\)가 유한하면 \(M_{n\wedge\tau}\to M_\tau\)이지만, <b>값이 수렴한다고 평균도 수렴하는 것은 아닙니다</b>. 확률은 0으로 가는데 값이 무한대로 커지는 부분이 평균의 일부를 들고 달아날 수 있습니다. 그것을 막는 조건이 필요합니다.</p>
+    <div class="callout deep"><strong>정리 15.9 (선택 정지 정리)</strong> \(M_n\)이 마팅게일이고 \(\tau\)가 정지 시간이라 하자. 다음 가운데 <b>하나</b>가 성립하면 \(E[M_\tau] = E[M_0]\)이다.
+      <ol>
+        <li><b>(a) 시간이 유계</b>: 어떤 상수 \(N\)에 대해 언제나 \(\tau\le N\).</li>
+        <li><b>(b) 멈출 때까지 값이 유계</b>: \(P(\tau \lt \infty) = 1\)이고 모든 \(n\)에서 \(|M_{n\wedge\tau}|\le K\).</li>
+        <li><b>(c) 기대 시간이 유한하고 걸음이 유계</b>: \(E[\tau] \lt \infty\)이고 \(n \lt \tau\)인 동안 \(|M_{n+1}-M_n|\le K\).</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명.</b> (a) 정리 15.8에 \(n = N\)을 넣는다. (b) \(|E[M_\tau]-E[M_{n\wedge\tau}]|\le 2K\,P(\tau \gt n)\to0\). (c) \(|M_\tau - M_{n\wedge\tau}|\le K(\tau-n)^+\le K\tau\)이고, \(E[\tau]\)가 유한하므로 \(E[(\tau-n)^+]\to0\). ∎</p>
+      <p style="margin:8px 0 0">열마팅게일이면 등호가 \(E[M_\tau]\le E[M_0]\)로 바뀐다. 더 일반적인 조건은 균등 적분 가능성이며, 이 책에서는 위 셋만 쓴다.</p></div>
+    <p>쓰는 순서는 늘 같습니다. ① 마팅게일을 고르고 ② 정지 시간인지 확인하고 ③ 세 조건 중 무엇을 만족하는지 말하고 ④ \(E[M_\tau] = E[M_0]\)을 풀어 쓴다. ③을 건너뛰면 틀린 답이 나올 수 있습니다. 반례는 <a href="#doubling">두 배 걸기</a> 절에 있습니다.</p>
+    <div class="callout"><strong>예제 15.2 (무늬가 나올 때까지 몇 번 던지나)</strong> 공정한 동전을 앞뒤앞(HTH)이 처음 나올 때까지 던진다. 평균 몇 번인가? 앞앞앞(HHH)이라면?
+      <ol>
+        <li><b>카지노를 차린다.</b> 매번 던지기 직전에 새 손님이 1원을 들고 와 H에 건다. 이기면 2원 전부를 T에, 또 이기면 4원 전부를 H에 걸고, 다 이기면 8원을 갖고 멈춘다. 한 번 지면 빈손으로 떠난다. 게임은 공정하므로 (손님들이 가진 돈의 합) − (들어온 손님 수 \(n\))은 마팅게일이다.</li>
+        <li><b>조건 확인.</b> 돈을 들고 있는 손님은 많아야 셋이라 한 걸음의 변화가 유계다. 세 번 던질 때마다 1/8 이상의 확률로 무늬가 나오므로 \(E[\tau]\)도 유한하다. 조건 (c)를 쓴다.</li>
+        <li><b>멈춘 순간</b> HTH의 H, T, H에 각각 들어온 손님을 본다. 첫 손님은 세 번 다 이겨 8원. 둘째 손님은 T에서 바로 졌으니 0원. 셋째 손님은 방금 H를 맞혀 2원. 합은 10원이고 \(E[10-\tau] = 0\)이므로 \(E[\tau] = 10\).</li>
+        <li>HHH라면 마지막 세 손님이 8, 4, 2원을 갖고 있으므로 \(E[\tau] = 14\). HTT라면 8원뿐이라 8번이다. 30만 번씩 던진 실험값은 10.01, 13.98, 7.99였다. ✓</li>
+        <li>세 무늬가 나올 확률은 똑같이 1/8인데 기다리는 시간이 다르다. HHH는 뭉쳐서 나오기 때문에(HHHH에는 두 번 들어 있다) 첫 등장까지는 더 오래 걸린다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="ruin">
+    <h2>도박꾼의 파산: 두 줄로 끝내기</h2>
+    <div class="problem"><strong>먼저 닿는 쪽은 어디인가</strong>
+      <p>\(a\)원을 들고 공정한 동전에 1원씩 겁니다. \(b\)원을 따면 그만두고, 가진 돈을 다 잃으면 끝입니다. 목표를 이룰 확률과 걸리는 시간은? <a href="../../probability/chapters/stochastic.html#absorbing">확률통계의 흡수 사슬</a>에서는 점화식을 풀었습니다. 여기서는 풀 식이 없습니다.</p></div>
+    <div class="callout deep"><strong>정리 15.10 (공정한 게임의 파산)</strong> 대칭 ±1 랜덤 워크 \(S_n\)이 0에서 출발해 \(b\) 또는 \(-a\)에 처음 닿는 시각을 \(\tau\)라 하면
+      <div class="formula">$$P(S_\tau = b) = \frac{a}{a+b},\qquad E[\tau] = ab.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> <b>확률</b>: 양 끝 사이 어디에 있든 \(a+b\)번 연속 앞면이면 끝나므로 \(\tau\)는 유한하고, 멈출 때까지 \(|S_n|\le\max(a,b)\)다. 조건 (b)로 \(0 = E[S_\tau] = b\,P - a(1-P)\), 풀면 \(P = \frac{a}{a+b}\).</p>
+      <p style="margin:8px 0 0"><b>시간</b>: \(S_n^2-n\)은 마팅게일이므로 정리 15.8에서 모든 \(n\)에 대해 \(E[S_{n\wedge\tau}^2] = E[n\wedge\tau]\). \(n\to\infty\)이면 왼쪽은 유계라 \(E[S_\tau^2]\)로, 오른쪽은 단조롭게 커져 \(E[\tau]\)로 간다. 따라서 \(E[\tau] = b^2\frac{a}{a+b} + a^2\frac{b}{a+b} = ab\). ∎</p></div>
+    <p>\(a = 10\), \(b = 5\)이면 성공 확률은 \(\frac{10}{15} = 0.667\), 평균 50판입니다. 가진 돈이 목표보다 훨씬 크면 거의 이기지만, 질 때는 \(a\)를 통째로 잃어 평균은 0입니다.</p>
+
+    <div class="sim" id="sim-mg-ruin">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>파산 확률과 걸리는 시간</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="mg-cv-ru-path"></canvas><span class="cap">게임 14개 (목표 +b, 파산 −a)</span></div>
+          <div><canvas id="mg-cv-ru-hist"></canvas><span class="cap">끝날 때까지 판 수 τ의 분포</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>가진 돈 a <output id="mg-ru-a-out"></output></span><input type="range" id="mg-ru-a" min="1" max="30" step="1" value="10"></label>
+          <label class="ctrl"><span>따고 싶은 돈 b <output id="mg-ru-b-out"></output></span><input type="range" id="mg-ru-b" min="1" max="30" step="1" value="5"></label>
+          <label class="ctrl"><span>이길 확률 p <output id="mg-ru-p-out"></output></span><input type="range" id="mg-ru-p" min="0.4" max="0.6" step="0.005" value="0.5"></label>
+          <div class="btn-row"><button class="btn" id="mg-ru-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">성공 확률: 측정 / 이론</span><span class="v" id="mg-ru-pw">—</span></div>
+        <div class="stat"><span class="k">E[τ]: 측정 / 이론</span><span class="v" id="mg-ru-t">—</span></div>
+        <div class="stat"><span class="k" id="mg-ru-k3">E[S<sub>τ</sub>² − τ] (이론 0)</span><span class="v" id="mg-ru-c">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① p = 0.5에서 a·b를 바꿔 a/(a+b)와 ab를 확인하세요. ② a = b = 20에서 p를 0.5 → 0.485(룰렛의 18/37에 가까운 값)로 옮기면 성공 확률이 절반에서 약 23%로 떨어집니다. a = b = 5라면 같은 p에서 약 43%입니다. 불리한 게임은 <b>오래 끌수록</b> 더 불리합니다. ③ p ≠ 0.5이면 셋째 칸이 다음 절의 지수 마팅게일로 바뀌고, 이것도 1을 지킵니다. 모델: 3000번의 독립 게임. p가 0.5보다 크고 a가 크면 거의 일어나지 않는 파산이 이 평균을 떠받치므로, 3000번으로는 1보다 훨씬 작게 나올 수 있습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 10 -->
+  <section id="doubling">
+    <h2>두 배 걸기의 함정: 조건이 깨질 때</h2>
+    <p>18세기부터 도박꾼들이 써 온 전략이 있습니다. 1원을 걸고, 지면 2원, 또 지면 4원을 걸어 <b>처음 이길 때까지</b> 두 배씩 올립니다. \(k\)번째에 처음 이기면 \(2^{k-1} - (1+2+\dots+2^{k-2}) = 1\)원을 땁니다. 언젠가는 반드시 이기므로 확률 1로 1원을 땁니다. 이 전략의 이름이 바로 '마팅게일'이었고, 수학 용어도 여기서 온 것으로 알려져 있습니다.</p>
+    <div class="callout warn"><strong>모순처럼 보이는 것</strong> 가진 돈 \(W_n\)은 마팅게일이고 \(W_0 = 0\)인데, 처음 이기는 시각 \(\tau\)에서는 언제나 \(W_\tau = 1\)입니다. \(E[W_\tau] = 1 \ne 0 = E[W_0]\). 선택 정지 정리가 틀린 것일까요?</div>
+    <p>아닙니다. 정리의 조건을 하나씩 대 봅시다. (a) \(\tau\)에는 상한이 없습니다. (b) 지고 있는 동안 \(W_n = -(2^n-1)\)로 한없이 내려갑니다. (c) \(E[\tau] = 2\)로 유한하지만, 걸음 \(2^n\)이 유계가 아닙니다. 셋 다 깨졌습니다. 사라진 1원이 어디로 갔는지도 셀 수 있습니다. \(n\)판 뒤 아직 못 이겼을 확률은 \(2^{-n}\)이고 그때 빚이 \(2^n-1\)이므로</p>
+    <div class="formula">$$E[W_{n\wedge\tau}] = \underbrace{1\cdot(1-2^{-n})}_{\text{이미 1원 땄음}} + \underbrace{-(2^n-1)\cdot2^{-n}}_{\text{아직 지는 중}} = 0.$$
+      <div class="where">둘째 항은 확률이 0으로 가는데도 \(-1\)에 머문다. \(n\to\infty\)에서 이 항이 눈에 보이지 않게 될 뿐, 유한한 \(n\)에서는 언제나 첫째 항을 정확히 지운다.</div></div>
+    <p>현실에는 자본이 유한하다는 조건이 있습니다. \(2^k-1\)원으로 \(k\)번까지 버틸 수 있다면 \(\tau\)를 \(k\)에서 끊은 셈이라 조건 (a)가 살아나고, 평균은 정확히 0이 됩니다. 1,023원(\(k=10\))을 들고 1원을 노리면 1,024번에 1,023번 성공하고, 한 번 1,023원을 잃습니다.</p>
+
+    <div class="sim" id="sim-mg-double">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>두 배 걸기: 매일 1원씩 벌다가</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="mg-cv-db-path"></canvas><span class="cap">도박꾼 40명의 누적 손익</span></div>
+          <div><canvas id="mg-cv-db-hist"></canvas><span class="cap">4000명의 최종 손익 분포</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>버틸 수 있는 연패 k <output id="mg-db-k-out"></output></span><input type="range" id="mg-db-k" min="3" max="12" step="1" value="8"></label>
+          <label class="ctrl"><span>하루 한 번, 며칠 하나 <output id="mg-db-r-out"></output></span><input type="range" id="mg-db-r" min="10" max="1000" step="10" value="200"></label>
+          <div class="ctrl"><span>한 판을 이길 확률</span><div class="seg" id="mg-db-p"><button data-value="0.5" class="on">공정 1/2</button><button data-value="0.4864864864864865">룰렛 18/37</button></div></div>
+          <div class="btn-row"><button class="btn" id="mg-db-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">한 번도 안 망한 비율: 측정 / 이론</span><span class="v" id="mg-db-s">—</span></div>
+        <div class="stat"><span class="k">평균 손익 ± 표준오차</span><span class="v" id="mg-db-m">—</span></div>
+        <div class="stat"><span class="k">평균 손익 이론</span><span class="v" id="mg-db-t">—</span></div>
+        <div class="stat"><span class="k">망할 때 잃는 돈</span><span class="v" id="mg-db-l">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 공정한 동전에서 k를 8 → 12로 키우면 망하는 사람은 크게 줄지만 망할 때 잃는 돈이 255원에서 4,095원으로 커져 평균은 그대로 0입니다. ② 날수를 늘리면 결국 거의 모두가 한 번은 망합니다(k = 5로 두고 200일). ③ 룰렛으로 바꾸면 평균이 음수이고, k가 클수록 하루 평균 손실이 오히려 커집니다. 크게 거는 날이 있기 때문입니다. 모델: 하루에 한 번, 1원을 딸 때까지 또는 k연패까지. 망하면 그만둔다. k가 크면 드문 큰 손실이 평균을 좌우하므로 표준오차도 큽니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 11 -->
+  <section id="exponential">
+    <h2>치우친 랜덤 워크와 지수 마팅게일</h2>
+    <p>앞면 확률이 \(p\ne\frac12\)이면 \(S_n\)은 마팅게일이 아닙니다. 두 가지 길이 있습니다. 하나는 치우친 만큼 빼는 것(\(S_n - (2p-1)n\)), 다른 하나는 지수의 밑을 잘 골라 <b>곱셈으로</b> 균형을 맞추는 것입니다. \(\theta^{S_n}\)이 마팅게일이 되려면 \(E[\theta^{\xi}] = p\theta + q/\theta = 1\)(\(q = 1-p\))이어야 하고, \(\theta = 1\)이 아닌 해는 \(\theta = q/p\)입니다.</p>
+    <div class="callout deep"><strong>정리 15.11 (불공정한 게임의 파산)</strong> \(r = q/p\ne1\)이라 하면 \(r^{S_n}\)은 마팅게일이고
+      <div class="formula">$$P(S_\tau = b) = \frac{1-r^{a}}{1-r^{a+b}},\qquad E[\tau] = \frac{b\,P(S_\tau=b) - a\,P(S_\tau=-a)}{2p-1}.$$</div>
+      \(p \lt \frac12\)이면 파산 없이 무한정 버틸 수 있어도 높이 \(b\)에 언젠가 닿을 확률은 \((p/q)^b\)로 1보다 작다.
+      <p style="margin:8px 0 0"><b>증명.</b> 멈출 때까지 \(r^{S_n}\)은 \(r^{-a}\)와 \(r^{b}\) 사이에 있으므로 조건 (b)로 \(1 = r^{b}P + r^{-a}(1-P)\). 풀면 첫 식이다. 둘째 식은 \(S_n-(2p-1)n\)에 정리 15.8을 쓰고 \(n\to\infty\)로 보낸다. 마지막은 \(r \gt 1\)일 때 첫 식에서 \(a\to\infty\)로 보내면 \(r^{-b}\)가 남는다. ∎</p></div>
+    <div class="callout"><strong>예제 15.3 (작게 오래? 크게 한 번?)</strong> 유럽식 룰렛의 빨강은 \(p = 18/37 = 0.4865\)이다. 가진 돈을 두 배로 만들고 싶다.
+      <ol>
+        <li>100원을 한 번에 건다: 성공 확률 \(0.487\).</li>
+        <li>5원씩 건다(\(a = b = 20\)): \(r = 19/18\), \(P = \frac{1-r^{20}}{1-r^{40}} = \frac{1}{1+r^{20}} = 0.253\).</li>
+        <li>1원씩 건다(\(a=b=100\)): \(P = \frac{1}{1+r^{100}} = 0.0045\), 평균 3,667판.</li>
+        <li>불리한 게임에서는 판 수가 늘수록 평균의 힘이 우연을 이긴다. 정리 15.6의 말로 하면 건 돈의 총액이 커질수록 손해다. 그래서 카지노는 손님이 오래 머물기를 바란다.</li>
+      </ol></div>
+  </section>
+
+  <!-- =============================================================== 12 -->
+  <section id="sprt">
+    <h2>왈드 등식과 순차 확률비 검정</h2>
+    <p>첫머리의 임상시험으로 돌아갑니다. 먼저 치우친 걸음의 평균에 관한 등식 하나가 필요합니다.</p>
+    <div class="callout deep"><strong>정리 15.12 (왈드 등식)</strong> \(X_i\)가 iid이고 \(E|X| \lt \infty\), \(\tau\)가 정지 시간이며 \(E[\tau] \lt \infty\)이면
+      <div class="formula">$$E[X_1+X_2+\dots+X_\tau] = E[\tau]\,E[X].$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 합을 \(\sum_{i=1}^\infty X_i\,1\{\tau\ge i\}\)로 쓴다. \(\{\tau\ge i\}\)는 \(i-1\)번째까지의 기록으로 정해지므로 \(X_i\)와 독립이고, 항마다 평균은 \(E[X]\,P(\tau\ge i)\)다. \(\sum_iP(\tau\ge i) = E[\tau]\)이므로 끝난다(합과 평균의 순서는 \(E|X|E[\tau] \lt \infty\)라서 바꿀 수 있다). ∎</p></div>
+    <p>평균 5분 걸리는 손님을 평균 12명 받았다면 평균 60분이라는, 당연해 보이는 식입니다. 당연하지 않은 점은 <b>몇 명을 받을지가 걸린 시간에 따라 정해져도</b> 성립한다는 것입니다. 단, \(\tau\)는 정지 시간이어야 합니다. "마지막 손님이 유난히 짧았던 날"처럼 결과를 보고 고르면 깨집니다.</p>
+    <h3>언제 멈춰도 되는 검정</h3>
+    <p>\(H_0\): 밀도 \(f_0\), \(H_1\): 밀도 \(f_1\)을 가려야 합니다. 자료가 하나 들어올 때마다 우도비 \(L_n = \prod_{i\le n}f_1(X_i)/f_0(X_i)\)를 갱신합니다. 크면 \(H_1\)쪽 증거입니다. <span class="term">순차 확률비 검정</span><span class="en">(SPRT)</span>은 두 경계 \(B \lt 1 \lt A\)를 두고, \(L_n\ge A\)이면 \(H_1\), \(L_n\le B\)이면 \(H_0\)를 택하고, 그 사이면 하나 더 관측합니다. 문제는 경계를 어디에 두느냐입니다.</p>
+    <div class="callout deep"><strong>정리 15.13 (왈드의 경계)</strong> SPRT가 확률 1로 끝난다고 하자. 제1종 오류(\(H_0\)가 참인데 \(H_1\)을 택함) \(\alpha\)와 제2종 오류 \(\beta\)는
+      <div class="formula">$$\alpha\le\frac{1-\beta}{A}\le\frac1A,\qquad \beta\le B(1-\alpha)\le B.$$</div>
+      경계를 넘는 순간의 지나침을 무시하면 등호에 가까우므로 \(A = \dfrac{1-\beta}{\alpha}\), \(B = \dfrac{\beta}{1-\alpha}\)로 잡는다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(H_1\) 아래의 확률은 \(H_0\) 아래에서 우도비를 곱해 계산한 것과 같다. 멈춘 시각에도 그러므로
+      \(1-\beta = P_1(L_\tau\ge A) = E_0[L_\tau;\,L_\tau\ge A]\ge A\,P_0(L_\tau\ge A) = A\alpha\). 같은 방법으로 \(\beta = E_0[L_\tau;\,L_\tau\le B]\le B(1-\alpha)\). 두 식을 더하면 \(E_0[L_\tau] = 1\), 곧 \(H_0\) 아래에서 \(L_n\)이 마팅게일이라는 말이다. ∎</p></div>
+    <p>평균 표본 수는 왈드 등식으로 어림합니다. \(\ln L_n\)은 iid 걸음 \(Z_i = \ln\frac{f_1(X_i)}{f_0(X_i)}\)의 합이므로 \(E[\tau] = E[\ln L_\tau]/E[Z]\)이고, \(\ln L_\tau\)는 대략 \(\ln A\) 또는 \(\ln B\)입니다.</p>
+    <div class="callout"><strong>예제 15.4 (성공률 30%인가 50%인가)</strong> \(p_0 = 0.3\), \(p_1 = 0.5\), \(\alpha = 0.05\), \(\beta = 0.10\).
+      <ol>
+        <li>경계: \(A = 0.90/0.05 = 18\), \(B = 0.10/0.95 = 0.105\). 로그로 \(2.890\)과 \(-2.251\).</li>
+        <li>한 환자의 걸음: 성공이면 \(\ln\frac{0.5}{0.3} = +0.511\), 실패면 \(\ln\frac{0.5}{0.7} = -0.336\). 처음부터 실패만 이어지면 7명째(\(2.251/0.336 = 6.7\))에, 성공만 이어지면 6명째에 끝난다.</li>
+        <li>평균 걸음: \(H_0\)에서 \(-0.0823\), \(H_1\)에서 \(+0.0872\). 왈드 근사로 \(E_0[\tau]\approx\frac{0.05(2.890)+0.95(-2.251)}{-0.0823} = 24.2\), \(E_1[\tau]\approx\frac{0.9(2.890)+0.1(-2.251)}{0.0872} = 27.3\)명.</li>
+        <li>2만 번 모의실험: 오류는 \(0.043\)과 \(0.083\), 평균 \(26.3\)명과 \(30.1\)명. 지나침 때문에 오류는 목표보다 작고 표본은 근사보다 조금 많다.</li>
+        <li>같은 오류를 갖는 고정 표본 검정(정규 근사)은 49명이 필요하다. 순차 검정은 평균으로 40% 안팎을 아낀다. 다만 운이 나쁘면 49명을 넘기는 때도 있다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-mg-sprt">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>순차 확률비 검정: 두 경계 사이의 랜덤 워크</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="mg-cv-sq-path"></canvas><span class="cap">로그 우도비 경로 30개와 두 경계</span></div>
+          <div><canvas id="mg-cv-sq-hist"></canvas><span class="cap">멈출 때까지 관측 수의 분포</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>H₁의 성공률 p₁ (p₀ = 0.3) <output id="mg-sq-p1-out"></output></span><input type="range" id="mg-sq-p1" min="0.35" max="0.7" step="0.05" value="0.5"></label>
+          <label class="ctrl"><span>목표 α <output id="mg-sq-al-out"></output></span><input type="range" id="mg-sq-al"></label>
+          <label class="ctrl"><span>목표 β <output id="mg-sq-be-out"></output></span><input type="range" id="mg-sq-be"></label>
+          <label class="ctrl"><span>실제 성공률 p <output id="mg-sq-p-out"></output></span><input type="range" id="mg-sq-p" min="0.2" max="0.8" step="0.01" value="0.3"></label>
+          <div class="btn-row"><button class="btn" id="mg-sq-h0">p = p₀</button><button class="btn" id="mg-sq-h1">p = p₁</button><button class="btn" id="mg-sq-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">H₁을 택한 비율: 측정 / 왈드 근사</span><span class="v" id="mg-sq-r">—</span></div>
+        <div class="stat"><span class="k">평균 관측 수: 측정 / 왈드 근사</span><span class="v" id="mg-sq-n">—</span></div>
+        <div class="stat"><span class="k">고정 표본 검정의 관측 수</span><span class="v" id="mg-sq-f">—</span></div>
+        <div class="stat"><span class="k">고정 표본보다 길어진 비율</span><span class="v" id="mg-sq-l">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① p = p₀에서 H₁을 택한 비율이 제1종 오류입니다. 목표 α 아래에 머무는지 보세요. p = p₁로 옮기면 이 비율이 1 − β 이상이 됩니다. ② p를 p₀와 p₁의 가운데로 두면 경로가 경계 사이를 오래 헤매 관측 수가 가장 커집니다. ③ p₁을 0.35로 낮추면 두 가설이 비슷해져 관측 수가 수백으로 늘어납니다. 모델: 성공·실패 자료, 5000번의 시험. 왈드 근사는 경계를 넘는 지나침을 무시하므로 관측 수가 실제보다 조금 작게 나옵니다.</div>
+    </div>
+    <div class="callout warn"><strong>반면 p-값을 거듭 들여다보면</strong> 고정 표본용 5% 검정(\(|Z| \gt 1.96\))을 자료가 쌓이는 동안 같은 간격으로 \(K\)번 되풀이해 한 번이라도 넘으면 멈춘다고 하자. 효과가 전혀 없을 때 잘못 멈출 확률은 \(K = 1, 2, 5, 10, 20\)에서 \(0.05, 0.08, 0.14, 0.19, 0.25\)로 커진다(모의실험 20만 번). \(Z\)값은 마팅게일이 아니어서 "언제 멈추어도"라는 보장이 없다.</div>
+  </section>
+
+  <!-- =============================================================== 13 -->
+  <section id="convergence">
+    <h2>둡 부등식과 수렴 정리</h2>
+    <p>마팅게일은 오르내리지만 마음대로 치솟지는 못합니다. 음이 아닌 마팅게일이 1에서 출발했다면, 평균이 1로 묶여 있으므로 20까지 올라가는 일은 드물어야 합니다. 얼마나 드물까요?</p>
+    <div class="callout deep"><strong>정리 15.14 (둡의 최대 부등식)</strong> \(c \gt 0\)일 때
+      <div class="formula">$$M_n\ge0\text{이 우마팅게일이면}\quad P\Big(\max_{k\le n}M_k\ge c\Big)\le\frac{E[M_n]}{c};\qquad M_n\ge0\text{이 마팅게일이면}\quad P\Big(\sup_{k\ge0}M_k\ge c\Big)\le\frac{E[M_0]}{c}.$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(\tau\)를 처음 \(c\) 이상이 되는 시각이라 하자. 마팅게일이면 \(E[M_0] = E[M_{n\wedge\tau}]\ge E[M_\tau;\tau\le n]\ge c\,P(\tau\le n)\)이고 \(n\to\infty\)로 보낸다. 우마팅게일이면 \(\{\tau = k\}\)를 아는 시각 \(k\)에서 \(E[M_n\mid\mathcal F_k]\ge M_k\ge c\)이므로 \(E[M_n]\ge\sum_{k\le n}E[M_n;\tau=k]\ge c\,P(\tau\le n)\). ∎</p></div>
+    <p>마르코프 부등식은 <b>한 시각</b>의 \(P(M_n\ge c)\)를 같은 값으로 묶습니다. 둡은 <b>기간 전체의 최댓값</b>을 같은 값으로 묶습니다. 들여다보는 횟수를 늘려도 값을 치르지 않는다는 뜻입니다. 우도비 \(L_n\)에 쓰면 \(H_0\) 아래에서 "언젠가 한 번이라도 \(L_n\ge20\)이 될" 확률이 5% 이하입니다. 끝나는 시각을 정하지 않고 매일 들여다봐도 되는 검정이 이렇게 나옵니다.</p>
+    <div class="callout"><strong>예제 15.5</strong> 공정한 동전 100번 동안 \(|S_k|\)가 한 번이라도 30에 닿을 확률은? \(S_n^2\)은 음이 아닌 우마팅게일이므로 \(P(\max|S_k|\ge30)\le\frac{E[S_{100}^2]}{900} = \frac{100}{900} = 0.111\). 정확히 계산하면 0.0053이다. 부등식은 느슨하지만 분포를 전혀 몰라도 쓸 수 있다.</div>
+    <div class="callout deep"><strong>정리 15.15 (마팅게일 수렴 정리)</strong> 마팅게일이 \(\sup_nE|M_n| \lt \infty\)를 만족하면(예: 음이 아닌 마팅게일) 확률 1로 \(M_n\)은 유한한 극한 \(M_\infty\)로 수렴한다.
+      <p style="margin:8px 0 0"><b>아이디어.</b> 수렴하지 않으면 어떤 두 값 \(u \lt v\) 사이를 무한히 오르내린다. 그렇다면 "\(u\) 아래에서 사고 \(v\) 위에서 판다"는 전략으로 오르내릴 때마다 \(v-u\)를 벌 수 있다. 그런데 정리 15.6에 따르면 전략의 평균 이득은 0이고, 마지막에 물려 있는 손실은 \(E|M_n|\)으로 묶여 있다. 따라서 오르내리는 횟수의 평균이 유한해야 한다. ∎</p></div>
+    <p>수렴한다는 것이 <b>상수로</b> 간다는 뜻은 아닙니다. 폴리아 항아리의 빨간 공 비율은 0과 1 사이에 있으므로 반드시 수렴하는데, 어디로 가는지는 항아리마다 다릅니다. 빨강·파랑 한 개씩으로 시작하면 \(n\)번 중 빨강이 \(k\)번 나올 확률은 \(\binom nk\frac{k!\,(n-k)!}{(n+1)!} = \frac1{n+1}\)로 모든 \(k\)에서 똑같고, 극한은 \([0,1]\)의 균등분포입니다. 일반적으로 \(r, b\)개로 시작하면 극한은 베타분포 \(\text{Beta}(r,b)\)입니다.</p>
+
+    <div class="sim" id="sim-mg-polya">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>폴리아 항아리: 반드시 수렴하지만 어디로 갈지는 모른다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="mg-cv-po-path"></canvas><span class="cap">항아리 20개의 빨간 공 비율</span></div>
+          <div><canvas id="mg-cv-po-hist"></canvas><span class="cap">2000개 항아리의 500번째 비율과 베타분포</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>처음 빨간 공 r <output id="mg-po-r-out"></output></span><input type="range" id="mg-po-r" min="1" max="10" step="1" value="1"></label>
+          <label class="ctrl"><span>처음 파란 공 b <output id="mg-po-b-out"></output></span><input type="range" id="mg-po-b" min="1" max="10" step="1" value="1"></label>
+          <div class="btn-row"><button class="btn" id="mg-po-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">평균: 측정 / r/(r+b)</span><span class="v" id="mg-po-m">—</span></div>
+        <div class="stat"><span class="k">흩어짐(표준편차): 측정 / 이론</span><span class="v" id="mg-po-s">—</span></div>
+        <div class="stat"><span class="k">1 → 20번째의 변화 (rms)</span><span class="v" id="mg-po-d1">—</span></div>
+        <div class="stat"><span class="k">20 → 500번째의 변화 (rms)</span><span class="v" id="mg-po-d2">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① r = b = 1에서 경로마다 서로 다른 높이로 자리를 잡고, 극한의 분포는 평평합니다. 같은 규칙인데 결과는 처음 몇 번의 우연이 정합니다. ② r = b = 10으로 시작하면 우연 하나의 몫이 작아져 극한이 0.5 근처에 모입니다. ③ r = 3, b = 1이면 분포는 기울지만 평균은 처음 비율 0.75 그대로입니다. 모델: 뽑은 색 하나를 더함, 500번. 이론 표준편차는 500번째 값의 것입니다.</div>
+    </div>
+    <div class="callout warn"><strong>평균은 따라오지 않을 수 있다</strong> \(Y_i\)가 1/2씩의 확률로 0.5 또는 1.5인 곱 마팅게일 \(M_n = Y_1\cdots Y_n\)을 보자. \(E[M_n] = 1\)이 늘 성립하지만 \(E[\ln Y] = \frac12\ln0.75 \lt 0\)이므로 \(M_n\to0\)이다. 20번 뒤에 이미 중앙값은 \(0.75^{10} = 0.056\)이고 59%가 0.1 아래에 있다. 극한의 평균 0은 \(E[M_0] = 1\)과 다르다. 두 배 걸기와 같은 탈출이 여기서도 일어난다.</div>
+  </section>
+
+  <!-- =============================================================== 14 -->
+  <section id="brownian">
+    <h2>브라운 운동의 세 마팅게일</h2>
+    <p>연속 시간에서도 정의는 같습니다. \(s \lt t\)일 때 \(E[M(t)\mid\mathcal F_s] = M(s)\)입니다. <a href="brownian.html#definition">브라운 운동</a>은 증분이 과거와 독립이므로 확인이 쉽습니다.</p>
+    <div class="callout deep"><strong>정리 15.16</strong> 표준 브라운 운동 \(B(t)\)에 대해 다음은 모두 마팅게일이다.
+      <div class="formula">$$B(t),\qquad B(t)^2 - t,\qquad \exp\!\Big(\sigma B(t) - \frac{\sigma^2t}{2}\Big).$$</div>
+      <p style="margin:8px 0 0"><b>셋째의 증명.</b> \(\Delta = B(t)-B(s)\sim N(0,t-s)\)는 과거와 독립이고 \(E[e^{\sigma\Delta}] = e^{\sigma^2(t-s)/2}\)이다. 따라서 \(E[e^{\sigma B(t)-\sigma^2t/2}\mid\mathcal F_s] = e^{\sigma B(s)-\sigma^2t/2}\,e^{\sigma^2(t-s)/2} = e^{\sigma B(s)-\sigma^2s/2}\). ∎</p></div>
+    <p>경로가 연속이고 정지 시간이 유계이면 선택 정지 정리도 그대로 성립하며, 아래에서는 늘 \(t\wedge\tau\)로 끊은 뒤 \(t\to\infty\)로 보냅니다. <a href="brownian.html#hitting-time">11장</a>에서 적분으로 구한 결과들이 몇 줄로 나옵니다.</p>
+    <div class="callout"><strong>예제 15.6 (적분 없이 구하는 도달 문제)</strong>
+      <ol>
+        <li><b>두 벽.</b> \(-a\)와 \(b\) 중 먼저 닿는 쪽: 정리 15.10과 똑같이 \(P(b\text{ 먼저}) = \frac{a}{a+b}\), \(E[\tau] = ab\). \(a = 1\), \(b = 2\)이면 \(\frac13\)과 2초다.</li>
+        <li><b>한 벽, 드리프트 있음.</b> \(X(t) = \mu t+B(t)\), \(\mu \gt 0\)이 \(a\)에 닿는 시각 \(\tau\): \(B(t\wedge\tau) = X(t\wedge\tau)-\mu(t\wedge\tau)\)의 평균이 0이므로 \(\mu E[t\wedge\tau] = E[X(t\wedge\tau)]\le a\). 따라서 \(E[\tau] \lt \infty\)이고, 다시 왈드 등식으로 \(E[\tau] = a/\mu\).</li>
+        <li><b>거슬러 오르기.</b> \(X(t) = -\mu t+\sigma B(t)\)가 언젠가 높이 \(a\)에 닿을 확률: \(e^{\theta X(t)}\)는 \(\theta = 2\mu/\sigma^2\)일 때 마팅게일이고, 닿지 않는 경로에서는 0으로 간다. \(1 = e^{\theta a}P\)에서 \(P = e^{-2\mu a/\sigma^2}\). \(\mu = 0.1\), \(\sigma = 0.5\), \(a = 2\)이면 \(e^{-1.6} = 0.202\)다.</li>
+        <li><b>한 벽, 드리프트 없음.</b> \(\sigma = \sqrt{2\lambda}\)로 두면 \(\tau_a\) 전까지 지수 마팅게일이 \(e^{\sigma a}\)로 유계이므로 \(E[e^{-\lambda\tau_a}] = e^{-a\sqrt{2\lambda}}\). \(\lambda\to0\)에서 기울기가 무한대인 것이 \(E[\tau_a] = \infty\)라는 뜻이다.</li>
+      </ol></div>
+    <p>여기에도 함정이 있습니다. \(B(\tau_a) = a\)이므로 \(E[B(\tau_a)] = a\ne0\)입니다. \(E[\tau_a] = \infty\)이고 닿기 전에 경로가 아래로 한없이 내려갈 수 있어 조건 (b)와 (c)가 모두 깨졌기 때문입니다. "한 번이라도 이득이 나면 판다"는 전략은 브라운 운동판 두 배 걸기입니다.</p>
+
+    <div class="sim" id="sim-mg-exp">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>지수 마팅게일: 평균은 1, 거의 모든 경로는 0으로</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view split">
+          <div><canvas id="mg-cv-ex-path"></canvas><span class="cap">e<sup>σB − σ²t/2</sup> 경로 40개 (세로 로그)</span></div>
+          <div><canvas id="mg-cv-ex-max"></canvas><span class="cap">최댓값이 c를 넘을 비율 (양쪽 로그)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>크기 σ <output id="mg-ex-s-out"></output></span><input type="range" id="mg-ex-s" min="0.1" max="1.2" step="0.05" value="0.5"></label>
+          <label class="ctrl"><span>문턱 c <output id="mg-ex-c-out"></output></span><input type="range" id="mg-ex-c" min="1.5" max="30" step="0.5" value="5"></label>
+          <div class="btn-row"><button class="btn" id="mg-ex-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">t = 20의 평균: 측정 / 이론 1</span><span class="v" id="mg-ex-m">—</span></div>
+        <div class="stat"><span class="k">t = 20의 중앙값: 측정 / 이론</span><span class="v" id="mg-ex-md">—</span></div>
+        <div class="stat"><span class="k">P(max ≥ c): 측정 / 이론</span><span class="v" id="mg-ex-p">—</span></div>
+        <div class="stat"><span class="k">둡의 한계 1/c</span><span class="v" id="mg-ex-b">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① σ = 0.5에서 경로 대부분이 아래로 떨어지는데(중앙값 0.08) 평균은 1입니다. 살아남은 몇 개가 평균을 떠받칩니다. ② σ를 1.2로 올리면 표본평균이 1에서 크게 벗어납니다. 평균을 만드는 경로가 너무 드물어 4000개 안에 충분히 뽑히지 않기 때문이지, 이론이 틀린 것이 아닙니다. ③ 오른쪽 점들은 표본 오차 안에서 점선 1/c 아래에 있고, σ가 크면(오래 기다린 것과 같습니다) 점선에 붙습니다. 연속 경로에서는 둡의 한계가 끝까지 기다릴 때 등식이 됩니다. 모델: 경로 4000개, 40걸음, 걸음 사이의 최댓값은 브라운 다리 분포로 정확히 보충.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <p>마팅게일은 "평균이 보존되는 양"을 찾는 기술입니다. 물리에서 보존 법칙이 운동을 풀지 않고 답을 주듯, 마팅게일은 경로를 따라가지 않고 도달 확률과 시간을 줍니다.</p>
+    <div class="uses">
+      <a href="brownian.html#hitting-time"><small>11장 · 브라운 운동</small>최초 도달 시간<br><span>같은 답을 반사 원리와 밀도로 구한다.</span></a>
+      <a href="queueing.html#mm1"><small>14장 · 대기행렬</small>줄이 넘칠 확률<br><span>음의 드리프트를 거슬러 오를 확률이 줄 길이의 꼬리를 정한다.</span></a>
+      <a href="filters.html#kalman-scalar"><small>16장 · 칼만 필터</small>예측의 갱신<br><span>상태가 변하지 않을 때 조건부 평균 추정값은 둡 마팅게일이다.</span></a>
+      <a href="../../probability/chapters/stochastic.html#absorbing"><small>PROBABILITYBOOK</small>흡수 사슬과 파산<br><span>같은 문제를 점화식과 행렬로 푼다.</span></a>
+      <a href="../../probability/chapters/hypothesis.html"><small>PROBABILITYBOOK</small>가설 검정<br><span>표본 수를 미리 정한 검정의 기본.</span></a>
+      <a href="https://computing.euiyun.com/stat/chapters/abtraps.html#sequential"><small>STATBOOK</small>A/B 테스트와 순차 검정<br><span>실험을 매일 들여다봐도 되는 방법.</span></a>
+      <a href="https://money.euiyun.com/stock/chapters/derivatives.html"><small>STOCKBOOK</small>파생상품<br><span>할인한 가격이 마팅게일이 되는 확률로 값을 매긴다.</span></a>
+    </div>
+  </section>
+
+  <!-- =============================================================== summary -->
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>조건부 기댓값 \(E[Y\mid\mathcal F_n]\)은 지금까지 본 것의 함수인 확률 변수이고, 평균제곱 오차가 가장 작은 예측이다.</li>
+      <li>마팅게일: \(E[M_{n+1}\mid\mathcal F_n] = M_n\). 확인할 때는 아는 것을 꺼내고 새 동전만 평균 낸다.</li>
+      <li>랜덤 워크에서 \(S_n\), \(S_n^2-n\sigma^2\), \((q/p)^{S_n}\)이, 어떤 \(Y\)에서든 예측의 갱신 \(E[Y\mid\mathcal F_n]\)이 마팅게일이다.</li>
+      <li>과거만 보는 전략은 이득의 분포를 바꿀 뿐 평균을 바꾸지 못한다.</li>
+      <li>정지 시간은 "지금이 그때인가"를 지금까지의 기록만으로 답할 수 있는 규칙이다.</li>
+      <li>선택 정지 정리 \(E[M_\tau] = E[M_0]\)에는 조건이 있다: 시간이 유계이거나, 멈출 때까지 값이 유계이거나, \(E[\tau] \lt \infty\)이고 걸음이 유계. 두 배 걸기는 셋 다 어긴다.</li>
+      <li>공정한 게임에서 파산 확률은 \(\frac{b}{a+b}\), 기대 시간은 \(ab\). SPRT의 경계는 \(\frac{1-\beta}{\alpha}\)와 \(\frac{\beta}{1-\alpha}\).</li>
+      <li>음이 아닌 마팅게일은 최댓값이 \(c\)를 넘을 확률이 \(E[M_0]/c\) 이하이고 반드시 수렴한다. 다만 극한의 평균은 달라질 수 있다.</li>
+    </ol>
+  </section>
+
+  <!-- =============================================================== quiz -->
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. 주사위 두 개의 눈을 \(X, Y\)라 할 때 \(E[XY\mid X]\)는?</p><div class="opts">
+        <button class="opt">12.25</button>
+        <button class="opt" data-correct>\(3.5X\)</button>
+        <button class="opt">\(X\,Y\)</button>
+        <button class="opt">\(X + 3.5\)</button>
+      </div><div class="quiz-exp">아는 것 \(X\)는 밖으로 나오고 독립인 \(Y\)는 평균 3.5가 된다. 답은 \(X\)의 함수인 확률 변수다. 12.25는 여기에 한 번 더 평균을 낸 \(E[XY]\)다.</div></div>
+
+      <div class="quiz-q"><p>Q2. 공정한 ±1 랜덤 워크 \(S_n\)에 대해 마팅게일이 <b>아닌</b> 것은?</p><div class="opts">
+        <button class="opt">\(S_n\)</button>
+        <button class="opt">\(S_n^2 - n\)</button>
+        <button class="opt" data-correct>\(S_n^2\)</button>
+        <button class="opt">\(5 - 2S_n\)</button>
+      </div><div class="quiz-exp">\(E[S_{n+1}^2\mid\mathcal F_n] = S_n^2+1\)이므로 \(S_n^2\)은 우마팅게일이다. \(n\)을 빼면 마팅게일이 된다. 마팅게일의 상수배와 상수 더하기는 마팅게일이다.</div></div>
+
+      <div class="quiz-q"><p>Q3. 정지 시간이 <b>아닌</b> 것은?</p><div class="opts">
+        <button class="opt">처음으로 두 번 연속 앞면이 나온 때</button>
+        <button class="opt">처음 5원을 딴 때와 100번째 판 중 이른 쪽</button>
+        <button class="opt" data-correct>100판 중 마지막으로 앞면이 나온 때</button>
+        <button class="opt">처음 5원을 딴 뒤 세 판 더 한 때</button>
+      </div><div class="quiz-exp">마지막 앞면인지는 뒤에 앞면이 더 나오지 않음을 알아야 한다. 미래를 봐야 하는 규칙이다.</div></div>
+
+      <div class="quiz-q"><p>Q4. 30원을 들고 공정한 동전에 1원씩 걸어 10원을 따면 그만둔다. 성공 확률과 평균 판 수는?</p><div class="opts">
+        <button class="opt">1/4, 300판</button>
+        <button class="opt" data-correct>3/4, 300판</button>
+        <button class="opt">3/4, 40판</button>
+        <button class="opt">1/2, 1600판</button>
+      </div><div class="quiz-exp">\(a = 30\), \(b = 10\): \(P = \frac{30}{40} = \frac34\), \(E[\tau] = ab = 300\). 검산: \(10\cdot\frac34 - 30\cdot\frac14 = 0\).</div></div>
+
+      <div class="quiz-q"><p>Q5. "처음으로 1원을 딸 때까지 1원씩 건다"는 전략에서 \(E[S_\tau] = 1\ne0\)이다. 선택 정지 정리가 적용되지 않는 까닭은?</p><div class="opts">
+        <button class="opt">\(\tau\)가 정지 시간이 아니어서</button>
+        <button class="opt">걸음이 유계가 아니어서</button>
+        <button class="opt" data-correct>\(E[\tau] = \infty\)이고, 닿기 전에 \(S_n\)이 아래로 유계가 아니어서</button>
+        <button class="opt">\(S_n\)이 마팅게일이 아니어서</button>
+      </div><div class="quiz-exp">대칭 랜덤 워크는 확률 1로 +1에 닿지만 평균 시간이 무한대다. 걸음은 ±1로 유계이므로 두 배 걸기와는 깨지는 지점이 다르다. 두 배 걸기는 \(E[\tau] = 2\)이지만 걸음이 유계가 아니다.</div></div>
+
+      <div class="quiz-q"><p>Q6. \(\alpha = 0.01\), \(\beta = 0.05\)로 SPRT를 만든다. 우도비의 위 경계 \(A\)는?</p><div class="opts">
+        <button class="opt">20</button>
+        <button class="opt" data-correct>95</button>
+        <button class="opt">100</button>
+        <button class="opt">0.0505</button>
+      </div><div class="quiz-exp">\(A = \frac{1-\beta}{\alpha} = \frac{0.95}{0.01} = 95\). 아래 경계는 \(B = \frac{\beta}{1-\alpha} = \frac{0.05}{0.99} = 0.0505\)다.</div></div>
+
+      <div class="quiz-q"><p>Q7. 음이 아닌 마팅게일이 \(M_0 = 2\)에서 출발한다. 언젠가 한 번이라도 10 이상이 될 확률은?</p><div class="opts">
+        <button class="opt">정확히 0.2</button>
+        <button class="opt" data-correct>많아야 0.2</button>
+        <button class="opt">많아야 0.1</button>
+        <button class="opt">오래 기다리면 1</button>
+      </div><div class="quiz-exp">둡의 부등식 \(P(\sup M\ge10)\le\frac{2}{10}\). 경로가 뛰어넘을 수 있거나 멈춰 버릴 수 있으므로 일반적으로는 등호가 아니라 상한이다.</div></div>
+
+      <div class="quiz-q"><p>Q8. 폴리아 항아리를 빨강 1개, 파랑 1개로 시작해 오래 돌리면 빨간 공의 비율은?</p><div class="opts">
+        <button class="opt">큰 수의 법칙에 따라 1/2로 간다</button>
+        <button class="opt">영원히 오르내린다</button>
+        <button class="opt" data-correct>항아리마다 다른 값으로 수렴하고, 그 값은 균등분포를 따른다</button>
+        <button class="opt">0 또는 1로 간다</button>
+      </div><div class="quiz-exp">유계인 마팅게일이므로 반드시 수렴한다. 뽑기들이 독립이 아니므로 큰 수의 법칙의 1/2이 아니라 \(\text{Beta}(1,1)\), 곧 균등분포를 따르는 무작위 극한으로 간다.</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================================================================ 이 장의 도우미 */
+const MG = {
+  num(v, d = 3) { if (!isFinite(v)) return "∞"; let s = v.toFixed(d); if (Number(s) === 0) s = (0).toFixed(d); return s.replace("-", "−"); },
+  sig(v, n = 3) { const a = Math.abs(v); if (a === 0) return "0"; if (a >= 1000) return Math.round(v).toLocaleString("en-US").replace("-", "−"); return Number(v.toPrecision(n)).toString().replace("-", "−"); },
+  box: (w, h, o = {}) => ({ x: o.l || 40, y: o.t || 38, w: w - (o.l || 40) - (o.r || 12), h: h - (o.t || 38) - (o.b || 26) }),
+  clip(ctx, b, f) { ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); f(); ctx.restore(); },
+  line(ctx, C, pts, o = {}) {
+    ctx.save(); ctx.strokeStyle = o.color; ctx.lineWidth = o.width || 2; ctx.globalAlpha = o.alpha == null ? 1 : o.alpha; ctx.setLineDash(o.dash || []); ctx.lineJoin = "round";
+    ctx.beginPath(); pts.forEach(([x, y], i) => { const px = C.X(x), py = Math.max(-2000, Math.min(3000, C.Y(y))); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); ctx.restore();
+  },
+  dot(ctx, C, x, y, r, color) { ctx.save(); ctx.fillStyle = color; ctx.beginPath(); ctx.arc(C.X(x), C.Y(y), r, 0, 7); ctx.fill(); ctx.restore(); },
+  bars(ctx, C, data, w, color, alpha = 0.5) { ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = alpha; const y0 = C.Y(0); data.forEach(([x, y]) => { const a = C.X(x - w / 2), b = C.X(x + w / 2), p = C.Y(y); if (y > 0) ctx.fillRect(a + 0.5, Math.min(p, y0 - 1), Math.max(2, b - a - 1), Math.max(1, y0 - p)); }); ctx.restore(); },
+  text(ctx, s, x, y, color, o = {}) { ctx.save(); ctx.fillStyle = color; ctx.font = `${o.bold ? "700 " : ""}${o.size || 12}px ` + getComputedStyle(document.body).getPropertyValue("--font"); ctx.textAlign = o.align || "left"; ctx.textBaseline = o.base || "middle"; ctx.fillText(s, x, y); ctx.restore(); },
+  curve(f, a, b, n = 160) { const o = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; o.push([x, f(x)]); } return o; },
+  sorted: (a) => Float64Array.from(a).sort(),
+  frac(a, f) { let c = 0; for (let i = 0; i < a.length; i++) if (f(a[i], i)) c++; return c / a.length; },
+  se: (a) => Math.sqrt(RP.variance(a) / a.length),
+  /** 폭 w인 칸에 센 비율 [[가운데, 비율]] (칸 경계는 w의 반정수 배수) */
+  hist(a, w) { const m = new Map(); for (let i = 0; i < a.length; i++) { const k = Math.round(a[i] / w); m.set(k, (m.get(k) || 0) + 1); } return [...m].map(([k, c]) => [k * w, c / a.length]).sort((p, q) => p[0] - q[0]); },
+  nice(v) { const e = Math.pow(10, Math.floor(Math.log10(v))); return ([1, 2, 5, 10].find((m) => m * e >= v) || 10) * e; },
+  H: { aspect: 0.8, minHeight: 230, maxHeight: 290 },
+  HT: (a) => ({ aspect: () => (innerWidth >= 820 ? a : 0.8), minHeight: 230, maxHeight: 400 }),
+};
+
+/* ================================================================ 1. 나무 */
+(function () {
+  const word = (k, n) => k.toString(2).padStart(n, "0"); // 잎 k: 0 = 앞면(위), 1 = 뒷면
+  const RULE = { heads: (s) => 2 * [...s].filter((c) => c === "0").length, all: (s) => (s === "000" ? 8 : 0), run: (s) => 3 * Math.max(...s.split("1").map((r) => r.length)) };
+  let Y = [8, 4, 6, 2, 5, 1, 3, 3], p = 0.5, n = 1, leaf = 1, seed = 1, pl = null;
+  const VX = (v) => 3.55 + v * 0.13;
+  const val = (lv, k) => { if (lv === 3) return Y[k]; return p * val(lv + 1, 2 * k) + (1 - p) * val(lv + 1, 2 * k + 1); };
+  const ny = (lv, k) => 7 - ((k + 0.5) * Math.pow(2, 3 - lv) - 0.5);
+  const at = () => leaf >> (3 - n);
+  const pts = Y.map((v, k) => ({ x: VX(v), y: ny(3, k), lock: "y", r: 7, constrain(q) { const v2 = MB.clamp(Math.round((q.x - 3.55) / 0.13 * 2) / 2, 0, 10); q.x = VX(v2); } }));
+  pl = MB.plane("#mg-cv-tr", {
+    x: [-0.35, 5.15], y: [-0.7, 8.1], aspect: 0.62, minHeight: 330, maxHeight: 380, grid: false, axes: false, points: pts,
+    draw(P, api) {
+      const C = P.P, r = Math.min(17, P.unit * 0.26);
+      ["n = 0", "n = 1", "n = 2", "n = 3"].forEach((s, i) => P.text(s, i, 7.8, { align: "center", size: 12, color: i === n ? C.accent : C.dim, bold: i === n }));
+      P.text("상금 Y", 4.2, 7.8, { align: "center", size: 12, color: C.dim });
+      for (let lv = 0; lv < 3; lv++) for (let k = 0; k < 1 << lv; k++) for (let c = 0; c < 2; c++) {
+        const on = lv < n && leaf >> (3 - lv) === k && leaf >> (2 - lv) === 2 * k + c, nx = lv === n && at() === k;
+        P.line(lv, ny(lv, k), lv + 1, ny(lv + 1, 2 * k + c), { color: on ? C.accent : nx ? C.accent2 : C.faint, width: on ? 4 : nx ? 2.6 : 1.2, alpha: on || nx ? 1 : 0.6 });
+        if (nx) P.text(c ? "뒤" : "앞", lv + 0.5, (ny(lv, k) + ny(lv + 1, 2 * k + c)) / 2, { dy: c ? 11 : -11, align: "center", size: 12, bold: true, color: C.accent2 });
+      }
+      for (let lv = 0; lv <= 3; lv++) for (let k = 0; k < 1 << lv; k++) {
+        const on = leaf >> (3 - lv) === k && lv <= n, cur = on && lv === n, x = P.X(lv), y = P.Y(ny(lv, k)), c = P.ctx;
+        c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = cur ? C.accent : C.elev; c.fill(); c.lineWidth = on ? 2.4 : 1.2; c.strokeStyle = on ? C.accent : C.faint; c.stroke();
+        P.text(MG.num(val(lv, k), 1), lv, ny(lv, k), { align: "center", size: r > 14 ? 12 : 10, bold: on, color: cur ? C.bg : C.text });
+      }
+      api.points.forEach((q, k) => { q.x = VX(Y[k]); q.color = C.accent2; q.hidden = false; const c = P.ctx, y = P.Y(ny(3, k)); c.fillStyle = C.accent2; c.globalAlpha = 0.35; c.fillRect(P.X(VX(0)), y - 5, P.X(q.x) - P.X(VX(0)), 10); c.globalAlpha = 1; });
+      P.line(VX(0), -0.5, VX(0), 7.5, { color: C.axis, width: 1 });
+    },
+    onDrag(q, k) { Y[k] = Math.round(((q.x - 3.55) / 0.13) * 2) / 2; sel.value = "custom"; stats(); },
+    onPointer(x, y, t) { if (t !== "down") return; let best = null, bd = 0.45; for (let lv = 0; lv <= 3; lv++) for (let k = 0; k < 1 << lv; k++) { const d = Math.hypot((x - lv) * 1.4, (y - ny(lv, k)) * 0.6); if (d < bd) { bd = d; best = [lv, k]; } } if (best) { const [lv, k] = best; leaf = (k << (3 - lv)) | (leaf & ((1 << (3 - lv)) - 1)); gN.set(lv); } },
+  });
+  const sel = document.getElementById("mg-tr-y");
+  const stats = () => {
+    const k = at(), r = RP.rng(seed * 71 + 5); let s = 0; const M = 4000;
+    for (let i = 0; i < M; i++) { let q = k; for (let j = n; j < 3; j++) q = 2 * q + (r.u() < p ? 0 : 1); s += Y[q]; }
+    MB.stat("mg-tr-m", MG.num(val(n, k), 2));
+    MB.stat("mg-tr-nx", n === 3 ? "다 보았음" : `${MG.num(p, 2)}·${MG.num(val(n + 1, 2 * k), 2)} + ${MG.num(1 - p, 2)}·${MG.num(val(n + 1, 2 * k + 1), 2)} = ${MG.num(val(n, k), 2)}`);
+    MB.stat("mg-tr-sim", MG.num(s / M, 2));
+  };
+  const upd = () => { pl.redraw(); stats(); };
+  const flip = () => { const r = RP.rng(seed * 131 + 3); leaf = 0; for (let j = 0; j < 3; j++) leaf = 2 * leaf + (r.u() < p ? 0 : 1); };
+  MB.range("mg-tr-p", (v) => v.toFixed(2), (v) => { p = v; upd(); });
+  const gN = MB.range("mg-tr-n", (v) => String(v), (v) => { n = v; upd(); });
+  sel.addEventListener("change", () => { const f = RULE[sel.value]; Y = f ? Y.map((_, k) => f(word(k, 3))) : [8, 4, 6, 2, 5, 1, 3, 3]; upd(); });
+  document.getElementById("mg-tr-toss").addEventListener("click", () => { if (n === 3) { seed++; flip(); gN.set(0); } else gN.set(n + 1); });
+  document.getElementById("mg-tr-new").addEventListener("click", () => { seed++; flip(); gN.set(0); });
+  flip(); upd();
+})();
+
+/* ================================================================ 2. 전략 */
+(function () {
+  const M = 4000, N = 100;
+  const BET = {
+    flat: () => 1,
+    dbl: (s) => (s.lose ? Math.min(64, Math.pow(2, s.lose)) : 1),
+    lose3: (s) => (s.lose >= 3 ? 5 : 0),
+    win: (s) => (s.wins ? Math.min(64, Math.pow(2, s.wins)) : 1),
+    chase: (s) => Math.min(50, Math.max(1, 1 - s.w)),
+  };
+  let seed = 2, key = "flat", p = 0.5, U = null, fin = [], stake = 0, paths = [], cvP = null, cvH = null;
+  const gen = () => { const r = RP.rng(seed * 4099); U = new Float32Array(M * N); for (let i = 0; i < U.length; i++) U[i] = r.u(); };
+  const calc = () => { const f = BET[key]; fin = new Float64Array(M); stake = 0; paths = []; for (let j = 0; j < M; j++) { const s = { w: 0, lose: 0, wins: 0 }, x = j < 40 ? [0] : null; for (let i = 0; i < N; i++) { const c = f(s); stake += c; if (U[j * N + i] < p) { s.w += c; s.wins++; s.lose = 0; } else { s.w -= c; s.lose++; s.wins = 0; } if (x) x.push(s.w); } fin[j] = s.w; if (x) paths.push(x); } stake /= M; };
+  gen(); calc();
+  const lim = () => { const s = MG.sorted(fin); return MG.nice(Math.max(12, Math.abs(s[20]), Math.abs(s[M - 21]))); };
+  cvP = MB.canvas("#mg-cv-st-path", (ctx, w, h) => {
+    const P = MB.palette(), L = lim(), b = MG.box(w, h, { l: 44 }), C = MB.chart(ctx, b, { x: [0, N], y: [-L, L], xTicks: [0, 50, 100] });
+    MG.clip(ctx, b, () => { paths.forEach((x, j) => MG.line(ctx, C, x.map((v, i) => [i, v]), { color: j === 0 ? P.accent : P.dim, width: j === 0 ? 2 : 1, alpha: j === 0 ? 1 : 0.35 })); MG.line(ctx, C, [[0, 0], [N, 0]], { color: P.accent2, width: 1.6, dash: [6, 4] }); });
+  }, MG.H);
+  cvH = MB.canvas("#mg-cv-st-hist", (ctx, w, h) => {
+    const P = MB.palette(), L = lim(), bw = 2 * Math.ceil(L / 40), H = MG.hist(Float64Array.from(fin, (v) => Math.floor((v + 1) / bw)), 1).map(([k, v]) => [k * bw + bw / 2 - 1, v]), top = Math.max(...H.map((q) => q[1])) * 1.18, b = MG.box(w, h, { l: 44 }), C = MB.chart(ctx, b, { x: [-L, L], y: [0, top], xTicks: [-L, -L / 2, 0, L / 2, L] }), m = RP.mean(fin);
+    MG.clip(ctx, b, () => { MG.bars(ctx, C, H, bw, P.accent); MG.line(ctx, C, [[m, 0], [m, top]], { color: P.accent2, width: 2.4 }); });
+    const right = C.X(m) < b.x + b.w * 0.55; MG.text(ctx, "평균", C.X(m) + (right ? 6 : -6), b.y + 12, P.accent2, { bold: true, align: right ? "left" : "right" });
+  }, MG.H);
+  const upd = MB.throttle(() => {
+    calc(); cvP.redraw(); cvH.redraw(); const s = MG.sorted(fin);
+    MB.stat("mg-st-m", `${MG.num(RP.mean(fin), 2)} ± ${MG.num(MG.se(fin), 2)}`); MB.stat("mg-st-t", `${MG.num(2 * p - 1, 2)}×${MG.num(stake, 0)} = ${MG.num((2 * p - 1) * stake, 2)}`);
+    MB.stat("mg-st-w", MG.num(MG.frac(fin, (x) => x > 0), 3)); MB.stat("mg-st-q", MG.num(s[Math.floor(M / 100)], 0));
+  });
+  document.getElementById("mg-st-k").addEventListener("change", (e) => { key = e.target.value; upd(); });
+  MB.range("mg-st-p", (v) => v.toFixed(2), (v) => { p = v; upd(); });
+  document.getElementById("mg-st-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 3. 멈춤 규칙 */
+(function () {
+  const M = 10000, N = 50;
+  const first = (x, f) => { for (let i = 0; i <= N; i++) if (f(x, i)) return i; return N; };
+  const RULES = {
+    fix: { ok: 1, th: 0, f: () => 20, msg: "<b>합법.</b> 언제 멈출지 처음부터 정해져 있습니다. 시간이 유계이므로 조건 (a)." },
+    hit: { ok: 1, th: 0, f: (x) => first(x, (y, i) => y[i] >= 4 || y[i] <= -6), msg: "<b>합법.</b> 닿은 순간 바로 압니다. +4에서 멈출 때가 더 많지만 −6일 때는 더 크게 잃어 평균은 0입니다." },
+    one: { ok: 1, th: 0, f: (x) => first(x, (y, i) => y[i] >= 1), msg: "<b>합법.</b> 88.8%는 1원을 땁니다. 나머지 11.2%가 평균 7.9원을 잃어 정확히 지웁니다. 50판의 제한이 없다면 조건이 깨집니다." },
+    peak: { ok: 0, th: 5.1699, f: (x) => { let k = 0; for (let i = 1; i <= N; i++) if (x[i] > x[k]) k = i; return k; }, msg: "<b>반칙.</b> 최고점인지 알려면 50판을 다 봐야 합니다. 이론값은 E[max S<sub>n</sub>] = 5.17입니다." },
+    before: { ok: 0, th: 1, f: (x) => first(x, (y, i) => i < N && y[i + 1] < y[i]), msg: "<b>반칙.</b> 다음 판의 결과를 미리 알아야 합니다. 처음 지기 전까지 이긴 횟수의 평균 1이 공짜로 생깁니다." },
+  };
+  let seed = 5, pick = 0, key = "fix", S = [], res = null, cvP = null, cvH = null;
+  const gen = () => { const r = RP.rng(seed * 1013); S = []; for (let j = 0; j < M; j++) { const x = new Int8Array(N + 1); for (let i = 1; i <= N; i++) x[i] = x[i - 1] + r.sign(); S.push(x); } };
+  const calc = () => { const f = RULES[key].f, v = new Float64Array(M), t = new Float64Array(M); for (let j = 0; j < M; j++) { t[j] = f(S[j]); v[j] = S[j][t[j]]; } res = { v, t }; };
+  gen(); calc();
+  cvP = MB.canvas("#mg-cv-sp-path", (ctx, w, h) => {
+    const P = MB.palette(), x = S[pick], k = res.t[pick], b = MG.box(w, h), L = Math.max(8, Math.max(...x, ...Array.from(x, (v) => -v)) + 2), C = MB.chart(ctx, b, { x: [0, N], y: [-L, L], xTicks: [0, 10, 20, 30, 40, 50] });
+    const pts = Array.from(x, (v, i) => [i, v]);
+    MG.clip(ctx, b, () => { if (key === "hit") [4, -6].forEach((y) => MG.line(ctx, C, [[0, y], [N, y]], { color: P.accent2, width: 1.4, dash: [6, 4] })); if (key === "one") MG.line(ctx, C, [[0, 1], [N, 1]], { color: P.accent2, width: 1.4, dash: [6, 4] }); MG.line(ctx, C, pts, { color: P.faint, width: 1.6 }); MG.line(ctx, C, pts.slice(0, k + 1), { color: P.accent, width: 2.6 }); });
+    MG.dot(ctx, C, k, x[k], 6, RULES[key].ok ? P.accent2 : P.bad);
+    const r = k > 32; MG.text(ctx, `τ = ${k}, S = ${MG.num(x[k], 0)}`, C.X(k) + (r ? -9 : 9), C.Y(x[k]) - 14, P.text, { bold: true, align: r ? "right" : "left" });
+  }, MG.HT(0.86));
+  cvH = MB.canvas("#mg-cv-sp-hist", (ctx, w, h) => {
+    const P = MB.palette(), H = MG.hist(res.v, 1), lo = Math.min(-8, ...H.filter((q) => q[1] > 0.002).map((q) => q[0])) - 1, hi = Math.max(8, ...H.filter((q) => q[1] > 0.002).map((q) => q[0])) + 1, R = Math.max(-lo, hi), top = Math.max(...H.map((q) => q[1])) * 1.18, m = RP.mean(res.v), b = MG.box(w, h), C = MB.chart(ctx, b, { x: [-R, R], y: [0, top] });
+    MG.clip(ctx, b, () => { MG.bars(ctx, C, H, 1, RULES[key].ok ? P.accent : P.bad); MG.line(ctx, C, [[m, 0], [m, top]], { color: P.accent2, width: 2.4 }); }); MG.text(ctx, "평균", C.X(m) - 6, b.y + 12, P.accent2, { bold: true, align: "right" });
+  }, MG.HT(0.86));
+  const upd = () => {
+    calc(); cvP.redraw(); cvH.redraw(); const R = RULES[key];
+    MB.stat("mg-sp-ok", R.ok ? '<span class="badge ok">예</span>' : '<span class="badge bad">아니오</span>'); MB.stat("mg-sp-m", `${MG.num(RP.mean(res.v), 2)} / ${MG.num(R.th, 2)}`);
+    MB.stat("mg-sp-w", MG.num(MG.frac(res.v, (v) => v > 0), 3)); MB.stat("mg-sp-t", MG.num(RP.mean(res.t), 1)); document.getElementById("mg-sp-msg").innerHTML = R.msg;
+  };
+  document.getElementById("mg-sp-k").addEventListener("change", (e) => { key = e.target.value; upd(); });
+  document.getElementById("mg-sp-next").addEventListener("click", () => { pick = (pick + 1) % M; cvP.redraw(); });
+  document.getElementById("mg-sp-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 4. 파산 */
+(function () {
+  const M = 3000;
+  let seed = 3, a = 10, b = 5, p = 0.5, tau = [], win = 0, paths = [], comp = 0, cvP = null, cvH = null;
+  const calc = () => {
+    const r = RP.rng(seed * 2017), q = (1 - p) / p, fair = Math.abs(p - 0.5) < 1e-9; tau = new Float64Array(M); win = 0; paths = []; comp = 0;
+    for (let j = 0; j < M; j++) { let s = 0, n = 0; const x = j < 14 ? [0] : null; while (s > -a && s < b) { s += r.u() < p ? 1 : -1; n++; if (x) x.push(s); } tau[j] = n; if (s >= b) win++; comp += fair ? s * s - n : Math.pow(q, s); if (x) paths.push(x); }
+    win /= M; comp /= M;
+  };
+  const theory = () => { if (Math.abs(p - 0.5) < 1e-9) return [a / (a + b), a * b]; const q = (1 - p) / p, P = (1 - Math.pow(q, a)) / (1 - Math.pow(q, a + b)); return [P, (b * P - a * (1 - P)) / (2 * p - 1)]; };
+  calc();
+  const tmax = () => { const s = MG.sorted(tau); return MG.nice(Math.max(10, s[Math.floor(M * 0.95)])); };
+  cvP = MB.canvas("#mg-cv-ru-path", (ctx, w, h) => {
+    const P = MB.palette(), T = tmax(), bx = MG.box(w, h), pad = (a + b) * 0.08, C = MB.chart(ctx, bx, { x: [0, T], y: [-a - pad, b + pad], xTicks: [0, T / 2, T] });
+    MG.clip(ctx, bx, () => { paths.forEach((x) => { const up = x[x.length - 1] > 0; MG.line(ctx, C, x.map((v, i) => [i, v]), { color: up ? P.accent : P.dim, width: 1.2, alpha: 0.7 }); MG.dot(ctx, C, x.length - 1, x[x.length - 1], 3.5, up ? P.accent : P.bad); }); MG.line(ctx, C, [[0, b], [T, b]], { color: P.accent, width: 2.2 }); MG.line(ctx, C, [[0, -a], [T, -a]], { color: P.bad, width: 2.2 }); });
+  }, MG.H);
+  cvH = MB.canvas("#mg-cv-ru-hist", (ctx, w, h) => {
+    const P = MB.palette(), T = tmax(), bw = Math.max(2, Math.ceil(T / 25 / 2) * 2), c = new Map(); tau.forEach((t) => { const k = Math.floor((t - 0.5) / bw); c.set(k, (c.get(k) || 0) + 1); });
+    const H = [...c].map(([k, v]) => [(k + 0.5) * bw + 0.5, v / M]), top = Math.max(...H.map((q) => q[1])) * 1.18, m = RP.mean(tau), bx = MG.box(w, h), C = MB.chart(ctx, bx, { x: [0, T], y: [0, top], xTicks: [0, T / 2, T] });
+    MG.clip(ctx, bx, () => { MG.bars(ctx, C, H, bw, P.accent); MG.line(ctx, C, [[m, 0], [m, top]], { color: P.accent2, width: 2.4 }); }); MG.text(ctx, "평균 E[τ]", C.X(m) + 6, bx.y + 12, P.accent2, { bold: true });
+  }, MG.H);
+  const upd = MB.throttle(() => {
+    calc(); cvP.redraw(); cvH.redraw(); const [P, T] = theory(), fair = Math.abs(p - 0.5) < 1e-9;
+    MB.stat("mg-ru-pw", `${MG.num(win, 3)} / ${MG.num(P, 3)}`); MB.stat("mg-ru-t", `${MG.num(RP.mean(tau), 1)} / ${MG.num(T, 1)}`);
+    document.getElementById("mg-ru-k3").innerHTML = fair ? "E[S<sub>τ</sub>² − τ] (이론 0)" : "E[(q/p)<sup>S<sub>τ</sub></sup>] (이론 1)"; MB.stat("mg-ru-c", MG.num(comp, fair ? 1 : 3));
+  });
+  MB.range("mg-ru-a", (v) => v + "원", (v) => { a = v; upd(); }); MB.range("mg-ru-b", (v) => v + "원", (v) => { b = v; upd(); }); MB.range("mg-ru-p", (v) => v.toFixed(3), (v) => { p = v; upd(); });
+  document.getElementById("mg-ru-new").addEventListener("click", () => { seed++; upd(); });
+  upd();
+})();
+
+/* ================================================================ 5. 두 배 걸기 */
+(function () {
+  const M = 4000;
+  let seed = 2, k = 8, R = 200, p = 0.5, G = [], fin = [], cvP = null, cvH = null;
+  /* 하루에 망할 확률 q^k: 첫 파산 날은 기하분포이므로 역변환으로 뽑는다(하루하루 던진 것과 분포가 같다) */
+  const calc = () => { const r = RP.rng(seed * 3001), Q = Math.pow(1 - p, k), L = Math.pow(2, k) - 1; G = new Float64Array(M); fin = new Float64Array(M); for (let j = 0; j < M; j++) { G[j] = Math.max(1, Math.ceil(Math.log(r.u()) / Math.log(1 - Q))); fin[j] = G[j] <= R ? G[j] - 1 - L : R; } };
+  calc();
+  const yr = () => { const L = Math.pow(2, k) - 1; return [-L * 1.08, Math.max(R, L * 0.1) * 1.12]; };
+  cvP = MB.canvas("#mg-cv-db-path", (ctx, w, h) => {
+    const P = MB.palette(), L = Math.pow(2, k) - 1, b = MG.box(w, h, { l: 48 }), C = MB.chart(ctx, b, { x: [0, R], y: yr(), xTicks: [0, R / 2, R] });
+    MG.clip(ctx, b, () => { for (let j = 0; j < 40; j++) { const g = G[j]; if (g > R) MG.line(ctx, C, [[0, 0], [R, R]], { color: P.accent, width: 2 }); else { MG.line(ctx, C, [[0, 0], [g - 1, g - 1], [g, g - 1 - L]], { color: P.bad, width: 1.1, alpha: 0.5 }); MG.dot(ctx, C, g, g - 1 - L, 3.5, P.bad); } } MG.line(ctx, C, [[0, 0], [R, 0]], { color: P.axis, width: 1.2 }); });
+  }, MG.H);
+  cvH = MB.canvas("#mg-cv-db-hist", (ctx, w, h) => {
+    const P = MB.palette(), [lo, hi] = yr(), bw = (hi - lo) / 40, H = MG.hist(fin, bw), top = 1.1, m = RP.mean(fin), b = MG.box(w, h), C = MB.chart(ctx, b, { x: [lo, hi], y: [0, top], yTicks: [0, 0.25, 0.5, 0.75, 1] });
+    MG.clip(ctx, b, () => { MG.bars(ctx, C, H.filter((q) => q[0] > R - bw), bw, P.accent, 0.8); MG.bars(ctx, C, H.filter((q) => q[0] <= R - bw), bw, P.bad, 0.7); MG.line(ctx, C, [[m, 0], [m, top]], { color: P.accent2, width: 2.4 }); });
+    MG.text(ctx, "평균", C.X(m) - 6, b.y + 12, P.accent2, { bold: true, align: "right" });
+  }, MG.H);
+  const upd = MB.throttle(() => {
+    calc(); cvP.redraw(); cvH.redraw(); const Q = Math.pow(1 - p, k), S = Math.pow(1 - Q, R), th = ((1 - Math.pow(2 * (1 - p), k)) * (1 - S)) / Q;
+    MB.stat("mg-db-s", `${MG.num(MG.frac(G, (g) => g > R), 3)} / ${MG.num(S, 3)}`); MB.stat("mg-db-m", `${MG.num(RP.mean(fin), 1)} ± ${MG.num(MG.se(fin), 1)}`); MB.stat("mg-db-t", MG.num(th, 1)); MB.stat("mg-db-l", (Math.pow(2, k) - 1).toLocaleString("en-US") + "원");
+  });
+  MB.range("mg-db-k", (v) => v + "연패", (v) => { k = v; upd(); }); MB.range("mg-db-r", (v) => v + "일", (v) => { R = v; upd(); }); MB.seg("mg-db-p", (v) => { p = Number(v); upd(); });
+  document.getElementById("mg-db-new").addEventListener("click", () => { seed++; upd(); });
+  upd();
+})();
+
+/* ================================================================ 6. SPRT */
+(function () {
+  const M = 5000, p0 = 0.3;
+  let seed = 4, p1 = 0.5, al = 0.05, be = 0.1, p = 0.3, N = [], up = 0, paths = [], cvP = null, cvH = null;
+  const par = () => ({ A: Math.log((1 - be) / al), B: Math.log(be / (1 - al)), u: Math.log(p1 / p0), d: Math.log((1 - p1) / (1 - p0)) });
+  const calc = () => { const r = RP.rng(seed * 6007), { A, B, u, d } = par(); N = new Float64Array(M); up = 0; paths = []; for (let j = 0; j < M; j++) { let s = 0, n = 0; const x = j < 30 ? [0] : null; while (s < A && s > B && n < 20000) { s += r.u() < p ? u : d; n++; if (x) x.push(s); } if (s >= A) up++; N[j] = n; if (x) paths.push(x); } up /= M; };
+  /* 왈드 근사: E[e^{hZ}] = 1인 h ≠ 0을 찾아 e^{hS}에 선택 정지 정리를 쓴다 */
+  const wald = () => { const { A, B, u, d } = par(), mu = p * u + (1 - p) * d, f = (h) => p * Math.exp(h * u) + (1 - p) * Math.exp(h * d) - 1; if (Math.abs(mu) < 1e-4) return [-B / (A - B), (-A * B) / (p * u * u + (1 - p) * d * d)]; const g = mu < 0 ? 1 : -1; let lo = 1e-7, hi = 1; while (f(g * hi) < 0) hi *= 2; for (let i = 0; i < 70; i++) { const m = (lo + hi) / 2; f(g * m) < 0 ? (lo = m) : (hi = m); } const h = g * lo, P = (1 - Math.exp(h * B)) / (Math.exp(h * A) - Math.exp(h * B)); return [P, (P * A + (1 - P) * B) / mu]; };
+  const fixed = () => { const za = RP.normInv(1 - al), zb = RP.normInv(1 - be); return Math.ceil(((za * Math.sqrt(p0 * (1 - p0)) + zb * Math.sqrt(p1 * (1 - p1))) / (p1 - p0)) ** 2); };
+  calc();
+  const tmax = () => { const s = MG.sorted(N); return MG.nice(Math.max(20, s[Math.floor(M * 0.97)], fixed() * 1.1)); };
+  cvP = MB.canvas("#mg-cv-sq-path", (ctx, w, h) => {
+    const P = MB.palette(), { A, B } = par(), T = tmax(), b = MG.box(w, h), pad = (A - B) * 0.2, C = MB.chart(ctx, b, { x: [0, T], y: [B - pad, A + pad], xTicks: [0, T / 2, T] });
+    MG.clip(ctx, b, () => { paths.forEach((x) => { const o = x[x.length - 1] >= A; MG.line(ctx, C, x.map((v, i) => [i, v]), { color: o ? P.accent2 : P.accent, width: 1.1, alpha: 0.6 }); MG.dot(ctx, C, x.length - 1, x[x.length - 1], 3, o ? P.accent2 : P.accent); }); MG.line(ctx, C, [[0, A], [T, A]], { color: P.accent2, width: 2.2 }); MG.line(ctx, C, [[0, B], [T, B]], { color: P.accent, width: 2.2 }); });
+    MG.text(ctx, "ln A: H₁ 택함", b.x + b.w - 4, C.Y(A) - 13, P.accent2, { bold: true, align: "right" }); MG.text(ctx, "ln B: H₀ 택함", b.x + b.w - 4, C.Y(B) + 21, P.accent, { bold: true, align: "right" });
+  }, MG.HT(1.16));
+  cvH = MB.canvas("#mg-cv-sq-hist", (ctx, w, h) => {
+    const P = MB.palette(), T = tmax(), bw = Math.max(1, Math.round(T / 40)), c = new Map(); N.forEach((t) => { const k = Math.floor((t - 0.5) / bw); c.set(k, (c.get(k) || 0) + 1); });
+    const H = [...c].map(([k, v]) => [(k + 0.5) * bw + 0.5, v / M]), top = Math.max(...H.map((q) => q[1])) * 1.25, b = MG.box(w, h), C = MB.chart(ctx, b, { x: [0, T], y: [0, top], xTicks: [0, T / 2, T] }), m = RP.mean(N), F = fixed();
+    MG.clip(ctx, b, () => { MG.bars(ctx, C, H, bw, P.accent); MG.line(ctx, C, [[m, 0], [m, top]], { color: P.accent2, width: 2.4 }); MG.line(ctx, C, [[F, 0], [F, top * 0.86]], { color: P.text, width: 1.8, dash: [6, 4] }); });
+    MG.text(ctx, "평균", C.X(m) - 5, b.y + 10, P.accent2, { bold: true, align: "right" }); const r = C.X(F) > b.x + b.w * 0.62; MG.text(ctx, "고정 표본", C.X(F) + (r ? -5 : 5), C.Y(top * 0.8), P.text, { bold: true, align: r ? "right" : "left" });
+  }, MG.HT(1.16));
+  const upd = MB.throttle(() => {
+    calc(); cvP.redraw(); cvH.redraw(); const [P, T] = wald(), F = fixed();
+    MB.stat("mg-sq-r", `${MG.num(up, 3)} / ${MG.num(P, 3)}`); MB.stat("mg-sq-n", `${MG.num(RP.mean(N), 1)} / ${MG.num(T, 1)}`); MB.stat("mg-sq-f", F + "명"); MB.stat("mg-sq-l", MG.num(MG.frac(N, (n) => n > F), 3));
+  });
+  MB.range("mg-sq-p1", (v) => v.toFixed(2), (v) => { p1 = v; upd(); }); const gp = MB.range("mg-sq-p", (v) => v.toFixed(2), (v) => { p = v; upd(); });
+  MB.steps("mg-sq-al", [0.01, 0.025, 0.05, 0.1, 0.2], (v) => String(v), 0.05, (v) => { al = v; upd(); }); MB.steps("mg-sq-be", [0.01, 0.05, 0.1, 0.2], (v) => String(v), 0.1, (v) => { be = v; upd(); });
+  document.getElementById("mg-sq-h0").addEventListener("click", () => gp.set(p0)); document.getElementById("mg-sq-h1").addEventListener("click", () => gp.set(p1));
+  document.getElementById("mg-sq-new").addEventListener("click", () => { seed++; upd(); });
+  upd();
+})();
+
+/* ================================================================ 7. 폴리아 */
+(function () {
+  const M = 2000, N = 500;
+  let seed = 7, r0 = 1, b0 = 1, U = null, X1 = [], X20 = [], XN = [], paths = [], cvP = null, cvH = null;
+  const gen = () => { const r = RP.rng(seed * 8009); U = new Float32Array(M * N); for (let i = 0; i < U.length; i++) U[i] = r.u(); };
+  const calc = () => { X1 = new Float64Array(M); X20 = new Float64Array(M); XN = new Float64Array(M); paths = []; for (let j = 0; j < M; j++) { let k = r0, m = r0 + b0; const x = j < 20 ? [k / m] : null; for (let i = 0; i < N; i++) { if (U[j * N + i] * m < k) k++; m++; if (i === 0) X1[j] = k / m; if (i === 19) X20[j] = k / m; if (x) x.push(k / m); } XN[j] = k / m; if (x) paths.push(x); } };
+  gen(); calc();
+  cvP = MB.canvas("#mg-cv-po-path", (ctx, w, h) => {
+    const P = MB.palette(), b = MG.box(w, h), C = MB.chart(ctx, b, { x: [0, N], y: [0, 1], xTicks: [0, 100, 200, 300, 400, 500], yTicks: [0, 0.25, 0.5, 0.75, 1] }), col = [P.accent, P.accent2, P.dim];
+    MG.clip(ctx, b, () => paths.forEach((x, j) => MG.line(ctx, C, x.map((v, i) => [i, v]), { color: col[j % 3], width: 1.3, alpha: 0.8 })));
+  }, MG.H);
+  cvH = MB.canvas("#mg-cv-po-hist", (ctx, w, h) => {
+    const P = MB.palette(), H = RP.density(XN, 25, 0, 1), lb = RP.lgamma(r0 + b0) - RP.lgamma(r0) - RP.lgamma(b0), f = (x) => Math.exp(lb + (r0 - 1) * Math.log(Math.max(x, 1e-12)) + (b0 - 1) * Math.log(Math.max(1 - x, 1e-12))), cur = MG.curve(f, 0.001, 0.999, 200), top = Math.max(...H.map((q) => q[1]), ...cur.map((q) => q[1])) * 1.2, b = MG.box(w, h), C = MB.chart(ctx, b, { x: [0, 1], y: [0, top], xTicks: [0, 0.25, 0.5, 0.75, 1] });
+    MG.clip(ctx, b, () => { MG.bars(ctx, C, H, 0.04, P.accent); MG.line(ctx, C, cur, { color: P.accent2, width: 2.2 }); });
+  }, MG.H);
+  const upd = MB.throttle(() => {
+    calc(); cvP.redraw(); cvH.redraw(); const s = r0 + b0, rms = (a, c) => { let q = 0; for (let j = 0; j < M; j++) q += (a[j] - c[j]) ** 2; return Math.sqrt(q / M); };
+    MB.stat("mg-po-m", `${MG.num(RP.mean(XN), 3)} / ${MG.num(r0 / s, 3)}`); MB.stat("mg-po-s", `${MG.num(Math.sqrt(RP.variance(XN)), 3)} / ${MG.num(Math.sqrt((N * r0 * b0) / (s * s * (s + 1) * (s + N))), 3)}`);
+    MB.stat("mg-po-d1", MG.num(rms(X1, X20), 3)); MB.stat("mg-po-d2", MG.num(rms(X20, XN), 3));
+  });
+  MB.range("mg-po-r", (v) => v + "개", (v) => { r0 = v; upd(); }); MB.range("mg-po-b", (v) => v + "개", (v) => { b0 = v; upd(); });
+  document.getElementById("mg-po-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  upd();
+})();
+
+/* ================================================================ 8. 지수 마팅게일 */
+(function () {
+  const M = 4000, G = 40, T = 20, dt = T / G;
+  let seed = 3, sg = 0.5, c = 5, Z = null, E = null, end = [], mx = [], paths = [], cvP = null, cvX = null;
+  const gen = () => { const r = RP.rng(seed * 9001); Z = r.white(M * G); E = new Float64Array(M * G); for (let i = 0; i < E.length; i++) E[i] = -Math.log(r.u()); };
+  /* 로그 값 = 드리프트 −σ²/2인 브라운 운동. 걸음 사이의 최댓값은 다리의 최댓값 분포에서 */
+  const calc = () => { const s2 = sg * sg * dt, s = Math.sqrt(s2); end = new Float64Array(M); mx = new Float64Array(M); paths = []; for (let j = 0; j < M; j++) { let x = 0, m = 0; const q = j < 40 ? [[0, 1]] : null; for (let i = 0; i < G; i++) { const y = x - s2 / 2 + s * Z[j * G + i], t = (x + y + Math.sqrt((x - y) * (x - y) + 2 * s2 * E[j * G + i])) / 2; if (t > m) m = t; x = y; if (q) q.push([(i + 1) * dt, Math.exp(x)]); } end[j] = x; mx[j] = m; if (q) paths.push(q); } };
+  const th = (v) => { const a = Math.log(v), R = sg * Math.sqrt(T), k = (sg * sg * T) / 2; return RP.Q((a + k) / R) + RP.Q((a - k) / R) / v; };
+  gen(); calc();
+  cvP = MB.canvas("#mg-cv-ex-path", (ctx, w, h) => {
+    const P = MB.palette(), b = MG.box(w, h, { l: 46 }), C = MB.chart(ctx, b, { x: [0, T], y: [1e-4, 100], logY: true, xTicks: [0, 5, 10, 15, 20], yFmt: (v) => (v < 0.001 ? "10⁻⁴" : String(v)) });
+    MG.clip(ctx, b, () => { paths.forEach((x, j) => MG.line(ctx, C, x, { color: j ? P.dim : P.accent, width: j ? 1 : 2, alpha: j ? 0.45 : 1 })); MG.line(ctx, C, [[0, 1], [T, 1]], { color: P.accent2, width: 2.6 }); MG.line(ctx, C, [[0, 1], [T, Math.exp((-sg * sg * T) / 2)]], { color: P.accent, width: 2.2, dash: [6, 4] }); MG.line(ctx, C, [[0, c], [T, c]], { color: P.bad, width: 1.6, dash: [3, 3] }); });
+    MG.text(ctx, "문턱 c", b.x + 5, C.Y(c) - 9, P.bad, { bold: true });
+  }, MG.H);
+  cvX = MB.canvas("#mg-cv-ex-max", (ctx, w, h) => {
+    const P = MB.palette(), b = MG.box(w, h, { l: 46 }), C = MB.chart(ctx, b, { x: [1, 100], y: [1e-3, 1.3], logX: true, logY: true, xFmt: (v) => String(v), yFmt: (v) => String(v) }), s = MG.sorted(mx), pts = [];
+    for (let e = 0.08; e < 2; e += 0.09) { const v = Math.pow(10, e), l = Math.log(v); let n = 0; for (let j = M - 1; j >= 0 && s[j] >= l; j--) n++; if (n > 3) pts.push([v, n / M]); }
+    MG.clip(ctx, b, () => { MG.line(ctx, C, MG.curve((x) => 1 / x, 1, 100, 300), { color: P.text, width: 1.8, dash: [6, 4] }); MG.line(ctx, C, MG.curve(th, 1.001, 100, 300), { color: P.accent2, width: 2 }); pts.forEach(([x, y]) => MG.dot(ctx, C, x, y, 3, P.accent)); MG.line(ctx, C, [[c, 1e-3], [c, 1.3]], { color: P.bad, width: 1.6, dash: [3, 3] }); });
+    MG.text(ctx, "점선: 한계 1/c", b.x + b.w - 5, b.y + 14, P.text, { bold: true, align: "right" });
+  }, MG.H);
+  const upd = MB.throttle(() => {
+    calc(); cvP.redraw(); cvX.redraw(); const s = MG.sorted(end), e = Float64Array.from(end, Math.exp);
+    MB.stat("mg-ex-m", `${MG.num(RP.mean(e), 2)} ± ${MG.num(MG.se(e), 2)}`); MB.stat("mg-ex-md", `${MG.sig(Math.exp(s[M / 2]), 2)} / ${MG.sig(Math.exp((-sg * sg * T) / 2), 2)}`);
+    MB.stat("mg-ex-p", `${MG.num(MG.frac(mx, (v) => v >= Math.log(c)), 3)} / ${MG.num(th(c), 3)}`); MB.stat("mg-ex-b", MG.num(1 / c, 3));
+  });
+  MB.range("mg-ex-s", (v) => v.toFixed(2), (v) => { sg = v; upd(); }); MB.range("mg-ex-c", (v) => v.toFixed(1), (v) => { c = v; upd(); });
+  document.getElementById("mg-ex-new").addEventListener("click", () => { seed++; gen(); upd(); });
+  upd();
+})();
+</script>
+</body>
+</html>

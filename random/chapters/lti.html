@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>LTI 시스템: 임펄스 응답·컨볼루션·주파수 응답·RC 필터·이동 평균 · RandomBook</title>
+<meta name="description" content="선형 시불변(LTI) 시스템의 판정법, 임펄스 응답과 컨볼루션 계산, 주파수 응답과 컨볼루션 정리, RC 저역 통과와 −3 dB, 이동 평균과 1차 재귀 필터, BIBO 안정과 에너지 스펙트럼까지 시뮬레이터로 복습한다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .lt-cap { padding: 7px 12px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); }
+  .lt-cap b { color: var(--accent); font-weight: 700; }
+  .lt-cap i { color: var(--accent-2); font-style: normal; font-weight: 700; }
+  .lt-cap u { color: var(--text); text-decoration: none; font-weight: 700; }
+  .lt-row { border-top: 1px solid var(--border); }
+  .lt-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); line-height: 1.65; }
+  .lt-msg b { color: var(--text); }
+  .lt-ew { cursor: ew-resize; touch-action: pan-y; }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="lti">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 07</div>
+    <h1 data-no-glossary>LTI 시스템 복습</h1>
+    <p class="definition"><dfn>LTI 시스템</dfn><span class="en">(linear time-invariant system)</span>이란 입력을 섞으면 출력도 같은 비율로 섞이고(선형), 입력을 늦추면 출력도 똑같이 늦춰질 뿐 모양이 변하지 않는(시불변) 시스템입니다. 임펄스 하나에 대한 응답만 알면 모든 입력에 대한 출력을 계산할 수 있습니다.</p>
+    <p class="lead"><a href="lti-response.html">8장</a>에서는 랜덤 신호를 필터에 통과시킵니다. 많은 독자가 거기서 막히는데, 어려움의 절반은 확률이 아니라 필터 쪽에 있습니다. 컨볼루션을 두 번 하고, \(h(-\tau)\)가 나오고, \(\lvert H(f)\rvert^2\)이 등장하기 때문입니다. 이 장은 <b>결정적 신호만</b> 가지고 그 도구를 미리 손에 익히는 장입니다. 임펄스 응답, 컨볼루션, 주파수 응답, 안정성을 다시 세우고, 마지막에 왜 \(\lvert H\rvert^2\)이 다음 장의 주인공이 되는지 에너지로 설명합니다. 이미 익숙하다면 <a href="#energy">9절</a>만 읽고 넘어가도 됩니다.</p>
+    <ul class="objectives">
+      <li>주어진 입출력 관계가 선형인지, 시불변인지 정의로 판정한다.</li>
+      <li>입력을 임펄스의 합으로 쪼개어 \(y=h*x\)를 유도하고, 뒤집고 밀고 곱하고 더해 손으로 계산한다.</li>
+      <li>복소 지수가 LTI 시스템을 모양 그대로 지나는 까닭을 보이고, 사인 입력의 출력 크기와 위상을 \(H(f)\)로 구한다.</li>
+      <li>RC 저역 통과 필터의 \(\lvert H\rvert^2=1/(1+(f/f_c)^2)\)을 유도하고 dB와 −3 dB 대역폭을 읽는다.</li>
+      <li>이동 평균과 1차 재귀 필터의 주파수 응답을 구하고, 영점과 극점의 자리로 모양을 예측한다.</li>
+      <li>BIBO 안정의 조건을 증명하고, 출력 에너지를 \(\int\lvert H\rvert^2\lvert X\rvert^2df\)로 계산한다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>노이즈 캔슬링 이어폰</b></div>
+      <div class="o-body"><p>이어폰 바깥 마이크가 잡은 소음은 이어폰 껍데기와 귓속을 지나며 <b>모양이 바뀌어</b> 고막에 닿습니다. 스피커로 낸 반대 소리도 마찬가지로 바뀝니다. 두 소리가 고막에서 정확히 상쇄되려면, 회로는 "이 소음이 귀에 닿을 때 어떤 파형이 되는가"를 소리가 고막에 닿기 전에 계산해야 합니다. 가능한 파형은 무한히 많으니 표를 만들어 둘 수는 없습니다.</p>
+        <p>다행히 공기와 귀와 작은 스피커는 LTI 시스템으로 잘 근사됩니다. 그러면 짧은 "딱" 소리에 대한 응답 하나만 재 두면 됩니다. 나머지 모든 소음에 대한 답은 컨볼루션이 내 줍니다. 음악 앱의 이퀄라이저, 통신 채널의 등화기, 보청기도 같은 원리입니다.</p>
+        <div class="o-chain"><span>임의의 입력 파형</span><i>→</i><span>임펄스 응답 h(t) 한 번 측정</span><i>→</i><span class="tool">y = h * x, Y = H·X</span><i>→</i><span>이퀄라이저·소음 제거·등화기</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="definition">
+    <h2>선형성과 시불변성 판정</h2>
+    <div class="problem"><strong>상자 안을 모를 때</strong>
+      <p>입력을 넣으면 출력이 나오는 상자가 있습니다. 어떤 상자든 모든 입력에 대한 출력을 하나하나 재지 않고서는 다 알 수 없습니다. 몇 번의 실험으로 전부를 알 수 있는 상자는 어떤 성질을 가져야 할까요?</p></div>
+    <div class="callout deep"><strong>정의 7.1 (선형 시불변 시스템)</strong> 입력 \(x(t)\)를 출력 \(y(t)=\mathcal T\{x\}(t)\)로 바꾸는 시스템이
+      <ol>
+        <li>모든 입력 \(x_1,x_2\)와 상수 \(a,b\)에 대해 \(\mathcal T\{ax_1+bx_2\}=a\,\mathcal T\{x_1\}+b\,\mathcal T\{x_2\}\)이면 <span class="term">선형</span><span class="en">(linear)</span>,</li>
+        <li>모든 입력과 지연 \(d\)에 대해 \(x(t-d)\)를 넣은 출력이 \(y(t-d)\)이면 <span class="term">시불변</span><span class="en">(time-invariant)</span></li>
+      </ol>
+      이라 한다. 둘 다이면 <span class="term">LTI 시스템</span>이라 한다.</div>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 236" role="img" aria-label="선형성 검사와 시불변성 검사: 두 가지 순서로 계산한 결과가 같은지 비교하는 그림">
+        <defs><marker id="lt-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--text-dim)"/></marker></defs>
+        <rect x="8" y="8" width="784" height="220" rx="10" class="f-surface"/><line x1="400" y1="22" x2="400" y2="214" style="stroke:var(--border)"/>
+        <text x="204" y="36" text-anchor="middle" class="t" style="font-weight:700">선형성: 섞기와 통과의 순서</text><text x="596" y="36" text-anchor="middle" class="t" style="font-weight:700">시불변성: 늦추기와 통과의 순서</text>
+        <g style="stroke:var(--text-dim);stroke-width:1.6" fill="none">
+          <path d="M66 90 H96" marker-end="url(#lt-ar)"/><path d="M196 90 H222" marker-end="url(#lt-ar)"/><path d="M282 90 H308" marker-end="url(#lt-ar)"/>
+          <path d="M66 160 H96" marker-end="url(#lt-ar)"/><path d="M156 160 H182" marker-end="url(#lt-ar)"/><path d="M282 160 H308" marker-end="url(#lt-ar)"/>
+          <path d="M448 90 H486" marker-end="url(#lt-ar)"/><path d="M566 90 H594" marker-end="url(#lt-ar)"/><path d="M654 90 H690" marker-end="url(#lt-ar)"/>
+          <path d="M448 160 H486" marker-end="url(#lt-ar)"/><path d="M546 160 H574" marker-end="url(#lt-ar)"/><path d="M654 160 H690" marker-end="url(#lt-ar)"/>
+        </g>
+        <g class="f-elev" style="stroke:var(--border)"><rect x="98" y="72" width="98" height="36" rx="7"/><rect x="184" y="142" width="98" height="36" rx="7"/><rect x="488" y="72" width="78" height="36" rx="7"/><rect x="576" y="142" width="78" height="36" rx="7"/></g>
+        <g class="f-acc-soft" style="stroke:var(--accent);stroke-width:1.6"><rect x="224" y="72" width="58" height="36" rx="7"/><rect x="98" y="142" width="58" height="36" rx="7"/><rect x="596" y="72" width="58" height="36" rx="7"/><rect x="488" y="142" width="58" height="36" rx="7"/></g>
+        <g class="t" text-anchor="middle"><text x="147" y="95">a배·b배 합</text><text x="253" y="95">T</text><text x="127" y="165">T</text><text x="233" y="165">a배·b배 합</text><text x="527" y="95">d만큼 지연</text><text x="625" y="95">T</text><text x="517" y="165">T</text><text x="615" y="165">d만큼 지연</text></g>
+        <g class="t-mono"><text x="24" y="94">x₁,x₂</text><text x="24" y="164">x₁,x₂</text><text x="314" y="94">결과 1</text><text x="314" y="164">결과 2</text><text x="424" y="94">x</text><text x="424" y="164">x</text><text x="696" y="94">결과 1</text><text x="696" y="164">결과 2</text></g>
+        <text x="204" y="206" text-anchor="middle" class="t-acc">늘 같으면 선형</text><text x="596" y="206" text-anchor="middle" class="t-acc">늘 같으면 시불변</text>
+      </svg>
+      <figcaption><b>그림 7-1.</b> 판정은 두 길을 견주는 일이다. 조작을 먼저 하고 통과시킨 것과, 통과시킨 뒤 조작한 것이 모든 입력에서 같아야 한다. 한 입력에서라도 다르면 아니다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 7.1 (다섯 상자 판정)</strong>
+      <div class="table-wrap"><table>
+        <thead><tr><th>시스템</th><th>선형?</th><th>시불변?</th><th>근거</th></tr></thead>
+        <tbody>
+          <tr><td>\(y(t)=2x(t-1)\)</td><td>예</td><td>예</td><td>상수배와 지연뿐이다</td></tr>
+          <tr><td>\(y(t)=\int_{t-1}^{t}x(u)\,du\)</td><td>예</td><td>예</td><td>적분은 선형이고 창이 함께 움직인다</td></tr>
+          <tr><td>\(y(t)=x^2(t)\)</td><td>아니오</td><td>예</td><td>입력을 2배 하면 출력은 4배</td></tr>
+          <tr><td>\(y(t)=x(t)\cos2\pi f_0t\)</td><td>예</td><td>아니오</td><td>\(x(t-d)\cos2\pi f_0t\ne x(t-d)\cos2\pi f_0(t-d)\)</td></tr>
+          <tr><td>\(y(t)=x(t)+1\)</td><td>아니오</td><td>예</td><td>입력 0에 출력 1. 선형이면 0이어야 한다</td></tr>
+        </tbody></table></div></div>
+    <p>마지막 줄은 자주 틀립니다. 그래프가 직선이라고 선형 시스템은 아닙니다. 넷째 줄의 <b>변조</b>는 라디오 송신기가 하는 일로, 선형이지만 시계에 매인 시스템입니다. 이 둘은 이 장의 도구로 다룰 수 없습니다.</p>
+
+    <div class="sim" id="sim-lt-judge">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>LTI 판정 상자: 두 길의 결과를 겹쳐 보기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="lt-cap" id="lt-ju-c1"></div>
+          <canvas id="lt-cv-ju-x"></canvas>
+          <div class="lt-cap lt-row" id="lt-ju-c2"></div>
+          <canvas id="lt-cv-ju-y"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>상자</span><select id="lt-ju-k">
+            <option value="delay">y = 2x(t − 1)</option>
+            <option value="win">y = 최근 1초의 적분</option>
+            <option value="sq">y = x²(t)</option>
+            <option value="mod" selected>y = x(t)·cos(2π·0.4t)</option>
+            <option value="ofs">y = x(t) + 1</option>
+            <option value="clip">y = ±0.8에서 자르기</option>
+            <option value="flip">y = x(−t)</option>
+            <option value="comp">y = x(2t)</option>
+          </select></label>
+          <div class="ctrl"><span>검사</span><div class="seg" id="lt-ju-m"><button data-value="lin" class="on">선형성</button><button data-value="ti">시불변성</button></div></div>
+          <label class="ctrl"><span>a <output id="lt-ju-a-out"></output></span><input type="range" id="lt-ju-a" min="-2" max="2" step="0.1" value="1.5"></label>
+          <label class="ctrl"><span>b <output id="lt-ju-b-out"></output></span><input type="range" id="lt-ju-b" min="-2" max="2" step="0.1" value="1"></label>
+          <label class="ctrl"><span>지연 d <output id="lt-ju-d-out"></output></span><input type="range" id="lt-ju-d" min="-2" max="2" step="0.1" value="1.2"></label>
+        </div>
+      </div>
+      <div class="lt-msg" id="lt-ju-msg"></div>
+      <div class="sim-note">해볼 것: ① 처음 상자(변조)에서 선형성 검사는 두 곡선이 겹칩니다. 검사를 '시불변성'으로 바꾸면 어긋납니다. ② '자르기'에서 a = 0.5, b = 0.5로 작게 섞으면 겹치는 것처럼 보이고, a를 2로 키우면 벌어집니다. 우연히 겹친 한 번으로 선형이라 단정하면 안 됩니다. ③ 'x(t) + 1'은 a + b = 1일 때만 선형처럼 보입니다. 모델: x₁은 둥근 언덕, x₂는 네모 펄스. 어긋남의 최댓값이 0.01 미만이면 "같다"고 표시합니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="impulse">
+    <h2>임펄스 응답: 입력을 잘게 쪼개기</h2>
+    <p>선형성은 "입력을 조각의 합으로 쪼개면 출력도 조각 응답의 합"이라는 뜻입니다. 그러면 어떤 조각으로 쪼개야 편할까요? 시불변성까지 있으니 <b>모양이 같고 자리만 다른</b> 조각이 좋습니다. 조각 하나의 응답만 재면 나머지는 옮기기만 하면 되기 때문입니다. 가장 단순한 그런 조각이 폭 \(\Delta\)인 좁은 네모이고, 그 극한이 <span class="term">디랙 델타</span>입니다.</p>
+    <div class="formula">$$x(t)=\int_{-\infty}^{\infty}x(u)\,\delta(t-u)\,du\ \approx\ \sum_kx(k\Delta)\,\Delta\cdot\delta(t-k\Delta).$$
+      <div class="where">델타 \(\delta(t)\)는 넓이 1인 펄스를 한없이 좁힌 것이고, 연속 함수와 곱해 적분하면 그 자리의 값을 골라낸다. 자세한 정의는 <a href="../../ode/chapters/transfer.html#delta">ODEBook 10장</a>에 있다.</div></div>
+    <div class="callout deep"><strong>정의 7.2 (임펄스 응답)</strong> 입력이 \(\delta(t)\)일 때 LTI 시스템의 출력을 <span class="term">임펄스 응답</span><span class="en">(impulse response)</span> \(h(t)\)라 한다.</div>
+    <div class="callout deep"><strong>정리 7.3 (LTI 시스템의 출력은 컨볼루션)</strong> LTI 시스템의 출력은 임펄스 응답 하나로 정해진다.
+      <div class="formula">$$y(t)=\int_{-\infty}^{\infty}x(u)\,h(t-u)\,du=(x*h)(t).$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(\delta(t)\to h(t)\). 시불변이므로 \(\delta(t-u)\to h(t-u)\). 선형이므로 상수 \(x(u)\)배 하면 \(x(u)\delta(t-u)\to x(u)h(t-u)\). 모든 \(u\)에 대해 더하면(적분하면) 왼쪽은 \(x(t)\), 오른쪽은 위 식이다. ∎ (엄밀하게는 무한한 합에도 선형성이 통하도록 시스템의 연속성을 가정한다.)</p></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 226" role="img" aria-label="입력을 좁은 네모로 쪼개고, 각 네모의 응답을 더해 출력을 얻는 그림">
+        <rect x="8" y="8" width="784" height="210" rx="10" class="f-surface"/>
+        <rect x="40.8" y="181.6" width="23.4" height="4.4" class="f-acc-soft" style="stroke:var(--accent)"/><rect x="65.8" y="150.0" width="23.4" height="36.0" class="f-acc-soft" style="stroke:var(--accent)"/><rect x="90.8" y="153.4" width="23.4" height="32.6" class="f-acc-soft" style="stroke:var(--accent)"/><rect x="115.8" y="140.6" width="23.4" height="45.4" class="f-acc-soft" style="stroke:var(--accent)"/><rect x="140.8" y="73.7" width="23.4" height="112.3" class="f-acc-soft" style="stroke:var(--accent)"/><rect x="165.8" y="105.3" width="23.4" height="80.7" class="f-acc-soft" style="stroke:var(--accent)"/><rect x="190.8" y="171.4" width="23.4" height="14.6" class="f-acc-soft" style="stroke:var(--accent)"/><rect x="215.8" y="184.2" width="23.4" height="1.8" class="f-acc-soft" style="stroke:var(--accent)"/><path d="M40.0 186.0 L42.5 185.9 L45.0 185.4 L47.5 184.6 L50.0 183.3 L52.5 181.6 L55.0 179.4 L57.5 176.7 L60.0 173.7 L62.5 170.4 L65.0 166.8 L67.5 163.1 L70.0 159.5 L72.5 156.0 L75.0 152.7 L77.5 150.0 L80.0 147.7 L82.5 146.0 L85.0 145.0 L87.5 144.7 L90.0 145.0 L92.5 145.9 L95.0 147.4 L97.5 149.2 L100.0 151.3 L102.5 153.4 L105.0 155.3 L107.5 156.9 L110.0 158.0 L112.5 158.4 L115.0 158.0 L117.5 156.6 L120.0 154.2 L122.5 150.6 L125.0 146.1 L127.5 140.6 L130.0 134.2 L132.5 127.2 L135.0 119.6 L137.5 111.8 L140.0 104.0 L142.5 96.4 L145.0 89.4 L147.5 83.1 L150.0 77.8 L152.5 73.7 L155.0 70.8 L157.5 69.4 L160.0 69.5 L162.5 71.1 L165.0 74.0 L167.5 78.3 L170.0 83.8 L172.5 90.2 L175.0 97.4 L177.5 105.3 L180.0 113.4 L182.5 121.7 L185.0 129.8 L187.5 137.6 L190.0 145.0 L192.5 151.8 L195.0 157.8 L197.5 163.1 L200.0 167.7 L202.5 171.4 L205.0 174.5 L207.5 176.9 L210.0 178.7 L212.5 180.1 L215.0 181.2 L217.5 182.0 L220.0 182.6 L222.5 183.2 L225.0 183.7 L227.5 184.2 L230.0 184.7 L232.5 185.2 L235.0 185.6 L237.5 185.9 L240.0 186.0" fill="none" style="stroke:var(--text);stroke-width:2"/><line x1="30" y1="186" x2="370" y2="186" class="s-axis"/><line x1="410" y1="186" x2="772" y2="186" class="s-axis"/><path d="M432.5 186.0 L432.5 182.8 L438.0 183.3 L443.6 183.7 L449.1 184.0 L454.7 184.3 L460.2 184.6 L465.8 184.8 L471.3 185.0 L476.8 185.1 L482.4 185.2 L487.9 185.3 L493.5 185.4 L499.0 185.5 L504.5 185.6 L510.1 185.7 L515.6 185.7 L521.2 185.7 L526.7 185.8 L532.3 185.8 L537.8 185.8 L543.3 185.9 L548.9 185.9 L554.4 185.9 L560.0 185.9 L565.5 185.9 L571.0 185.9 L576.6 185.9 L582.1 186.0 L587.7 186.0 L593.2 186.0 L598.8 186.0 L604.3 186.0 L609.8 186.0 L615.4 186.0 L620.9 186.0 L626.5 186.0 L632.0 186.0 L637.5 186.0 L643.1 186.0 L648.6 186.0 L654.2 186.0 L659.7 186.0 L665.3 186.0 L670.8 186.0 L676.3 186.0 L681.9 186.0 L687.4 186.0 L693.0 186.0 L698.5 186.0 L704.0 186.0 L709.6 186.0 L715.1 186.0 L720.7 186.0 L726.2 186.0 L731.8 186.0 L737.3 186.0 L742.8 186.0 L748.4 186.0 L753.9 186.0 L759.5 186.0 L765.0 186.0" fill="none" style="stroke:var(--accent-2);stroke-width:1.2"/><path d="M457.5 186.0 L457.5 160.3 L462.6 163.8 L467.8 166.8 L472.9 169.4 L478.0 171.7 L483.1 173.6 L488.3 175.3 L493.4 176.8 L498.5 178.0 L503.6 179.1 L508.8 180.0 L513.9 180.9 L519.0 181.6 L524.1 182.2 L529.3 182.7 L534.4 183.1 L539.5 183.5 L544.6 183.9 L549.8 184.2 L554.9 184.4 L560.0 184.6 L565.1 184.8 L570.3 185.0 L575.4 185.1 L580.5 185.2 L585.6 185.3 L590.8 185.4 L595.9 185.5 L601.0 185.6 L606.1 185.6 L611.3 185.7 L616.4 185.7 L621.5 185.8 L626.6 185.8 L631.8 185.8 L636.9 185.8 L642.0 185.9 L647.1 185.9 L652.3 185.9 L657.4 185.9 L662.5 185.9 L667.6 185.9 L672.8 185.9 L677.9 186.0 L683.0 186.0 L688.1 186.0 L693.3 186.0 L698.4 186.0 L703.5 186.0 L708.6 186.0 L713.8 186.0 L718.9 186.0 L724.0 186.0 L729.1 186.0 L734.3 186.0 L739.4 186.0 L744.5 186.0 L749.6 186.0 L754.8 186.0 L759.9 186.0 L765.0 186.0" fill="none" style="stroke:var(--accent-2);stroke-width:1.2"/><path d="M482.5 186.0 L482.5 162.7 L487.2 165.6 L491.9 168.2 L496.6 170.4 L501.3 172.4 L506.0 174.1 L510.8 175.6 L515.5 176.9 L520.2 178.1 L524.9 179.1 L529.6 179.9 L534.3 180.7 L539.0 181.4 L543.7 181.9 L548.4 182.5 L553.1 182.9 L557.8 183.3 L562.5 183.6 L567.3 183.9 L572.0 184.2 L576.7 184.4 L581.4 184.6 L586.1 184.8 L590.8 184.9 L595.5 185.1 L600.2 185.2 L604.9 185.3 L609.6 185.4 L614.3 185.5 L619.0 185.5 L623.8 185.6 L628.5 185.6 L633.2 185.7 L637.9 185.7 L642.6 185.8 L647.3 185.8 L652.0 185.8 L656.7 185.8 L661.4 185.9 L666.1 185.9 L670.8 185.9 L675.5 185.9 L680.3 185.9 L685.0 185.9 L689.7 185.9 L694.4 185.9 L699.1 186.0 L703.8 186.0 L708.5 186.0 L713.2 186.0 L717.9 186.0 L722.6 186.0 L727.3 186.0 L732.0 186.0 L736.8 186.0 L741.5 186.0 L746.2 186.0 L750.9 186.0 L755.6 186.0 L760.3 186.0 L765.0 186.0" fill="none" style="stroke:var(--accent-2);stroke-width:1.2"/><path d="M507.5 186.0 L507.5 153.6 L511.8 157.3 L516.1 160.6 L520.4 163.5 L524.7 166.1 L529.0 168.4 L533.3 170.5 L537.5 172.3 L541.8 173.8 L546.1 175.2 L550.4 176.5 L554.7 177.6 L559.0 178.6 L563.3 179.4 L567.6 180.2 L571.9 180.8 L576.2 181.4 L580.5 182.0 L584.8 182.4 L589.0 182.8 L593.3 183.2 L597.6 183.5 L601.9 183.8 L606.2 184.1 L610.5 184.3 L614.8 184.5 L619.1 184.7 L623.4 184.8 L627.7 185.0 L632.0 185.1 L636.3 185.2 L640.5 185.3 L644.8 185.4 L649.1 185.4 L653.4 185.5 L657.7 185.6 L662.0 185.6 L666.3 185.7 L670.6 185.7 L674.9 185.7 L679.2 185.8 L683.5 185.8 L687.8 185.8 L692.0 185.8 L696.3 185.9 L700.6 185.9 L704.9 185.9 L709.2 185.9 L713.5 185.9 L717.8 185.9 L722.1 185.9 L726.4 185.9 L730.7 185.9 L735.0 186.0 L739.3 186.0 L743.5 186.0 L747.8 186.0 L752.1 186.0 L756.4 186.0 L760.7 186.0 L765.0 186.0" fill="none" style="stroke:var(--accent-2);stroke-width:1.2"/><path d="M532.5 186.0 L532.5 105.8 L536.4 114.2 L540.3 121.7 L544.1 128.4 L548.0 134.5 L551.9 139.9 L555.8 144.7 L559.6 149.0 L563.5 152.9 L567.4 156.4 L571.3 159.5 L575.1 162.3 L579.0 164.7 L582.9 167.0 L586.8 169.0 L590.6 170.8 L594.5 172.4 L598.4 173.8 L602.3 175.1 L606.1 176.2 L610.0 177.2 L613.9 178.2 L617.8 179.0 L621.6 179.7 L625.5 180.4 L629.4 181.0 L633.3 181.5 L637.1 182.0 L641.0 182.4 L644.9 182.8 L648.8 183.1 L652.6 183.4 L656.5 183.7 L660.4 183.9 L664.3 184.1 L668.1 184.3 L672.0 184.5 L675.9 184.7 L679.8 184.8 L683.6 184.9 L687.5 185.0 L691.4 185.1 L695.3 185.2 L699.1 185.3 L703.0 185.4 L706.9 185.4 L710.8 185.5 L714.6 185.6 L718.5 185.6 L722.4 185.6 L726.3 185.7 L730.1 185.7 L734.0 185.7 L737.9 185.8 L741.8 185.8 L745.6 185.8 L749.5 185.8 L753.4 185.9 L757.3 185.9 L761.1 185.9 L765.0 185.9" fill="none" style="stroke:var(--accent-2);stroke-width:1.2"/><path d="M557.5 186.0 L557.5 128.3 L561.0 133.8 L564.4 138.7 L567.9 143.1 L571.3 147.2 L574.8 150.8 L578.3 154.1 L581.7 157.1 L585.2 159.8 L588.6 162.3 L592.1 164.5 L595.5 166.5 L599.0 168.4 L602.5 170.0 L605.9 171.5 L609.4 172.9 L612.8 174.1 L616.3 175.2 L619.8 176.3 L623.2 177.2 L626.7 178.0 L630.1 178.8 L633.6 179.4 L637.0 180.1 L640.5 180.6 L644.0 181.1 L647.4 181.6 L650.9 182.0 L654.3 182.4 L657.8 182.7 L661.3 183.0 L664.7 183.3 L668.2 183.6 L671.6 183.8 L675.1 184.0 L678.5 184.2 L682.0 184.4 L685.5 184.5 L688.9 184.7 L692.4 184.8 L695.8 184.9 L699.3 185.0 L702.8 185.1 L706.2 185.2 L709.7 185.3 L713.1 185.3 L716.6 185.4 L720.0 185.4 L723.5 185.5 L727.0 185.5 L730.4 185.6 L733.9 185.6 L737.3 185.7 L740.8 185.7 L744.3 185.7 L747.7 185.7 L751.2 185.8 L754.6 185.8 L758.1 185.8 L761.5 185.8 L765.0 185.8" fill="none" style="stroke:var(--accent-2);stroke-width:1.2"/><path d="M582.5 186.0 L582.5 175.6 L585.5 176.5 L588.6 177.3 L591.6 178.0 L594.7 178.6 L597.7 179.3 L600.8 179.8 L603.8 180.3 L606.8 180.8 L609.9 181.2 L612.9 181.6 L616.0 182.0 L619.0 182.3 L622.0 182.6 L625.1 182.9 L628.1 183.2 L631.2 183.4 L634.2 183.6 L637.3 183.8 L640.3 184.0 L643.3 184.2 L646.4 184.3 L649.4 184.5 L652.5 184.6 L655.5 184.7 L658.5 184.8 L661.6 184.9 L664.6 185.0 L667.7 185.1 L670.7 185.2 L673.8 185.2 L676.8 185.3 L679.8 185.4 L682.9 185.4 L685.9 185.5 L689.0 185.5 L692.0 185.5 L695.0 185.6 L698.1 185.6 L701.1 185.6 L704.2 185.7 L707.2 185.7 L710.3 185.7 L713.3 185.8 L716.3 185.8 L719.4 185.8 L722.4 185.8 L725.5 185.8 L728.5 185.8 L731.5 185.9 L734.6 185.9 L737.6 185.9 L740.7 185.9 L743.7 185.9 L746.8 185.9 L749.8 185.9 L752.8 185.9 L755.9 185.9 L758.9 185.9 L762.0 185.9 L765.0 185.9" fill="none" style="stroke:var(--accent-2);stroke-width:1.2"/><path d="M607.5 186.0 L607.5 184.7 L610.1 184.8 L612.8 184.9 L615.4 185.0 L618.0 185.0 L620.6 185.1 L623.3 185.2 L625.9 185.2 L628.5 185.3 L631.1 185.3 L633.8 185.4 L636.4 185.4 L639.0 185.5 L641.6 185.5 L644.3 185.6 L646.9 185.6 L649.5 185.6 L652.1 185.6 L654.8 185.7 L657.4 185.7 L660.0 185.7 L662.6 185.7 L665.3 185.8 L667.9 185.8 L670.5 185.8 L673.1 185.8 L675.8 185.8 L678.4 185.8 L681.0 185.8 L683.6 185.9 L686.3 185.9 L688.9 185.9 L691.5 185.9 L694.1 185.9 L696.8 185.9 L699.4 185.9 L702.0 185.9 L704.6 185.9 L707.3 185.9 L709.9 185.9 L712.5 185.9 L715.1 185.9 L717.8 185.9 L720.4 185.9 L723.0 186.0 L725.6 186.0 L728.3 186.0 L730.9 186.0 L733.5 186.0 L736.1 186.0 L738.8 186.0 L741.4 186.0 L744.0 186.0 L746.6 186.0 L749.3 186.0 L751.9 186.0 L754.5 186.0 L757.1 186.0 L759.8 186.0 L762.4 186.0 L765.0 186.0" fill="none" style="stroke:var(--accent-2);stroke-width:1.2"/><path d="M420.0 186.0 L423.8 186.0 L427.7 185.9 L431.5 185.6 L435.3 185.1 L439.2 184.3 L443.0 183.0 L446.8 181.2 L450.7 179.4 L454.5 176.8 L458.3 174.0 L462.2 171.6 L466.0 168.7 L469.8 166.0 L473.7 164.3 L477.5 162.4 L481.3 161.0 L485.2 160.6 L489.0 160.1 L492.8 159.7 L496.7 159.8 L500.5 159.2 L504.3 158.2 L508.2 157.0 L512.0 154.4 L515.8 150.8 L519.7 147.3 L523.5 142.0 L527.3 135.9 L531.2 131.0 L535.0 124.5 L538.8 118.3 L542.7 114.3 L546.5 109.6 L550.3 106.1 L554.2 105.3 L558.0 104.4 L561.8 105.0 L565.7 107.7 L569.5 110.6 L573.3 114.4 L577.2 119.3 L581.0 124.0 L584.8 128.9 L588.7 133.9 L592.5 138.6 L596.3 143.0 L600.2 147.1 L604.0 150.8 L607.8 154.2 L611.7 157.4 L615.5 160.3 L619.3 162.9 L623.2 165.3 L627.0 167.5 L630.8 169.4 L634.7 171.1 L638.5 172.7 L642.3 174.0 L646.2 175.3 L650.0 176.4 L653.8 177.4 L657.7 178.3 L661.5 179.1 L665.3 179.8 L669.2 180.4 L673.0 181.0 L676.8 181.5 L680.7 182.0 L684.5 182.4 L688.3 182.8 L692.2 183.1 L696.0 183.4 L699.8 183.7 L703.7 183.9 L707.5 184.1 L711.3 184.3 L715.2 184.5 L719.0 184.7 L722.8 184.8 L726.7 184.9 L730.5 185.0 L734.3 185.1 L738.2 185.2 L742.0 185.3 L745.8 185.4 L749.7 185.4 L753.5 185.5 L757.3 185.6 L761.2 185.6 L765.0 185.6" fill="none" style="stroke:var(--accent);stroke-width:3"/><text x="40" y="36" class="t" style="font-weight:700">입력 x(t)를 네모로 쪼갠다</text><text x="420" y="36" class="t" style="font-weight:700">네모마다 같은 모양의 응답</text><text x="190" y="206" text-anchor="middle" class="t-dim">폭 Δ, 높이 x(kΔ)</text><text x="640" y="84" class="t-acc">합 = y(t)</text><text x="640" y="104" class="t" style="fill:var(--accent-2)">x(kΔ)Δ · h(t − kΔ)</text>
+      </svg>
+      <figcaption><b>그림 7-2.</b> 왼쪽: 입력을 폭 Δ인 네모로 쪼갠다. 오른쪽: 네모 하나하나의 응답(가는 선)은 크기와 자리만 다른 같은 모양이고, 더하면 출력(굵은 선)이다.</figcaption>
+    </figure>
+
+    <div class="sim" id="sim-lt-stack">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>임펄스 응답 겹쳐 쌓기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="lt-cap">입력 x(t) (<u>진한 선</u>)과 폭 Δ의 네모 조각 (<b>청록</b>). 지금 넣는 조각은 <i>주황</i></div>
+          <canvas id="lt-cv-sk-x"></canvas>
+          <div class="lt-cap lt-row">조각 응답 x(kΔ)Δ·h(t − kΔ) (<i>가는 선</i>), 지금까지의 합 (<b>굵은 선</b>), 정확한 y (<u>점선</u>)</div>
+          <canvas id="lt-cv-sk-y"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>조각 폭 Δ <output id="lt-sk-d-out"></output></span><input type="range" id="lt-sk-d"></label>
+          <label class="ctrl"><span>넣은 조각 <output id="lt-sk-n-out"></output></span><input type="range" id="lt-sk-n" min="0" max="100" value="100"></label>
+          <label class="ctrl"><span>시상수 RC <output id="lt-sk-t-out"></output></span><input type="range" id="lt-sk-t" min="0.2" max="2" step="0.1" value="0.8"></label>
+          <div class="btn-row"><button class="btn primary" id="lt-sk-play">▶ 하나씩 넣기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">조각 수</span><span class="v" id="lt-sk-c">—</span></div>
+        <div class="stat"><span class="k">정확한 y와의 최대 차이</span><span class="v" id="lt-sk-e">—</span></div>
+        <div class="stat"><span class="k">Δ/RC</span><span class="v" id="lt-sk-r">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '하나씩 넣기'를 눌러 보세요. 조각마다 같은 모양의 꼬리가 자리만 옮겨 생기고, 굵은 선은 그 합입니다. ② Δ를 1초에서 0.05초로 줄이면 톱니가 사라지며 점선에 붙습니다. 최대 차이가 거의 Δ에 비례해 줄어듭니다. ③ RC를 키우면 꼬리가 길어져 출력이 느리고 낮아집니다. 모델: h(t) = (1/RC)e<sup>−t/RC</sup> (t ≥ 0), 조각마다 넓이 x(kΔ)Δ인 델타로 근사.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="convolution">
+    <h2>컨볼루션을 그림으로 계산하기</h2>
+    <p>컨볼루션 적분은 식만 보면 겁나지만 손으로 하는 일은 네 단계뿐입니다.</p>
+    <ol>
+      <li><b>뒤집기:</b> \(h(u)\)를 좌우로 뒤집어 \(h(-u)\)를 만든다.</li>
+      <li><b>밀기:</b> 오른쪽으로 \(t\)만큼 민다. \(h(t-u)\).</li>
+      <li><b>곱하기:</b> \(x(u)\)와 겹쳐 곱한다. 둘 다 0이 아닌 곳만 남는다.</li>
+      <li><b>더하기:</b> 곱의 넓이가 \(y(t)\)다. \(t\)를 바꿔 되풀이한다.</li>
+    </ol>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 224" role="img" aria-label="폭 2인 네모와 폭 1인 네모의 컨볼루션을 네 위치에서 계산해 사다리꼴을 얻는 그림">
+        <rect x="8" y="8" width="784" height="208" rx="10" class="f-surface"/>
+        <rect x="62" y="42" width="68" height="50" fill="none" style="stroke:var(--accent);stroke-width:2"/><rect x="45" y="50" width="34" height="42" fill="none" style="stroke:var(--accent-2);stroke-width:2"/><rect x="62" y="50" width="17" height="42" style="fill:var(--accent-2);opacity:.4"/><line x1="28" y1="92" x2="200" y2="92" class="s-axis"/><text x="114" y="30" text-anchor="middle" class="t">t = 0.5, 넓이 0.5</text><rect x="254" y="42" width="68" height="50" fill="none" style="stroke:var(--accent);stroke-width:2"/><rect x="271" y="50" width="34" height="42" fill="none" style="stroke:var(--accent-2);stroke-width:2"/><rect x="271" y="50" width="34" height="42" style="fill:var(--accent-2);opacity:.4"/><line x1="220" y1="92" x2="392" y2="92" class="s-axis"/><text x="306" y="30" text-anchor="middle" class="t">t = 1.5, 넓이 1</text><rect x="446" y="42" width="68" height="50" fill="none" style="stroke:var(--accent);stroke-width:2"/><rect x="497" y="50" width="34" height="42" fill="none" style="stroke:var(--accent-2);stroke-width:2"/><rect x="497" y="50" width="17" height="42" style="fill:var(--accent-2);opacity:.4"/><line x1="412" y1="92" x2="584" y2="92" class="s-axis"/><text x="498" y="30" text-anchor="middle" class="t">t = 2.5, 넓이 0.5</text><rect x="638" y="42" width="68" height="50" fill="none" style="stroke:var(--accent);stroke-width:2"/><rect x="719.6" y="50" width="34" height="42" fill="none" style="stroke:var(--accent-2);stroke-width:2"/><line x1="604" y1="92" x2="776" y2="92" class="s-axis"/><text x="690" y="30" text-anchor="middle" class="t">t = 3.4, 넓이 0</text><line x1="150" y1="194" x2="640" y2="194" class="s-axis"/><path d="M150 194 H200 L310 132 H420 L530 194 H640" fill="none" style="stroke:var(--accent);stroke-width:2.6"/><circle cx="255" cy="163" r="5" style="fill:var(--accent-2)"/><circle cx="365" cy="132" r="5" style="fill:var(--accent-2)"/><circle cx="475" cy="163" r="5" style="fill:var(--accent-2)"/><circle cx="574" cy="194" r="5" style="fill:var(--accent-2)"/><text x="200" y="210" text-anchor="middle" class="t-mono">0</text><text x="310" y="210" text-anchor="middle" class="t-mono">1</text><text x="420" y="210" text-anchor="middle" class="t-mono">2</text><text x="530" y="210" text-anchor="middle" class="t-mono">3</text><text x="650" y="198" class="t-mono">t</text><text x="560" y="150" class="t-acc">y(t)</text><text x="60" y="150" class="t-dim">청록 x(u)</text><text x="60" y="170" class="t-dim">주황 h(t − u)</text>
+      </svg>
+      <figcaption><b>그림 7-3.</b> 폭 2 네모와 폭 1 네모의 컨볼루션. 위: 네 시각의 겹침(칠한 넓이). 아래: 그 넓이를 점으로 찍어 이으면 길이 3의 사다리꼴이 된다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 7.2 (네모 * 네모)</strong> \(x(t)=1\) (\(0\le t\lt2\)), \(h(t)=1\) (\(0\le t\lt1\)).
+      <ol>
+        <li>\(h(t-u)\)는 구간 \((t-1,t]\)에서 1이다. \(x\)의 구간 \([0,2)\)와 겹치는 길이를 재면 된다.</li>
+        <li>\(0\le t\lt1\): 겹침 \(t\). \(1\le t\lt2\): 겹침 1. \(2\le t\lt3\): 겹침 \(3-t\). 그 밖: 0.</li>
+        <li>검산: \(y\)의 넓이는 \(\frac12+1+\frac12=2\)이고, \(\int x\cdot\int h=2\cdot1=2\). ✓ 길이도 \(2+1=3\)으로 맞다.</li>
+      </ol></div>
+    <div class="callout"><strong>예제 7.3 (네모 펄스를 RC 회로에)</strong> 높이 1 V, 길이 1 ms인 펄스를 \(RC=0.5\) ms인 저역 통과 회로에 넣는다. \(h(t)=\frac{1}{RC}e^{-t/RC}\) (\(t\ge0\)).
+      <ol>
+        <li>펄스 도중(\(0\le t\le1\) ms): \(y(t)=\int_0^t\frac{1}{RC}e^{-(t-u)/RC}du=1-e^{-t/RC}\). 1 ms에서 \(1-e^{-2}=0.865\) V.</li>
+        <li>펄스 뒤: 겹치는 구간이 \([0,1]\) ms로 고정되므로 \(y(t)=0.865\,e^{-(t-1\,\text{ms})/RC}\). 1.5 ms에서 \(0.865e^{-1}=0.318\) V.</li>
+        <li>뒤집어 민 지수 꼬리는 "과거 입력을 얼마나 기억하는가"를 나타내는 가중이다. 최근일수록 크게, \(RC\)만큼 지날 때마다 1/e로 잊는다.</li>
+      </ol></div>
+    <div class="callout deep"><strong>정리 7.4 (컨볼루션의 성질)</strong>
+      <ol>
+        <li>교환 \(x*h=h*x\), 결합 \((x*h_1)*h_2=x*(h_1*h_2)\), 분배 \(x*(h_1+h_2)=x*h_1+x*h_2\).</li>
+        <li>\(x(t)*\delta(t-d)=x(t-d)\). 델타와의 컨볼루션은 옮기기다.</li>
+        <li>넓이는 곱해진다: \(\int y=\int x\cdot\int h\). 길이가 유한하면 길이는 더해진다.</li>
+        <li>\(x(-t)*h(-t)=y(-t)\).</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명.</b> 교환: \(v=t-u\)로 치환. 결합·분배: 적분 순서 교환과 선형성. 넓이: \(\iint x(u)h(t-u)\,du\,dt\)에서 \(t\)부터 적분한다. ∎</p></div>
+    <p>결합 법칙은 실무에서 "필터 두 개를 잇는 순서는 상관없고, 하나로 합쳐도 된다"는 뜻입니다. 이 성질은 8장에서 자기상관을 구할 때 그대로 쓰입니다. 거기서는 \(h(\tau)\)와 <b>뒤집은</b> \(h(-\tau)\)를 차례로 컨볼루션합니다. 뒤집은 것과의 컨볼루션은 뒤집기가 한 번 상쇄되어 "밀어서 곱하고 더하기", 곧 상관이 됩니다. 아래 시뮬레이터의 '지수'와 '뒤집은 지수' 조합으로 미리 만져 두세요.</p>
+
+    <div class="sim" id="sim-lt-conv">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>컨볼루션 슬라이딩: 뒤집고 밀고 곱하고 더하기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="lt-cap">u 축: x(u) (<b>청록</b>), h(t − u) (<i>주황</i>), 곱의 넓이 (칠한 곳). 좌우로 끌어 t를 옮기기</div>
+          <canvas id="lt-cv-cv-u" class="lt-ew"></canvas>
+          <div class="lt-cap lt-row">y(t) = (x * h)(t). 점의 높이 = 위의 넓이</div>
+          <canvas id="lt-cv-cv-y" class="lt-ew"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>입력 x</span><select id="lt-cv-x">
+            <option value="rect" selected>네모 [0, 2)</option>
+            <option value="exp">지수 e^(−t), t ≥ 0</option>
+            <option value="two">펄스 두 개</option>
+          </select></label>
+          <label class="ctrl"><span>임펄스 응답 h</span><select id="lt-cv-h">
+            <option value="rect" selected>네모 [0, 1)</option>
+            <option value="exp">지수 e^(−t), t ≥ 0</option>
+            <option value="rev">뒤집은 지수 e^t, t ≤ 0</option>
+            <option value="echo">메아리: 0초에 1, 2.5초에 0.5</option>
+          </select></label>
+          <label class="ctrl"><span>t <output id="lt-cv-t-out"></output></span><input type="range" id="lt-cv-t" min="-4" max="7" step="0.02" value="0.6"></label>
+          <div class="btn-row"><button class="btn primary" id="lt-cv-play">▶ 밀기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">y(t) = 겹친 넓이</span><span class="v" id="lt-cv-o1">—</span></div>
+        <div class="stat"><span class="k">y의 전체 넓이</span><span class="v" id="lt-cv-o2">—</span></div>
+        <div class="stat"><span class="k">∫x · ∫h</span><span class="v" id="lt-cv-o3">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 처음 조합에서 t를 0.6 → 1.5 → 2.6으로 옮기면 넓이가 0.6, 1, 0.4가 됩니다(예제 7.2). ② x '지수', h '뒤집은 지수'로 바꾸면 y가 t = 0에서 가장 크고 좌우 대칭인 ½e<sup>−|t|</sup>가 됩니다. 신호를 자기 자신과 밀어 가며 곱한 결과입니다. ③ h '메아리'에서는 네모가 2.5초 뒤에 반 높이로 한 번 더 나타납니다. 모델: 간격 0.01의 수치 적분(메아리의 델타는 화살표로 그림).</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="frequency-response">
+    <h2>복소 지수와 주파수 응답</h2>
+    <div class="problem"><strong>사인파는 왜 사인파로 나오나</strong>
+      <p>네모 펄스를 넣으면 모서리가 뭉개지고, 삼각파를 넣어도 모양이 바뀝니다. 그런데 사인파만은 어떤 LTI 시스템에 넣어도 같은 주파수의 사인파로 나옵니다. 크기와 시작점만 달라집니다. 왜 하필 사인파일까요?</p></div>
+    <p>답은 지수 함수의 성질 \(e^{a(t-u)}=e^{at}e^{-au}\)에 있습니다. 늦추는 것이 곱하는 것과 같기 때문입니다. \(x(t)=e^{j2\pi ft}\)를 넣어 보면</p>
+    <div class="formula">$$y(t)=\int h(u)\,e^{j2\pi f(t-u)}du=e^{j2\pi ft}\underbrace{\int_{-\infty}^{\infty}h(u)\,e^{-j2\pi fu}du}_{H(f)}.$$</div>
+    <div class="callout deep"><strong>정리 7.5 (주파수 응답)</strong> 안정한 LTI 시스템에 \(e^{j2\pi ft}\)를 넣으면 \(H(f)e^{j2\pi ft}\)가 나온다. \(H(f)=\int h(t)e^{-j2\pi ft}dt\)를 <span class="term">주파수 응답</span><span class="en">(frequency response)</span>이라 한다. \(h\)가 실수이면 \(H(-f)=H^*(f)\)이고
+      <div class="formula">$$x(t)=A\cos(2\pi ft+\phi)\ \Rightarrow\ y(t)=A\,\lvert H(f)\rvert\cos\big(2\pi ft+\phi+\angle H(f)\big).$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 코사인을 \(\frac A2(e^{j(2\pi ft+\phi)}+e^{-j(2\pi ft+\phi)})\)로 쓰고 각각에 \(H(f)\)와 \(H(-f)=H^*(f)\)를 곱해 더하면 실수부의 두 배가 된다. ∎</p></div>
+    <p>행렬의 고유벡터처럼 \(e^{j2\pi ft}\)는 시스템을 지나도 방향이 바뀌지 않는 신호, 곧 <span class="term">고유함수</span><span class="en">(eigenfunction)</span>이고 \(H(f)\)는 그 고유값입니다. 위상 \(\angle H\)는 지연으로 읽을 수 있습니다. 시간 \(d\)만큼 늦추기만 하는 시스템은 \(H(f)=e^{-j2\pi fd}\)이라 크기는 1, 위상은 주파수에 비례하는 직선입니다. 위상이 직선이 아니면 주파수마다 늦는 정도가 달라 파형이 일그러집니다.</p>
+    <div class="callout"><strong>예제 7.4 (메아리가 만드는 빗)</strong> 직접음과 1 ms 뒤의 절반 세기 반사음이 겹친다. \(h(t)=\delta(t)+0.5\,\delta(t-T)\), \(T=1\) ms.
+      <ol>
+        <li>\(H(f)=1+0.5e^{-j2\pi fT}\), \(\lvert H(f)\rvert^2=1.25+\cos2\pi fT\).</li>
+        <li>0, 1, 2, … kHz에서 \(\lvert H\rvert=1.5\)(+3.5 dB), 0.5, 1.5, 2.5, … kHz에서 0.5(−6.0 dB)다.</li>
+        <li>주파수축에 1 kHz 간격의 빗살이 생긴다. 책상 위 마이크의 음색이 이상한 까닭이고, 무선 통신에서 다중 경로가 특정 주파수를 죽이는 까닭이다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-lt-sine">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>사인파를 넣어 H(f)를 한 점씩 재기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="lt-cap">t = 0에 켠 입력 사인 (<b>청록</b>)과 출력 (<i>주황</i>). 가로는 초</div>
+          <canvas id="lt-cv-si-t"></canvas>
+          <div class="split lt-row">
+            <div><div class="lt-cap">|H(f)| (dB): 이론 (선), 측정 (<i>점</i>)</div><canvas id="lt-cv-si-m"></canvas></div>
+            <div><div class="lt-cap">∠H(f) (도): 이론 (선), 측정 (<i>점</i>)</div><canvas id="lt-cv-si-p"></canvas></div>
+          </div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>시스템</span><select id="lt-si-k">
+            <option value="rc" selected>RC 저역 통과, 꺾임 1 Hz</option>
+            <option value="avg">1초 이동 평균</option>
+            <option value="res">2차 공진, 2 Hz, Q = 5</option>
+            <option value="dly">지연 0.3초</option>
+          </select></label>
+          <label class="ctrl"><span>입력 주파수 f <output id="lt-si-f-out"></output></span><input type="range" id="lt-si-f" min="-1" max="1" step="0.02" value="0"></label>
+          <div class="btn-row"><button class="btn primary" id="lt-si-play">▶ 훑어 재기</button><button class="btn" id="lt-si-clr">지우기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">출력 크기: 측정 / 이론</span><span class="v" id="lt-si-g">—</span></div>
+        <div class="stat"><span class="k">위상: 측정 / 이론</span><span class="v" id="lt-si-h">—</span></div>
+        <div class="stat"><span class="k">이득 (dB)</span><span class="v" id="lt-si-d">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '훑어 재기'를 누르면 사인파를 하나씩 넣어 잰 점들이 이론 곡선 위에 쌓입니다. ② '공진'에서 f = 2 Hz를 넣으면 출력이 몇 주기에 걸쳐 자라 입력의 5배가 됩니다. H(f)는 이렇게 다 자란 뒤(정상 상태)의 값입니다. ③ '1초 이동 평균'에 정확히 1 Hz나 2 Hz를 넣으면 첫 1초가 지난 뒤 출력이 0입니다. 한 주기를 통째로 평균하기 때문입니다. 모델: 입력은 sin(2πft), 미분방정식은 RK4로 풀고 마지막 몇 주기에서 크기와 위상을 쟀습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="convolution-theorem">
+    <h2>컨볼루션 정리: 주파수에서는 곱셈</h2>
+    <p>임의의 입력은 복소 지수의 합(푸리에 역변환)입니다. 각 성분이 \(H(f)\)배 되어 나오므로, 출력의 변환은 입력의 변환에 \(H(f)\)를 곱한 것이어야 합니다.</p>
+    <div class="callout deep"><strong>정리 7.6 (컨볼루션 정리)</strong> \(y=x*h\)이면
+      <div class="formula">$$Y(f)=X(f)\,H(f).$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> \(Y(f)=\iint x(u)h(t-u)e^{-j2\pi ft}du\,dt\). \(e^{-j2\pi ft}=e^{-j2\pi fu}e^{-j2\pi f(t-u)}\)로 나누고 \(v=t-u\)로 치환하면 \(\int x(u)e^{-j2\pi fu}du\cdot\int h(v)e^{-j2\pi fv}dv\). ∎</p></div>
+    <p>시간에서 적분을 해야 하던 일이 주파수마다 곱셈 한 번으로 바뀝니다. 필터를 여러 개 이으면 \(H=H_1H_2\cdots\)이고, dB로는 더하기입니다. 8장의 결과 \(S_Y=\lvert H\rvert^2S_X\)도 이 정리를 자기상관에 두 번 적용한 것입니다. 거꾸로 시간에서 곱하면 주파수에서 컨볼루션이 됩니다. 창을 씌우면 스펙트럼이 뭉개지던 <a href="psd.html#welch">6장</a>의 누설이 그 예입니다.</p>
+    <p>자주 쓰는 변환 규칙을 모아 둡니다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>시간</th><th>주파수</th><th>말로 하면</th></tr></thead>
+      <tbody>
+        <tr><td>\(x(t-d)\)</td><td>\(X(f)e^{-j2\pi fd}\)</td><td>늦추면 위상만 기운다</td></tr>
+        <tr><td>\(x(-t)\) (실수)</td><td>\(X^*(f)\)</td><td>뒤집으면 켤레. 그래서 \(h(-\tau)\leftrightarrow H^*(f)\)</td></tr>
+        <tr><td>\(x(t)\cos2\pi f_0t\)</td><td>\(\frac12[X(f-f_0)+X(f+f_0)]\)</td><td>코사인을 곱하면 옮겨진다</td></tr>
+        <tr><td>폭 \(T\), 높이 1인 네모(가운데 0)</td><td>\(T\operatorname{sinc}(fT)\)</td><td>짧을수록 넓게 퍼진다</td></tr>
+        <tr><td>\(2W\operatorname{sinc}(2Wt)\)</td><td>\(\lvert f\rvert\le W\)에서 1</td><td>이상적 저역 통과</td></tr>
+        <tr><td>\(e^{-at}\) (\(t\ge0\))</td><td>\(\dfrac{1}{a+j2\pi f}\)</td><td>지수 꼬리 ↔ 1차 필터</td></tr>
+      </tbody></table></div>
+    <p>둘째 줄을 눈여겨보세요. \(h(\tau)*h(-\tau)\leftrightarrow H(f)H^*(f)=\lvert H(f)\rvert^2\)입니다. 위상이 사라지고 크기의 제곱만 남습니다.</p>
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="filters">
+    <h2>이상적 필터와 1차 RC 저역 통과</h2>
+    <p><span class="term">필터</span>는 골라낼 주파수를 정해 만든 LTI 시스템입니다. 원하는 대역은 그대로 두고 나머지는 0으로 만드는 <b>이상적 필터</b>가 가장 먼저 떠오르지만 만들 수는 없습니다. 이상적 저역 통과의 임펄스 응답 \(2W\operatorname{sinc}(2Wt)\)은 \(t\lt0\)에서도 0이 아니어서, 임펄스가 들어오기 전에 출력이 나와야 하기 때문입니다. 실제 필터는 경계가 비스듬합니다. 가장 단순한 것이 저항과 축전기 하나씩으로 만든 RC 회로입니다.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 800 208" role="img" aria-label="이상적 저역, 고역, 대역 통과, 대역 저지 필터의 크기 응답과 1차 RC 저역 통과의 비교">
+        <rect x="8" y="8" width="784" height="192" rx="10" class="f-surface"/>
+        <text x="91" y="36" text-anchor="middle" class="t" style="font-weight:700">저역 통과</text><line x1="30" y1="158" x2="164" y2="158" class="s-axis"/><line x1="30" y1="164" x2="30" y2="56" class="s-axis"/><path d="M30.0 70.0 L84.9 70.0 L84.9 158.0 L152.0 158.0" fill="none" style="stroke:var(--accent);stroke-width:2.6"/><text x="152" y="178" text-anchor="end" class="t-mono">f</text><text x="242" y="36" text-anchor="middle" class="t" style="font-weight:700">고역 통과</text><line x1="181" y1="158" x2="315" y2="158" class="s-axis"/><line x1="181" y1="164" x2="181" y2="56" class="s-axis"/><path d="M181.0 158.0 L235.9 158.0 L235.9 70.0 L303.0 70.0" fill="none" style="stroke:var(--accent);stroke-width:2.6"/><text x="303" y="178" text-anchor="end" class="t-mono">f</text><text x="393" y="36" text-anchor="middle" class="t" style="font-weight:700">대역 통과</text><line x1="332" y1="158" x2="466" y2="158" class="s-axis"/><line x1="332" y1="164" x2="332" y2="56" class="s-axis"/><path d="M332.0 158.0 L374.7 158.0 L374.7 70.0 L411.3 70.0 L411.3 158.0 L454.0 158.0" fill="none" style="stroke:var(--accent);stroke-width:2.6"/><text x="454" y="178" text-anchor="end" class="t-mono">f</text><text x="544" y="36" text-anchor="middle" class="t" style="font-weight:700">대역 저지</text><line x1="483" y1="158" x2="617" y2="158" class="s-axis"/><line x1="483" y1="164" x2="483" y2="56" class="s-axis"/><path d="M483.0 70.0 L525.7 70.0 L525.7 158.0 L562.3 158.0 L562.3 70.0 L605.0 70.0" fill="none" style="stroke:var(--accent);stroke-width:2.6"/><text x="605" y="178" text-anchor="end" class="t-mono">f</text><text x="695" y="36" text-anchor="middle" class="t" style="font-weight:700">실제 RC 저역</text><line x1="634" y1="158" x2="768" y2="158" class="s-axis"/><line x1="634" y1="164" x2="634" y2="56" class="s-axis"/><path d="M634.0 70.0 L635.5 70.1 L637.0 70.3 L638.6 70.7 L640.1 71.2 L641.6 71.8 L643.1 72.6 L644.7 73.5 L646.2 74.5 L647.7 75.6 L649.3 76.8 L650.8 78.0 L652.3 79.3 L653.8 80.6 L655.4 82.0 L656.9 83.4 L658.4 84.8 L659.9 86.2 L661.5 87.6 L663.0 89.0 L664.5 90.4 L666.0 91.8 L667.5 93.1 L669.1 94.5 L670.6 95.8 L672.1 97.1 L673.6 98.3 L675.2 99.5 L676.7 100.7 L678.2 101.9 L679.8 103.0 L681.3 104.1 L682.8 105.2 L684.3 106.2 L685.9 107.3 L687.4 108.2 L688.9 109.2 L690.4 110.1 L692.0 111.0 L693.5 111.9 L695.0 112.7 L696.5 113.5 L698.0 114.3 L699.6 115.1 L701.1 115.9 L702.6 116.6 L704.1 117.3 L705.7 118.0 L707.2 118.6 L708.7 119.3 L710.3 119.9 L711.8 120.5 L713.3 121.1 L714.8 121.7 L716.4 122.3 L717.9 122.8 L719.4 123.3 L720.9 123.9 L722.5 124.4 L724.0 124.8 L725.5 125.3 L727.0 125.8 L728.5 126.2 L730.1 126.7 L731.6 127.1 L733.1 127.5 L734.6 127.9 L736.2 128.3 L737.7 128.7 L739.2 129.1 L740.8 129.5 L742.3 129.8 L743.8 130.2 L745.3 130.5 L746.9 130.9 L748.4 131.2 L749.9 131.5 L751.4 131.8 L753.0 132.1 L754.5 132.4 L756.0 132.7" fill="none" style="stroke:var(--accent-2);stroke-width:2.6"/><path d="M670.6 158 V95.77520000000001 H634" fill="none" style="stroke:var(--text-faint);stroke-dasharray:3 3"/><text x="670.6" y="178" text-anchor="middle" class="t-mono">f<tspan dy="4" style="font-size:10px">c</tspan></text><text x="677.92" y="91.12" class="t-dim">0.707</text>
+      </svg>
+      <figcaption><b>그림 7-4.</b> 이상적 필터 네 가지와 실제 1차 RC 필터의 |H(f)|. RC 필터는 f<sub>c</sub>에서 0.707배(−3 dB)이고, 그 위도 완전히 막지 못한다.</figcaption>
+    </figure>
+    <p>RC 회로에서 저항에 흐르는 전류와 축전기에 쌓이는 전류가 같으므로 \(RC\,y'(t)+y(t)=x(t)\)입니다. \(x=e^{j2\pi ft}\), \(y=He^{j2\pi ft}\)를 넣으면 \((j2\pi fRC+1)H=1\)입니다.</p>
+    <div class="callout deep"><strong>정리 7.7 (1차 RC 저역 통과)</strong> \(f_c=\dfrac{1}{2\pi RC}\)라 하면
+      <div class="formula">$$h(t)=\frac{1}{RC}e^{-t/RC}\ (t\ge0),\qquad H(f)=\frac{1}{1+jf/f_c},\qquad\lvert H(f)\rvert^2=\frac{1}{1+(f/f_c)^2},\qquad\angle H(f)=-\arctan\frac{f}{f_c}.$$</div></div>
+    <p>크기를 dB로 쓰면 \(20\log_{10}\lvert H\rvert=10\log_{10}\lvert H\rvert^2\)입니다. \(f=f_c\)에서 \(\lvert H\rvert^2=\frac12\), 곧 −3.01 dB이고 이때 <b>전력이 절반</b>이 됩니다. 이 주파수를 −3 dB 대역폭이라 부릅니다. \(f\gg f_c\)에서는 주파수가 10배가 될 때마다 20 dB씩 떨어집니다. \(\lvert H\rvert\)와 \(\lvert H\rvert^2\) 가운데 무엇을 쓰는지 늘 확인하세요. 파형의 크기에는 \(\lvert H\rvert\)를, 전력과 PSD에는 \(\lvert H\rvert^2\)을 곱합니다.</p>
+    <div class="callout"><strong>예제 7.5 (R = 1 kΩ, C = 0.1 µF)</strong>
+      <ol>
+        <li>\(RC=0.1\) ms, \(f_c=1/(2\pi\times10^{-4})=1592\) Hz.</li>
+        <li>5 kHz 사인파: \(f/f_c=3.14\), \(\lvert H\rvert=1/\sqrt{1+3.14^2}=0.303\)(−10.4 dB), 위상 −72.3°. 10 V가 들어오면 3.03 V가 나온다.</li>
+        <li>\(10f_c\)에서 정확히는 −20.04 dB, 근사 직선은 −20 dB. 0.04 dB밖에 다르지 않다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-lt-rc">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>RC 필터에 네모파 넣기: 선마다 H(f)를 곱한다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="lt-cap">|H(f)| (<u>진한 선</u>), 네모파의 홀수 배 성분: 입력 (<b>청록</b>) → 출력 (<i>주황</i>). 세로 dB</div>
+          <canvas id="lt-cv-rc-f"></canvas>
+          <div class="lt-cap lt-row">입력 네모파 (<b>청록</b>)와 출력 (<i>주황</i>). 가로는 네모파의 주기</div>
+          <canvas id="lt-cv-rc-t"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>저항 R <output id="lt-rc-r-out"></output></span><input type="range" id="lt-rc-r" min="2" max="5" step="0.05" value="3"></label>
+          <label class="ctrl"><span>축전기 C <output id="lt-rc-c-out"></output></span><input type="range" id="lt-rc-c" min="0" max="3" step="0.05" value="2"></label>
+          <label class="ctrl"><span>네모파 주파수 f₀ <output id="lt-rc-f0-out"></output></span><input type="range" id="lt-rc-f0" min="1" max="4" step="0.02" value="2.7"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">꺾임 주파수 f<sub>c</sub></span><span class="v" id="lt-rc-o1">—</span></div>
+        <div class="stat"><span class="k">f₀에서 이득</span><span class="v" id="lt-rc-o2">—</span></div>
+        <div class="stat"><span class="k">f₀에서 위상</span><span class="v" id="lt-rc-o3">—</span></div>
+        <div class="stat"><span class="k">출력 전력 / 입력 전력</span><span class="v" id="lt-rc-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 처음 상태(f₀ ≈ 500 Hz, f<sub>c</sub> ≈ 1.6 kHz)에서는 네모파의 모서리만 둥글어집니다. ② f₀를 10 kHz로 올리면 성분이 모두 내리막에 걸려 출력이 작은 삼각파처럼 됩니다. 20 dB/dec로 깎는 것이 적분과 같기 때문입니다. ③ R을 10배로 하는 것과 C를 10배로 하는 것은 결과가 똑같습니다. RC의 곱만 중요합니다. 모델: 진폭 ±1 네모파를 홀수 배 성분 400개로 합성하고 성분마다 H(f)를 곱해 더했습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="discrete">
+    <h2>이산 시간 필터: 이동 평균과 1차 재귀</h2>
+    <p>컴퓨터 안에서는 적분이 합이 됩니다. 이산 임펄스 \(\delta[n]\)(\(n=0\)에서 1, 나머지 0)에 대한 응답이 \(h[n]\)이면</p>
+    <div class="formula">$$y[n]=\sum_kh[k]\,x[n-k],\qquad H(\nu)=\sum_kh[k]\,e^{-j2\pi\nu k},\qquad\lvert\nu\rvert\le\tfrac12.$$
+      <div class="where">\(\nu=f/f_s\)는 표본당 주기. \(H(\nu)\)는 \(\nu\)에 대해 주기 1이다.</div></div>
+    <p>이산 필터는 두 부류입니다. 임펄스 응답이 유한한 <span class="term">FIR</span>은 최근 입력의 가중합이고, 과거 출력까지 되먹이는 <span class="term">IIR</span>은 임펄스 응답이 끝없이 이어집니다. 일반형은 <span class="term">차분 방정식</span> \(y[n]=\sum_ib_ix[n-i]-\sum_{i\ge1}a_iy[n-i]\)이고 주파수 응답은 \(H(\nu)=\dfrac{\sum_ib_ie^{-j2\pi\nu i}}{1+\sum_{i\ge1}a_ie^{-j2\pi\nu i}}\)입니다.</p>
+    <div class="callout deep"><strong>정리 7.8 (두 기본 필터)</strong>
+      <ol>
+        <li><b>길이 \(M\) 이동 평균</b> \(y[n]=\frac1M\sum_{k=0}^{M-1}x[n-k]\):
+          \(\displaystyle\lvert H(\nu)\rvert=\left\lvert\frac{\sin\pi M\nu}{M\sin\pi\nu}\right\rvert\). \(\nu=\frac1M,\frac2M,\dots\)에서 0이고, 위상은 정확히 \(\frac{M-1}{2}\)표본의 지연이다.</li>
+        <li><b>1차 재귀(지수 가중 평균)</b> \(y[n]=\alpha y[n-1]+(1-\alpha)x[n]\), \(0\lt\alpha\lt1\):
+          \(h[n]=(1-\alpha)\alpha^n\) (\(n\ge0\)), \(\displaystyle\lvert H(\nu)\rvert^2=\frac{(1-\alpha)^2}{1+\alpha^2-2\alpha\cos2\pi\nu}\).</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명.</b> 1: 등비급수 \(\frac1M\frac{1-e^{-j2\pi\nu M}}{1-e^{-j2\pi\nu}}\)에서 분자·분모의 절반 위상을 묶어 내면 \(e^{-j\pi\nu(M-1)}\frac{\sin\pi M\nu}{M\sin\pi\nu}\). 2: \(H=\frac{1-\alpha}{1-\alpha e^{-j2\pi\nu}}\)의 분모 크기를 제곱한다. ∎</p></div>
+    <div class="callout"><strong>예제 7.6 (손으로 하는 이산 컨볼루션)</strong> \(x=(1,3,2)\), \(h=(2,1,-1)\). 다항식 곱처럼 자리를 밀어 더한다: \(1\cdot h=(2,1,-1,0,0)\), \(3\cdot h=(0,6,3,-3,0)\), \(2\cdot h=(0,0,4,2,-2)\). 합 \(y=(2,7,6,-1,-2)\). 검산: 합은 \(12=6\times2\). ✓</div>
+    <div class="callout"><strong>예제 7.7 (60 Hz 없애기)</strong> \(f_s=300\) Hz로 잰 심전도에 60 Hz 전원 잡음이 섞였다.
+      <ol>
+        <li>영점 \(f_s/M=60\)에서 \(M=5\). 다섯 점 이동 평균이면 60 Hz와 120 Hz가 정확히 0이 된다.</li>
+        <li>5 Hz 성분은 \(\lvert H\rvert=0.989\)로 거의 그대로지만 30 Hz 성분은 0.647로 준다. 날카로운 파형은 무뎌진다. 공짜는 없다.</li>
+        <li>지연은 \((5-1)/2=2\)표본, 6.7 ms다.</li>
+      </ol></div>
+    <p>1차 재귀는 RC 회로의 디지털 판입니다. \(\alpha=e^{-T_s/RC}\)로 놓으면 임펄스 응답의 감쇠가 일치합니다. \(\alpha=0.9\)이면 −3 dB 주파수가 \(\nu=0.0168\)이고, \(\alpha\)가 1에 가까울 때의 어림은 \(\nu\approx(1-\alpha)/2\pi\)(여기서는 0.0159)입니다. 기억 하나만 두고도 긴 평균을 흉내 낼 수 있어 센서 값 다듬기에 가장 많이 쓰입니다.</p>
+
+    <div class="sim" id="sim-lt-ma">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>이동 평균의 길이와 영점</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="lt-cap">|H(f)| (dB): 이동 평균 (<b>청록</b>), 1차 재귀 (<i>주황</i>, 선택). 세로선은 시험 사인의 주파수. 끌어서 옮기기</div>
+          <canvas id="lt-cv-ma-f" class="lt-ew"></canvas>
+          <div class="lt-cap lt-row">입력: 2 Hz 신호 + 시험 사인 (회색), 이동 평균 출력 (<b>청록</b>)</div>
+          <canvas id="lt-cv-ma-t"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>길이 M <output id="lt-ma-m-out"></output></span><input type="range" id="lt-ma-m" min="1" max="40" step="1" value="5"></label>
+          <label class="ctrl"><span>시험 사인 <output id="lt-ma-f-out"></output></span><input type="range" id="lt-ma-f" min="4" max="150" step="1" value="60"></label>
+          <label class="check"><input type="checkbox" id="lt-ma-iir"> <span>같은 전력 이득의 1차 재귀 겹치기</span></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">첫 영점 f<sub>s</sub>/M</span><span class="v" id="lt-ma-o1">—</span></div>
+        <div class="stat"><span class="k">시험 사인의 이득: 이론 / 측정</span><span class="v" id="lt-ma-o2">—</span></div>
+        <div class="stat"><span class="k">−3 dB 대역폭</span><span class="v" id="lt-ma-o3">—</span></div>
+        <div class="stat"><span class="k">지연 (M − 1)/2</span><span class="v" id="lt-ma-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① M = 5에서 60 Hz 사인은 출력에서 완전히 사라집니다. M을 4나 6으로 바꾸면 다시 새어 나옵니다. ② M을 키우면 영점 사이가 촘촘해지고 대역폭이 0.44 f<sub>s</sub>/M쯤으로 좁아지며, 2 Hz 신호가 오른쪽으로 밀립니다(지연). ③ 시험 사인을 85 Hz 근처로 끌면 곁엽의 꼭대기라 M = 5여도 −12 dB로만 줄어듭니다. 모델: f<sub>s</sub> = 300 Hz. 1차 재귀는 Σh²이 이동 평균과 같도록 α = (M − 1)/(M + 1)로 맞췄습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="stability">
+    <h2>인과성과 BIBO 안정</h2>
+    <p>실시간으로 도는 시스템은 미래를 볼 수 없습니다. 출력이 현재와 과거의 입력에만 의존하면 <span class="term">인과적</span><span class="en">(causal)</span>이라 하고, LTI에서는 \(h(t)=0\) (\(t\lt0\))과 같은 말입니다. 녹음 파일을 나중에 처리할 때는 인과성이 필요 없습니다.</p>
+    <p>또 하나는 안정성입니다. 되먹임이 있으면 유한한 입력이 끝없이 커질 수 있습니다.</p>
+    <div class="callout deep"><strong>정리 7.9 (BIBO 안정)</strong> 유계인 입력마다 출력도 유계이면 <span class="term">BIBO 안정</span><span class="en">(bounded-input bounded-output)</span>이라 한다. LTI 시스템이 BIBO 안정일 필요충분조건은
+      <div class="formula">$$\int_{-\infty}^{\infty}\lvert h(t)\rvert\,dt\lt\infty\qquad\Big(\text{이산: }\sum_n\lvert h[n]\rvert\lt\infty\Big).$$</div>
+      <p style="margin:8px 0 0"><b>증명.</b> 충분: \(\lvert x\rvert\le M\)이면 \(\lvert y(t)\rvert\le\int\lvert h(u)\rvert\lvert x(t-u)\rvert du\le M\int\lvert h\rvert\). 필요: \(x(t)=\operatorname{sgn}h(-t)\)는 크기 1의 유계 입력인데 \(y(0)=\int h(u)x(-u)du=\int\lvert h(u)\rvert du\)이다. 이 값이 무한이면 출력은 유계가 아니다. ∎</p></div>
+    <p>차분 방정식으로 된 인과 필터라면 <b>극점</b>만 보면 됩니다. \(e^{j2\pi\nu}\)를 복소수 \(z\)로 바꾼 \(H(z)\)의 분모가 0이 되는 \(z=p\)가 극점이고, 임펄스 응답은 \(p^n\) 꼴의 합입니다. \(\lvert p\rvert\lt1\)이면 줄어들고 \(\lvert p\rvert\gt1\)이면 폭발하므로, <b>모든 극점이 단위원 안에 있으면 안정</b>합니다(연속 시간에서는 왼쪽 반평면. <a href="../../ode/chapters/transfer.html#poles">ODEBook 10장</a>). 주파수 응답은 단위원을 따라 도는 점 \(z=e^{j2\pi\nu}\)에서 본 값이라, 극점이 단위원에 가까우면 그 각도의 주파수에서 분모가 작아져 봉우리가 섭니다.</p>
+    <div class="callout warn"><strong>8장으로 가기 전에.</strong> 불안정하거나 경계에 있는 필터(적분기, \(\alpha=1\)인 누적 합)에 정상 랜덤 신호를 넣으면 출력의 분산이 시간에 따라 계속 커져 정상 과정이 되지 못합니다. 랜덤 워크가 바로 그런 예입니다. 앞으로 "정상 입력이면 정상 출력"이라고 말할 때는 늘 안정한 필터라는 조건이 붙어 있습니다.</div>
+
+    <div class="sim" id="sim-lt-pole">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>극점 끌기: 임펄스 응답과 봉우리</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="split">
+            <div><div class="lt-cap">z 평면: 극점 (<b>점</b>)을 끌기, 단위원 (<u>실선</u>)</div><canvas id="lt-cv-po-z"></canvas></div>
+            <div><div class="lt-cap">임펄스 응답 h[n]</div><canvas id="lt-cv-po-h"></canvas></div>
+          </div>
+          <div class="lt-cap lt-row">|H(ν)| (dB), 점선은 극점의 각도 ν₀</div>
+          <canvas id="lt-cv-po-f"></canvas>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>극점</span><div class="seg" id="lt-po-m"><button data-value="pair" class="on">켤레쌍</button><button data-value="one">실극 하나</button></div></div>
+          <label class="ctrl"><span>반지름 |p| <output id="lt-po-r-out"></output></span><input type="range" id="lt-po-r" min="0" max="1.05" step="0.005" value="0.9"></label>
+          <label class="ctrl" id="lt-po-w"><span>각도 ν₀ (주기/표본) <output id="lt-po-a-out"></output></span><input type="range" id="lt-po-a" min="0" max="0.5" step="0.005" value="0.12"></label>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">Σ|h[n]|</span><span class="v" id="lt-po-o1">—</span></div>
+        <div class="stat"><span class="k">1/e로 줄기까지</span><span class="v" id="lt-po-o2">—</span></div>
+        <div class="stat"><span class="k">봉우리 높이</span><span class="v" id="lt-po-o3">—</span></div>
+        <div class="stat"><span class="k">안정성</span><span class="v" id="lt-po-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 반지름을 0.9에서 0.98로 올리면 h[n]이 오래 울리고 봉우리가 높고 좁아집니다. ② 반지름이 1을 넘으면 h[n]이 커지기만 하고 Σ|h|가 무한대가 됩니다. 이때 아래 곡선은 더 이상 주파수 응답의 뜻을 갖지 않아 흐리게 그립니다. ③ '실극 하나'를 양수에 두면 저역 통과(1차 재귀), 각도를 0.5로 옮겨 음수에 두면 고역 통과가 되고 h[n]의 부호가 번갈아 바뀝니다. 모델: H = 1/Π(1 − p z<sup>−1</sup>), 영점은 원점에만 있습니다.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="energy">
+    <h2>에너지로 보면 |H|²이 주인공이다</h2>
+    <p>랜덤 신호에서는 파형을 말할 수 없고 전력만 말할 수 있습니다. 그러니 필터가 <b>파형</b>에 하는 일(\(H\)를 곱함)이 아니라 <b>에너지</b>에 하는 일을 따로 알아 두어야 합니다. 출발점은 시간에서 잰 에너지와 주파수에서 잰 에너지가 같다는 등식입니다.</p>
+    <div class="callout deep"><strong>정리 7.10 (파세발 등식과 출력 에너지)</strong> 에너지가 유한한 \(x\)에 대해
+      <div class="formula">$$\int_{-\infty}^{\infty}x^2(t)\,dt=\int_{-\infty}^{\infty}\lvert X(f)\rvert^2df,\qquad E_y=\int_{-\infty}^{\infty}\lvert H(f)\rvert^2\,\lvert X(f)\rvert^2df.$$</div>
+      \(\lvert X(f)\rvert^2\)을 <span class="term">에너지 스펙트럼 밀도</span>라 한다(단위 V²·s/Hz).
+      <p style="margin:8px 0 0"><b>증명.</b> \(\int x(t)x(t)dt\)의 한쪽 \(x\)를 역변환 \(\int X(f)e^{j2\pi ft}df\)로 쓰고 적분 순서를 바꾸면 \(\int X(f)\big[\int x(t)e^{j2\pi ft}dt\big]df=\int X(f)X^*(f)df\). 둘째 식은 \(Y=HX\)에 첫 식을 쓴 것이다. ∎</p></div>
+    <p>여기에는 위상이 없습니다. \(\angle H(f)\)를 아무리 바꿔도 출력 에너지는 그대로입니다. 그래서 전력만 따지는 8장에서는 \(H\)가 아니라 \(\lvert H\rvert^2\)이 나옵니다. 시간 쪽에도 같은 이야기가 있습니다. 신호를 자기 자신과 밀어 가며 곱해 적분한 것을 <b>결정적 자기상관</b>이라 하면</p>
+    <div class="formula">$$r_h(\tau)=\int h(t+\tau)h(t)\,dt=h(\tau)*h(-\tau)\ \longleftrightarrow\ \lvert H(f)\rvert^2,\qquad r_y=r_h*r_x.$$
+      <div class="where">입력의 상관이 필터의 \(r_h\)만큼 번진 것이 출력의 상관이다. 8장에서 \(r_x\) 자리에 랜덤 과정의 자기상관 \(R_X\)가 들어간다. 에너지를 전력으로 바꿔 같은 계산을 한다.</div></div>
+    <div class="callout"><strong>예제 7.8 (RC의 r_h)</strong> \(h(t)=\frac{1}{RC}e^{-t/RC}\)이면 \(\tau\ge0\)에서 \(r_h(\tau)=\int_0^\infty\frac{1}{(RC)^2}e^{-(2t+\tau)/RC}dt=\frac{1}{2RC}e^{-\tau/RC}\). 짝함수이므로 \(r_h(\tau)=\frac{1}{2RC}e^{-\lvert\tau\rvert/RC}\). \(\tau=0\)은 \(\int\lvert H\rvert^2df=\frac{1}{2RC}\)을 준다. 이 두 줄을 8장에서 다시 쓴다.</div>
+    <div class="callout"><strong>예제 7.9 (필터를 지난 에너지, 두 길로)</strong> \(x(t)=e^{-at}\) (\(t\ge0\)), \(a=100\) s⁻¹을 \(b=1/RC=300\) s⁻¹인 RC 필터에 넣는다.
+      <ol>
+        <li>입력 에너지 \(E_x=\frac{1}{2a}=0.005\) V²·s (처음 값 1 V).</li>
+        <li>시간에서: \(y(t)=\frac{b}{b-a}(e^{-at}-e^{-bt})\)를 제곱해 적분하면 \(E_y=\frac{b}{2a(a+b)}=0.00375\) V²·s.</li>
+        <li>주파수에서: \(\int\frac{1}{a^2+(2\pi f)^2}\cdot\frac{b^2}{b^2+(2\pi f)^2}df\)를 수치로 적분해도 0.00375. ✓ 비율은 \(\frac{b}{a+b}=75\%\)다.</li>
+      </ol></div>
+
+    <div class="sim" id="sim-lt-energy">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>에너지 스펙트럼: 펄스 길이와 필터 대역폭</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view">
+          <div class="lt-cap">|X(f)|² (<b>청록</b>), |H(f)|² (<u>점선</u>, 높이 1로 맞춤), |Y|² = |H|²|X|² (<i>칠한 곳</i>). 가로 Hz</div>
+          <canvas id="lt-cv-en-f"></canvas>
+          <div class="lt-cap lt-row">입력 펄스 (<b>청록</b>)와 출력 (<i>주황</i>). 가로 ms</div>
+          <canvas id="lt-cv-en-t"></canvas>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span><span>펄스 길이 T<sub>p</sub></span> <output id="lt-en-p-out"></output></span><input type="range" id="lt-en-p" min="0.5" max="10" step="0.25" value="4"></label>
+          <label class="ctrl"><span><span>필터 꺾임 f<sub>c</sub></span> <output id="lt-en-c-out"></output></span><input type="range" id="lt-en-c" min="20" max="1000" step="10" value="100"></label>
+          <div class="ctrl"><span>필터 종류</span><div class="seg" id="lt-en-k"><button data-value="rc" class="on">RC</button><button data-value="ideal">이상적</button></div></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">입력 에너지 ∫x²dt</span><span class="v" id="lt-en-o1">—</span></div>
+        <div class="stat"><span class="k">출력: 시간에서 ∫y²dt</span><span class="v" id="lt-en-o2">—</span></div>
+        <div class="stat"><span class="k">출력: 주파수에서 ∫|H|²|X|²df</span><span class="v" id="lt-en-o3">—</span></div>
+        <div class="stat"><span class="k">통과한 비율</span><span class="v" id="lt-en-o4">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 펄스를 4 ms에서 1 ms로 줄이면 |X|²이 넓게 퍼져 같은 필터를 통과하는 비율이 뚝 떨어집니다. ② '이상적' 필터에서 f<sub>c</sub>를 펄스의 첫 영점 1/T<sub>p</sub>(4 ms이면 250 Hz)에 맞추면 약 90%가 통과합니다. 출력에는 켜지기 전부터 물결이 있습니다(비인과). ③ 시간에서 잰 에너지와 주파수에서 잰 에너지는 늘 같습니다. 모델: 높이 1 V 네모 펄스, 간격 0.05 ms인 4096점 FFT. 에너지 단위는 V²·ms.</div>
+    </div>
+  </section>
+
+  <!-- =============================================================== uses -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <p>입력이 결정적이든 랜덤이든 필터는 같은 \(h\)와 \(H\)로 적힙니다. 달라지는 것은 무엇을 통과시키느냐뿐입니다.</p>
+    <div class="uses">
+      <a href="lti-response.html#autocorrelation"><small>8장 · 랜덤 신호의 LTI 통과</small>R_Y = h(τ) * h(−τ) * R_X<br><span>이 장 9절의 r_h가 그대로 나온다.</span></a>
+      <a href="filters.html#matched"><small>16장 · 정합·위너·칼만 필터</small>h(t) = s(T − t)<br><span>찾는 펄스를 뒤집은 것이 최적 필터다.</span></a>
+      <a href="poisson.html#shot-noise"><small>12장 · 포아송 과정</small>산탄 잡음<br><span>무작위 임펄스의 열을 h로 컨볼루션한 파형.</span></a>
+      <a href="../../ode/chapters/transfer.html"><small>ODEBOOK</small>전달 함수와 보드 선도<br><span>같은 시스템을 라플라스 변환과 극점으로 보기.</span></a>
+      <a href="../../foundations/chapters/fourier.html#convolution"><small>MATHBOOK</small>컨볼루션 정리와 렌즈<br><span>이미지의 흐림도 컨볼루션이다.</span></a>
+      <a href="../../numerical/chapters/fft.html#convolution"><small>NUMERICALBOOK</small>FFT로 빠른 컨볼루션<br><span>긴 필터를 주파수에서 곱해 계산한다.</span></a>
+    </div>
+  </section>
+
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>선형은 섞기와, 시불변은 늦추기와 순서를 바꿔도 되는 성질이다. 둘 다면 임펄스 응답 \(h(t)\) 하나가 시스템의 전부다.</li>
+      <li>\(y=x*h=\int x(u)h(t-u)du\). 뒤집고, 밀고, 곱하고, 더한다. 넓이는 곱해지고 길이는 더해진다.</li>
+      <li>\(e^{j2\pi ft}\)는 고유함수라 \(H(f)\)배로 나온다. 사인 입력은 크기 \(\lvert H\rvert\)배, 위상 \(\angle H\)만큼 바뀐다.</li>
+      <li>컨볼루션 정리 \(Y=HX\). 뒤집기는 켤레이므로 \(h(\tau)*h(-\tau)\leftrightarrow\lvert H(f)\rvert^2\).</li>
+      <li>RC 저역 통과: \(\lvert H\rvert^2=\frac{1}{1+(f/f_c)^2}\), \(f_c=\frac{1}{2\pi RC}\). \(f_c\)에서 −3 dB(전력 절반), 그 위는 −20 dB/dec.</li>
+      <li>길이 \(M\) 이동 평균은 \(f_s/M\)의 배수를 없애고, 1차 재귀 \((1-\alpha)\alpha^n\)은 RC의 디지털 판이다.</li>
+      <li>BIBO 안정 ⇔ \(\int\lvert h\rvert\lt\infty\). 인과 디지털 필터는 극점이 모두 단위원 안이면 안정하다.</li>
+      <li>출력 에너지 \(=\int\lvert H\rvert^2\lvert X\rvert^2df\). 위상은 에너지에 영향을 주지 않는다. 다음 장은 에너지를 전력으로 바꾼 같은 이야기다.</li>
+    </ol>
+  </section>
+
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. \(y(t)=t\,x(t)\)는 어떤 시스템인가?</p><div class="opts">
+        <button class="opt">선형이고 시불변이다</button>
+        <button class="opt" data-correct>선형이지만 시불변이 아니다</button>
+        <button class="opt">시불변이지만 선형이 아니다</button>
+        <button class="opt">둘 다 아니다</button>
+      </div><div class="quiz-exp">\(t(ax_1+bx_2)=a\,tx_1+b\,tx_2\)로 선형이다. 그러나 늦춘 입력의 출력은 \(t\,x(t-d)\), 늦춘 출력은 \((t-d)x(t-d)\)로 다르다.</div></div>
+
+      <div class="quiz-q"><p>Q2. 길이 3초 펄스를 임펄스 응답 길이 2초인 LTI 시스템에 넣었다. 출력의 길이는 최대 얼마인가?</p><div class="opts">
+        <button class="opt">2초</button>
+        <button class="opt">3초</button>
+        <button class="opt" data-correct>5초</button>
+        <button class="opt">6초</button>
+      </div><div class="quiz-exp">컨볼루션은 길이를 더한다. 펄스의 마지막 순간이 만든 응답이 2초 더 남기 때문이다.</div></div>
+
+      <div class="quiz-q"><p>Q3. \(f_c=1\) kHz인 RC 저역 통과에 진폭 1 V, 3 kHz 사인파를 넣었다. 출력 진폭은?</p><div class="opts">
+        <button class="opt">0.1 V</button>
+        <button class="opt" data-correct>0.316 V</button>
+        <button class="opt">0.333 V</button>
+        <button class="opt">0.707 V</button>
+      </div><div class="quiz-exp">\(\lvert H\rvert=1/\sqrt{1+3^2}=1/\sqrt{10}=0.316\). 0.1은 전력 비 \(\lvert H\rvert^2\)이다.</div></div>
+
+      <div class="quiz-q"><p>Q4. 실수 \(h(t)\)에 대해 \(h(-t)\)의 푸리에 변환은?</p><div class="opts">
+        <button class="opt">\(-H(f)\)</button>
+        <button class="opt" data-correct>\(H^*(f)\)</button>
+        <button class="opt">\(1/H(f)\)</button>
+        <button class="opt">\(H(f)e^{-j2\pi f}\)</button>
+      </div><div class="quiz-exp">\(\int h(-t)e^{-j2\pi ft}dt=\int h(s)e^{j2\pi fs}ds=H(-f)=H^*(f)\). 그래서 \(h(\tau)*h(-\tau)\)의 변환이 \(\lvert H\rvert^2\)이 된다.</div></div>
+
+      <div class="quiz-q"><p>Q5. \(f_s=1000\) Hz에서 50 Hz와 그 배수를 모두 없애는 가장 짧은 이동 평균의 길이는?</p><div class="opts">
+        <button class="opt">10</button>
+        <button class="opt" data-correct>20</button>
+        <button class="opt">50</button>
+        <button class="opt">100</button>
+      </div><div class="quiz-exp">영점은 \(f_s/M\)의 배수. \(1000/M=50\)에서 \(M=20\). 100이어도 50 Hz는 사라지지만 더 길 필요가 없다.</div></div>
+
+      <div class="quiz-q"><p>Q6. \(y[n]=1.02\,y[n-1]+x[n]\)에 대해 옳은 것은?</p><div class="opts">
+        <button class="opt">입력이 유계이면 출력도 유계이다</button>
+        <button class="opt" data-correct>\(h[n]=1.02^n\)이라 절대합이 무한하고 BIBO 불안정하다</button>
+        <button class="opt">FIR 필터라서 항상 안정하다</button>
+        <button class="opt">시불변이 아니다</button>
+      </div><div class="quiz-exp">극점이 1.02로 단위원 밖이다. 작은 입력 하나도 끝없이 커진다. 계수가 상수이므로 시불변이기는 하다.</div></div>
+
+      <div class="quiz-q"><p>Q7. 두 필터의 \(\lvert H(f)\rvert\)가 같고 위상만 다르다. 같은 펄스를 넣었을 때 반드시 같은 것은?</p><div class="opts">
+        <button class="opt">출력 파형</button>
+        <button class="opt">출력의 최댓값</button>
+        <button class="opt" data-correct>출력의 에너지</button>
+        <button class="opt">출력이 최대가 되는 시각</button>
+      </div><div class="quiz-exp">\(E_y=\int\lvert H\rvert^2\lvert X\rvert^2df\)에는 위상이 없다. 파형, 최댓값, 지연은 위상에 따라 달라진다.</div></div>
+
+      <div class="quiz-q"><p>Q8. \(x(t)=1\) (\(0\le t\lt1\))과 \(h(t)=1\) (\(0\le t\lt1\))의 컨볼루션에서 \(y(1.25)\)는?</p><div class="opts">
+        <button class="opt">0.25</button>
+        <button class="opt">0.5</button>
+        <button class="opt" data-correct>0.75</button>
+        <button class="opt">1.25</button>
+      </div><div class="quiz-exp">\(h(t-u)\)는 \((0.25,1.25]\)를 덮고 \(x\)와 겹치는 구간은 \([0.25,1)\), 길이 0.75다. 결과는 \(t=1\)에서 꼭대기가 1인 삼각형이다.</div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================================================================ 이 장의 도우미 */
+const LT = {
+  num(v, d = 3) { if (!isFinite(v)) return "—"; const s = v.toFixed(d); return (Number(s) === 0 ? (0).toFixed(d) : s).replace("-", "−"); },
+  hz: (f) => (f >= 1e4 ? (f / 1e3).toFixed(1) + " kHz" : f >= 1e3 ? (f / 1e3).toFixed(2) + " kHz" : f >= 100 ? f.toFixed(0) + " Hz" : f.toFixed(1) + " Hz"),
+  box: (w, h, xl) => ({ x: 44, y: 8, w: w - 44 - 20, h: h - 8 - (xl ? 44 : 22) }),
+  chart(id, make, o = {}) {
+    const st = { map: null, o: null };
+    st.cv = MB.canvas("#" + id, (ctx, w, h) => { const op = make(w); st.o = op; st.map = MB.chart(ctx, LT.box(w, h, op.xLabel), op); if (op.after) op.after(ctx, st.map, w); }, { aspect: 0.34, minHeight: 150, maxHeight: 210, ...o });
+    st.redraw = () => st.cv.redraw(); return st;
+  },
+  dragX(st, fn) {
+    const c = st.cv.canvas; let on = false;
+    const val = (e) => { const r = c.getBoundingClientRect(), b = st.map.box, x = st.o.x; return x[0] + MB.clamp((e.clientX - r.left - b.x) / b.w, 0, 1) * (x[1] - x[0]); };
+    c.addEventListener("pointerdown", (e) => { on = true; c.setPointerCapture(e.pointerId); fn(val(e)); });
+    c.addEventListener("pointermove", (e) => { if (on) fn(val(e)); });
+    ["pointerup", "pointercancel"].forEach((t) => c.addEventListener(t, () => { on = false; }));
+  },
+  curve(fn, a, b, n = 500) { const o = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; o.push([x, fn(x)]); } return o; },
+  simp(fn, a, b, n = 2000) { const h = (b - a) / n; let s = fn(a) + fn(b); for (let i = 1; i < n; i++) s += fn(a + i * h) * (i % 2 ? 4 : 2); return (s * h) / 3; },
+  /** 곡선과 0 사이 칠하기 */
+  area(ctx, m, data, color, alpha) { ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = alpha; ctx.beginPath(); ctx.moveTo(m.X(data[0][0]), m.Y(0)); data.forEach(([x, y]) => ctx.lineTo(m.X(x), m.Y(y))); ctx.lineTo(m.X(data[data.length - 1][0]), m.Y(0)); ctx.fill(); ctx.restore(); },
+};
+
+/* ================================================================ 1. LTI 판정 */
+(function () {
+  const x1 = (t) => 0.75 * Math.exp(-((t + 1) ** 2) / 0.5), x2 = (t) => (t >= 0.5 && t < 1.7 ? 0.8 : 0);
+  const SYS = {
+    delay: { f: (x) => (t) => 2 * x(t - 1), L: 1, T: 1 },
+    win: { f: (x) => (t) => { let s = 0; for (let i = 0; i < 100; i++) s += x(t - (i + 0.5) / 100); return s / 100; }, L: 1, T: 1 },
+    sq: { f: (x) => (t) => x(t) ** 2, L: 0, T: 1 }, mod: { f: (x) => (t) => x(t) * Math.cos(2 * Math.PI * 0.4 * t), L: 1, T: 0 },
+    ofs: { f: (x) => (t) => x(t) + 1, L: 0, T: 1 }, clip: { f: (x) => (t) => MB.clamp(x(t), -0.8, 0.8), L: 0, T: 1 },
+    flip: { f: (x) => (t) => x(-t), L: 1, T: 0 }, comp: { f: (x) => (t) => x(2 * t), L: 1, T: 0 },
+  };
+  let k = "mod", mode = "lin", a = 1.5, b = 1, d = 1.2;
+  const both = () => {
+    const T = SYS[k].f; if (mode === "lin") { const y1 = T(x1), y2 = T(x2); return { in: [[x1, 0], [x2, 1]], A: T((t) => a * x1(t) + b * x2(t)), B: (t) => a * y1(t) + b * y2(t) }; }
+    const x = (t) => x1(t) + x2(t), y = T(x); return { in: [[x, 0], [(t) => x(t - d), 1]], A: T((t) => x(t - d)), B: (t) => y(t - d) };
+  };
+  const cx = LT.chart("lt-cv-ju-x", () => { const C = MB.palette(), q = both(); return { x: [-5, 5], y: [-0.15, 1.1], series: q.in.map(([f, i]) => ({ data: LT.curve(f, -5, 5), color: i ? C.accent2 : C.accent, width: 2.2 })) }; }, { aspect: 0.24, minHeight: 130, maxHeight: 145 });
+  const cy = LT.chart("lt-cv-ju-y", () => { const C = MB.palette(), q = both(), A = LT.curve(q.A, -5, 5), B = LT.curve(q.B, -5, 5), v = A.concat(B).map((p) => p[1]), lo = Math.min(-0.3, ...v), hi = Math.max(1, ...v); return { x: [-5, 5], y: [lo - 0.1, hi + 0.15 * (hi - lo)], xLabel: "t (s)", series: [{ data: A, color: C.accent, width: 4.5 }, { data: B, color: C.accent2, width: 2, dash: [6, 4] }] }; }, { aspect: 0.38, minHeight: 170, maxHeight: 230 });
+  const upd = () => {
+    const lin = mode === "lin"; ["a", "b"].forEach((c) => { document.getElementById("lt-ju-" + c).closest("label").style.display = lin ? "" : "none"; }); document.getElementById("lt-ju-d").closest("label").style.display = lin ? "none" : "";
+    document.getElementById("lt-ju-c1").innerHTML = lin ? "입력 x₁(t) (<b>청록</b>), x₂(t) (<i>주황</i>)" : "입력 x(t) (<b>청록</b>), 늦춘 입력 x(t − d) (<i>주황</i>)";
+    document.getElementById("lt-ju-c2").innerHTML = lin ? "섞어서 통과 T{ax₁ + bx₂} (<b>굵은 선</b>), 통과 뒤 섞기 aT{x₁} + bT{x₂} (<i>점선</i>)" : "늦춰서 통과 T{x(t − d)} (<b>굵은 선</b>), 통과 뒤 늦추기 y(t − d) (<i>점선</i>)";
+    cx.redraw(); cy.redraw(); const q = both(); let e = 0; LT.curve((t) => Math.abs(q.A(t) - q.B(t)), -5, 5, 1000).forEach((p) => { e = Math.max(e, p[1]); });
+    const same = e < 0.01, S = SYS[k], truth = lin ? S.L : S.T, name = lin ? "선형" : "시불변";
+    const v = (p) => (p ? '<b style="color:var(--ok)">예</b>' : '<b style="color:var(--bad)">아니오</b>');
+    document.getElementById("lt-ju-msg").innerHTML = `두 길의 최대 차이 <b>${LT.num(e, 3)}</b> → ${same ? (truth ? "이 입력에서 같습니다." : `<b>이 입력에서는 우연히 같습니다.</b> 값을 바꿔 보세요. 모든 입력에서 같아야 ${name}입니다.`) : `다릅니다. 반례 하나면 충분하므로 ${name}이 아닙니다.`} · 정답: 선형 ${v(S.L)}, 시불변 ${v(S.T)}${S.L && S.T ? " → <b>LTI</b>" : ""}`;
+  };
+  document.getElementById("lt-ju-k").addEventListener("change", (e) => { k = e.target.value; upd(); });
+  MB.seg("lt-ju-m", (v) => { mode = v; upd(); });
+  MB.range("lt-ju-a", (v) => LT.num(v, 1), (v) => { a = v; upd(); }); MB.range("lt-ju-b", (v) => LT.num(v, 1), (v) => { b = v; upd(); }); MB.range("lt-ju-d", (v) => LT.num(v, 1) + " s", (v) => { d = v; upd(); });
+  upd();
+})();
+
+/* ================================================================ 2. 겹쳐 쌓기 */
+(function () {
+  const T0 = 4, TM = 7, x = (t) => (t < 0 || t > T0 ? 0 : Math.sin((Math.PI * t) / T0) ** 2 * (1 + 0.6 * Math.sin(2 * Math.PI * 0.5 * t)));
+  let D = 0.5, frac = 1, rc = 0.8, exact = [], playing = false, kn = 0;
+  const h = (t) => (t < 0 ? 0 : Math.exp(-t / rc) / rc);
+  const solve = () => { const dt = 0.01; exact = MB.rk4((t, y) => [(x(t) - y[0]) / rc], [0], 0, dt, TM / dt).map(([t, y]) => [t, y[0]]); };
+  const K = () => Math.round(T0 / D), used = () => Math.round(frac * K());
+  const sum = (t, n) => { let s = 0; for (let i = 0; i < n; i++) { const c = (i + 0.5) * D; if (c > t) break; s += x(c) * D * h(t - c); } return s; };
+  solve();
+  const cx = LT.chart("lt-cv-sk-x", () => { const C = MB.palette(), n = used(); return { x: [0, TM], y: [0, 1.75], series: [{ data: LT.curve(x, 0, TM), color: C.text, width: 2 }], after(ctx, m) { for (let i = 0; i < K(); i++) { const v = x((i + 0.5) * D), a = m.X(i * D), b = m.X((i + 1) * D); ctx.globalAlpha = i < n ? (i === n - 1 && n < K() ? 0.75 : 0.35) : 0.07; ctx.fillStyle = i === n - 1 && n < K() ? C.accent2 : C.accent; ctx.fillRect(a + 0.4, m.Y(v), Math.max(0.6, b - a - 0.8), m.Y(0) - m.Y(v)); } ctx.globalAlpha = 1; } }; }, { aspect: 0.26, minHeight: 130, maxHeight: 155 });
+  const cy = LT.chart("lt-cv-sk-y", () => { const C = MB.palette(), n = used(), ser = [], st = Math.max(1, Math.ceil(n / 40)); for (let i = 0; i < n; i += st) { const c = (i + 0.5) * D, A = x(c) * D; ser.push({ data: [[c, 0], ...LT.curve((t) => A * h(t - c), c, TM, 90)], color: C.accent2, width: 1 }); } ser.push({ data: exact, color: C.text, width: 1.6, dash: [5, 4] }, { data: LT.curve((t) => sum(t, n), 0, TM, 900), color: C.accent, width: 2.8 }); return { x: [0, TM], y: [0, 1.75], xLabel: "t (s)", series: ser }; }, { aspect: 0.4, minHeight: 180, maxHeight: 245 });
+  const upd = () => { cx.redraw(); cy.redraw(); let e = 0; exact.forEach(([t, y]) => { e = Math.max(e, Math.abs(y - sum(t, K()))); }); MB.stat("lt-sk-c", `${used()} / ${K()}`); MB.stat("lt-sk-e", LT.num(e, 3) + (used() < K() ? " <small>(모두 넣었을 때)</small>" : "")); MB.stat("lt-sk-r", LT.num(D / rc, 3)); };
+  MB.steps("lt-sk-d", [0.05, 0.1, 0.2, 0.5, 1], (v) => v + " s", 0.5, (v) => { D = v; upd(); });
+  const gn = MB.range("lt-sk-n", (v) => Math.round((v / 100) * K()) + "개", (v) => { frac = v / 100; upd(); });
+  MB.range("lt-sk-t", (v) => v.toFixed(1) + " s", (v) => { rc = v; solve(); upd(); });
+  const btn = document.getElementById("lt-sk-play"), setP = (v) => { playing = v; btn.textContent = v ? "■ 멈춤" : "▶ 하나씩 넣기"; };
+  btn.addEventListener("click", () => { if (playing) return setP(false); kn = 0; setP(true); loop.start(); });
+  const loop = MB.loop(document.getElementById("sim-lt-stack"), (dt) => { if (!playing) return; kn = Math.min(1, kn + dt / 4); gn.set(Math.round(kn * 100)); if (kn >= 1) setP(false); });
+  upd();
+})();
+
+/* ================================================================ 3. 컨볼루션 슬라이딩 */
+(function () {
+  const X = { rect: (u) => (u >= 0 && u < 2 ? 1 : 0), exp: (u) => (u >= 0 ? Math.exp(-u) : 0), two: (u) => (u >= 0 && u < 0.5 ? 1 : u >= 1.5 && u < 2 ? 0.6 : 0) }, XA = { rect: 2, exp: 1, two: 0.8 };
+  const H = { rect: (u) => (u >= 0 && u < 1 ? 1 : 0), exp: (u) => (u >= 0 ? Math.exp(-u) : 0), rev: (u) => (u <= 0 ? Math.exp(u) : 0) }, HA = { rect: 1, exp: 1, rev: 1, echo: 1.5 };
+  let xk = "rect", hk = "rect", t = 0.6, Y = [], playing = false; const dU = 0.01, A = -12, B = 16;
+  const y = (s) => { if (hk === "echo") return X[xk](s) + 0.5 * X[xk](s - 2.5); let q = 0; for (let u = Math.max(A, -0.5) + dU / 2; u < B; u += dU) { const v = X[xk](u); if (v) q += v * H[hk](s - u); } return q * dU; };
+  const build = () => { Y = []; for (let i = 0; i <= 550; i++) { const s = -4 + i * 0.02; Y.push([s, y(s)]); } };
+  build();
+  const cu = LT.chart("lt-cv-cv-u", () => {
+    const C = MB.palette(), ser = [{ data: LT.curve(X[xk], -4, 7, 1100), color: C.accent, width: 2.4 }]; if (hk !== "echo") ser.push({ data: LT.curve((u) => H[hk](t - u), -4, 7, 1100), color: C.accent2, width: 2.2 });
+    return { x: [-4, 7], y: [-0.08, 1.3], xLabel: "u (s)", series: ser, vlines: [{ x: t, color: C.dim }],
+      after(ctx, m) {
+        ctx.save(); ctx.beginPath(); ctx.rect(m.box.x, 0, m.box.w, 999); ctx.clip();
+        if (hk === "echo") [[t, 1], [t - 2.5, 0.5]].forEach(([u, g]) => { const px = m.X(u), y0 = m.Y(0), y1 = m.Y(g), on = X[xk](u) > 0; ctx.strokeStyle = ctx.fillStyle = on ? C.accent : C.accent2; ctx.lineWidth = on ? 4 : 2.6; ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y1 + 8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(px, y1); ctx.lineTo(px - 6, y1 + 11); ctx.lineTo(px + 6, y1 + 11); ctx.fill(); });
+        else LT.area(ctx, m, LT.curve((u) => X[xk](u) * H[hk](t - u), -4, 7, 1100), C.accent2, 0.4);
+        ctx.fillStyle = C.text; ctx.font = "700 12px " + MB.color("font"); const rt = m.X(t) > m.box.x + m.box.w - 44; ctx.textAlign = rt ? "right" : "left"; ctx.textBaseline = "top"; ctx.fillText("u = t", m.X(t) + (rt ? -5 : 5), m.box.y + 2); ctx.restore();
+      } };
+  }, { aspect: 0.32, maxHeight: 200 });
+  const cy = LT.chart("lt-cv-cv-y", () => { const C = MB.palette(), top = Math.max(1, ...Y.map((p) => p[1])); return { x: [-4, 7], y: [-0.08, top * 1.15], xLabel: "t (s)", series: [{ data: Y, color: C.faint, width: 1.6 }, { data: Y.filter((p) => p[0] <= t), color: C.accent, width: 2.8 }], points: [{ x: t, y: y(t), r: 6, color: C.accent2 }], vlines: [{ x: t, color: C.dim }] }; }, { aspect: 0.32, maxHeight: 200 });
+  const upd = () => { cu.redraw(); cy.redraw(); let s = 0; if (hk === "echo") s = 1.5 * XA[xk]; else for (let q = A; q < B; q += 0.05) s += y(q) * 0.05; MB.stat("lt-cv-o1", LT.num(y(t), 3)); MB.stat("lt-cv-o2", LT.num(s, 2)); MB.stat("lt-cv-o3", LT.num(XA[xk] * HA[hk], 2)); };
+  const g = MB.range("lt-cv-t", (v) => LT.num(v, 2) + " s", (v) => { t = v; upd(); });
+  document.getElementById("lt-cv-x").addEventListener("change", (e) => { xk = e.target.value; build(); upd(); }); document.getElementById("lt-cv-h").addEventListener("change", (e) => { hk = e.target.value; build(); upd(); });
+  const btn = document.getElementById("lt-cv-play"), setP = (v) => { playing = v; btn.textContent = v ? "■ 멈춤" : "▶ 밀기"; };
+  btn.addEventListener("click", () => { if (playing) return setP(false); if (t > 6.8) t = -4; else if (t < -3.9 || t > 4) t = -4; setP(true); loop.start(); });
+  const loop = MB.loop(document.getElementById("sim-lt-conv"), (dt) => { if (!playing) return; t = Math.min(7, t + dt * 1.6); g.set(t); if (t >= 7) setP(false); });
+  [cu, cy].forEach((c) => LT.dragX(c, (v) => { setP(false); g.set(Math.round(v / 0.02) * 0.02); }));
+  upd();
+})();
+
+/* ================================================================ 4. 사인파로 H 재기 */
+(function () {
+  const W0 = 2 * Math.PI * 2, Q = 5;
+  const TH = { rc: (f) => { const d = 1 + f * f; return [1 / d, -f / d]; }, avg: (f) => { const s = RP.sinc(f); return [s * Math.cos(Math.PI * f), -s * Math.sin(Math.PI * f)]; }, res: (f) => { const a = 1 - (f / 2) ** 2, b = f / 2 / Q, d = a * a + b * b; return [a / d, -b / d]; }, dly: (f) => [Math.cos(2 * Math.PI * f * 0.3), -Math.sin(2 * Math.PI * f * 0.3)] };
+  let k = "rc", f = 1, R = null, pts = [], playing = false, pos = -1;
+  const sim = () => {
+    const per = 1 / f, K = Math.max(100, Math.ceil(per / 0.005)), dt = per / K, n = Math.ceil((6 + 2 * per) / dt), x = (t) => (t < 0 ? 0 : Math.sin(2 * Math.PI * f * t)); let y = new Float64Array(n + 1);
+    if (k === "rc") { const s = MB.rk4((t, v) => [2 * Math.PI * (x(t) - v[0])], [0], 0, dt, n); s.forEach((p, i) => (y[i] = p[1][0])); }
+    else if (k === "res") { const s = MB.rk4((t, v) => [v[1], W0 * W0 * (x(t) - v[0]) - (W0 / Q) * v[1]], [0, 0], 0, dt, n); s.forEach((p, i) => (y[i] = p[1][0])); }
+    else if (k === "avg") { const I = new Float64Array(n + 1); for (let i = 1; i <= n; i++) I[i] = I[i - 1] + ((x(i * dt) + x((i - 1) * dt)) / 2) * dt; for (let i = 0; i <= n; i++) { const q = i - 1 / dt; let b = 0; if (q > 0) { const j = Math.floor(q); b = I[j] + (q - j) * (I[j + 1] - I[j]); } y[i] = I[i] - b; } }
+    else for (let i = 0; i <= n; i++) y[i] = x(i * dt - 0.3);
+    let c = 0, s = 0; const N = 2 * K; for (let i = n - N; i < n; i++) { const w = 2 * Math.PI * f * i * dt; c += (2 / N) * y[i] * Math.cos(w); s += (2 / N) * y[i] * Math.sin(w); }
+    R = { x, y, dt, n, re: s, im: c }; /* y = re·sin + im·cos = |H| sin(wt + ∠H) */
+    const p = [f, Math.hypot(s, c), (Math.atan2(c, s) * 180) / Math.PI], i = pts.findIndex((q) => Math.abs(q[0] / f - 1) < 1e-6); if (i >= 0) pts.splice(i, 1); pts.push(p); return p;
+  };
+  sim();
+  const db = (g) => Math.max(-60, 20 * Math.log10(g + 1e-9)), lx = { x: [0.1, 10], logX: true, xLabel: "f (Hz)", xTicks: [0.1, 0.3, 1, 3, 10] };
+  const ct = LT.chart("lt-cv-si-t", () => { const C = MB.palette(), T = Math.min(R.n * R.dt, Math.max(3, 4 / f)), m = Math.round(T / R.dt), Yd = RP.xy(R.y.slice(0, m), 0, R.dt, 3000), Xd = []; for (let i = 0; i < m; i++) Xd.push(R.x(i * R.dt)); const top = Math.max(1.2, ...Yd.map((p) => Math.abs(p[1]))) * 1.1; return { x: [0, T], y: [-top, top], xLabel: "t (s)", series: [{ data: RP.xy(Xd, 0, R.dt, 3000), color: C.accent, width: 1.5 }, { data: Yd, color: C.accent2, width: 2.4 }] }; }, { aspect: 0.34, maxHeight: 200 });
+  const cm = LT.chart("lt-cv-si-m", () => { const C = MB.palette(), d = []; for (let i = 0; i <= 400; i++) { const q = Math.pow(10, -1 + i / 200); d.push([q, db(Math.hypot(...TH[k](q)))]); } return { ...lx, y: [-45, 20], series: [{ data: d, color: C.text, width: 1.8 }], points: pts.map((p) => ({ x: p[0], y: Math.max(-44, db(p[1])), r: 3.6, color: C.accent2 })), vlines: [{ x: f, color: C.accent }] }; }, { height: 180 });
+  const cp = LT.chart("lt-cv-si-p", () => { const C = MB.palette(), d = []; let pr = null; for (let i = 0; i <= 800; i++) { const q = Math.pow(10, -1 + i / 400), h = TH[k](q), a = (Math.atan2(h[1], h[0]) * 180) / Math.PI; if (pr !== null && Math.abs(a - pr) > 90) d.push([q, NaN]); d.push([q, a]); pr = a; } return { ...lx, y: [-190, 190], yTicks: [-180, -90, 0, 90, 180], series: [{ data: d, color: C.text, width: 1.8 }], points: pts.filter((p) => p[1] > 1e-3).map((p) => ({ x: p[0], y: p[2], r: 3.6, color: C.accent2 })), vlines: [{ x: f, color: C.accent }] }; }, { height: 180 });
+  const upd = () => { const p = sim(), h = TH[k](f), g = Math.hypot(...h); ct.redraw(); cm.redraw(); cp.redraw(); MB.stat("lt-si-g", `${LT.num(p[1], 3)} / ${LT.num(g, 3)}`); MB.stat("lt-si-h", g < 1e-3 ? "— <small>(출력 0)</small>" : `${LT.num(p[2], 1)}° / ${LT.num((Math.atan2(h[1], h[0]) * 180) / Math.PI, 1)}°`); MB.stat("lt-si-d", g < 1e-3 ? "−∞" : LT.num(20 * Math.log10(p[1]), 2)); };
+  const gf = MB.range("lt-si-f", (v) => LT.num(Math.pow(10, v), 2) + " Hz", (v) => { f = Math.pow(10, v); if (Math.abs(f - 2) < 0.03) f = 2; upd(); });
+  document.getElementById("lt-si-k").addEventListener("change", (e) => { k = e.target.value; pts = []; upd(); });
+  document.getElementById("lt-si-clr").addEventListener("click", () => { pts = []; upd(); });
+  const btn = document.getElementById("lt-si-play"), setP = (v) => { playing = v; btn.textContent = v ? "■ 멈춤" : "▶ 훑어 재기"; }; let acc = 0;
+  btn.addEventListener("click", () => { if (playing) return setP(false); pts = []; pos = -1; acc = 1; setP(true); loop.start(); });
+  const loop = MB.loop(document.getElementById("sim-lt-sine"), (dt) => { if (!playing) return; acc += dt; if (acc < 0.09) return; acc = 0; gf.set(pos.toFixed(2)); pos += 0.06; if (pos > 1.001) setP(false); });
+  upd();
+})();
+
+/* ================================================================ 5. RC와 네모파 */
+(function () {
+  let R = 1e3, Cn = 100, f0 = Math.pow(10, 2.7); const NH = 400, fc = () => 1e9 / (2 * Math.PI * R * Cn), db = (v) => 20 * Math.log10(v);
+  const cf = LT.chart("lt-cv-rc-f", () => {
+    const C = MB.palette(), c = fc(), d = []; for (let i = 0; i <= 300; i++) { const f = Math.pow(10, 1 + (4 * i) / 300); d.push([f, -10 * Math.log10(1 + (f / c) ** 2)]); }
+    return { x: [10, 1e5], logX: true, y: [-80, 8], xLabel: "f (Hz)", xFmt: (v) => (v >= 1000 ? v / 1000 + "k" : v), series: [{ data: d, color: C.text, width: 2 }], vlines: c > 10 && c < 1e5 ? [{ x: c, color: C.dim }] : [],
+      after(ctx, m) { for (let n = 1; n < 400; n += 2) { const f = n * f0; if (f > 1e5) break; const a = db(4 / (Math.PI * n)), b = a - 10 * Math.log10(1 + (f / c) ** 2), x = m.X(f), bot = m.box.y + m.box.h; const s = (v, col, w) => { if (v < -80) return; ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, bot); ctx.lineTo(x, m.Y(v)); ctx.stroke(); ctx.beginPath(); ctx.arc(x, m.Y(v), n < 20 ? 3.4 : 1.8, 0, 7); ctx.fill(); }; ctx.globalAlpha = n < 20 ? 0.9 : 0.5; s(a, C.accent, 1.2); s(b, C.accent2, n < 20 ? 2.2 : 1); } ctx.globalAlpha = 1; ctx.fillStyle = C.dim; ctx.font = "12px " + MB.color("font"); ctx.textAlign = c > 2e4 ? "right" : "left"; ctx.textBaseline = "top"; if (c > 10 && c < 1e5) ctx.fillText("꺾임", m.X(c) + (c > 2e4 ? -5 : 5), m.box.y + 2); } };
+  }, { aspect: 0.4, maxHeight: 235 });
+  const ct = LT.chart("lt-cv-rc-t", () => { const C = MB.palette(), c = fc(), y = LT.curve((p) => { let s = 0; for (let n = 1; n < NH * 2; n += 2) { const u = (n * f0) / c, g = 4 / (Math.PI * n) / (1 + u * u), w = 2 * Math.PI * n * p; s += g * (Math.sin(w) - u * Math.cos(w)); } return s; }, 0, 2, 400); return { x: [0, 2], y: [-1.35, 1.35], xLabel: "시간 (주기)", series: [{ data: [[0, 1], [0.5, 1], [0.5, -1], [1, -1], [1, 1], [1.5, 1], [1.5, -1], [2, -1]], color: C.accent, width: 1.8 }, { data: y, color: C.accent2, width: 2.8 }] }; }, { aspect: 0.3, maxHeight: 180 });
+  const upd = () => { cf.redraw(); ct.redraw(); const c = fc(), u = f0 / c; let p = 0; for (let n = 1; n < 4000; n += 2) p += 8 / (Math.PI * n) ** 2 / (1 + (n * u) ** 2); MB.stat("lt-rc-o1", LT.hz(c)); MB.stat("lt-rc-o2", `${LT.num(1 / Math.sqrt(1 + u * u), 3)} <small>(${LT.num(-10 * Math.log10(1 + u * u), 1)} dB)</small>`); MB.stat("lt-rc-o3", LT.num((-Math.atan(u) * 180) / Math.PI, 1) + "°"); MB.stat("lt-rc-o4", LT.num(100 * p, 1) + "%"); };
+  const ohm = (r) => (r >= 1e3 ? (r / 1e3).toFixed(r >= 1e4 ? 1 : 2) + " kΩ" : r.toFixed(0) + " Ω");
+  MB.range("lt-rc-r", (v) => ohm(Math.pow(10, v)), (v) => { R = Math.pow(10, v); upd(); }); MB.range("lt-rc-c", (v) => { const c = Math.pow(10, v); return c >= 1000 ? "1 µF" : c.toFixed(c < 10 ? 1 : 0) + " nF"; }, (v) => { Cn = Math.pow(10, v); upd(); }); MB.range("lt-rc-f0", (v) => LT.hz(Math.pow(10, v)), (v) => { f0 = Math.pow(10, v); upd(); });
+  upd();
+})();
+
+/* ================================================================ 6. 이동 평균 */
+(function () {
+  const fs = 300; let M = 5, f = 60, iir = false; const ma = (v) => (Math.abs(v) < 1e-9 ? 1 : Math.abs(Math.sin(Math.PI * M * v) / (M * Math.sin(Math.PI * v)))), al = () => (M - 1) / (M + 1), db = (g) => Math.max(-70, 20 * Math.log10(g + 1e-12));
+  const xs = (n) => Math.sin((2 * Math.PI * 2 * n) / fs), xt = (n) => 0.6 * Math.sin((2 * Math.PI * f * n) / fs), avg = (g, n) => { let s = 0; for (let k = 0; k < M; k++) s += g(n - k); return s / M; };
+  const cf = LT.chart("lt-cv-ma-f", () => { const C = MB.palette(), ser = [{ data: LT.curve((q) => db(ma(q / fs)), 0, 150, 1500), color: C.accent, width: 2.4 }]; if (iir) ser.push({ data: LT.curve((q) => 10 * Math.log10(RP.gain2([1 - al()], [1, -al()], q / fs)), 0, 150, 300), color: C.accent2, width: 2, dash: [6, 4] }); return { x: [0, 150], y: [-50, 4], xLabel: "f (Hz)", series: ser, vlines: [{ x: f, color: C.text }], points: [{ x: f, y: Math.max(-49, db(ma(f / fs))), r: 6, color: C.accent2 }] }; }, { aspect: 0.38, maxHeight: 225 });
+  const ct = LT.chart("lt-cv-ma-t", () => { const C = MB.palette(), a = [], b = []; for (let n = 0; n <= 240; n++) { a.push([n / fs, xs(n) + xt(n)]); b.push([n / fs, avg((k) => xs(k) + xt(k), n)]); } return { x: [0, 0.8], y: [-1.9, 1.9], xLabel: "t (s)", series: [{ data: a, color: C.faint, width: 1 }, { data: b, color: C.accent, width: 2.6 }] }; }, { aspect: 0.32, maxHeight: 190 });
+  const upd = () => { cf.redraw(); ct.redraw(); let c = 0, s = 0; for (let n = 0; n < fs; n++) { const y = avg(xt, n) / 0.6, w = (2 * Math.PI * f * n) / fs; c += (2 / fs) * y * Math.cos(w); s += (2 / fs) * y * Math.sin(w); } if (f === 150) { c /= 2; s /= 2; } let b = 0; if (M > 1) while (ma(b) > Math.SQRT1_2) b += 1e-5; MB.stat("lt-ma-o1", M > 1 ? LT.num(fs / M, 1) + " <small>Hz</small>" : "없음"); MB.stat("lt-ma-o2", `${LT.num(ma(f / fs), 3)} / ${f === 150 ? "—" : LT.num(Math.hypot(c, s), 3)}`); MB.stat("lt-ma-o3", M > 1 ? LT.num(b * fs, 1) + " <small>Hz</small>" : "전 대역"); MB.stat("lt-ma-o4", `${(M - 1) / 2} <small>표본 (${LT.num((500 * (M - 1)) / fs, 1)} ms)</small>`); };
+  MB.range("lt-ma-m", (v) => String(v), (v) => { M = v; upd(); }); const g = MB.range("lt-ma-f", (v) => v + " Hz", (v) => { f = v; upd(); }); MB.check("lt-ma-iir", (v) => { iir = v; upd(); });
+  LT.dragX(cf, (v) => g.set(MB.clamp(Math.round(v), 4, 150)));
+  upd();
+})();
+
+/* ================================================================ 7. 극점 끌기 */
+(function () {
+  let mode = "pair", r = 0.9, a = 0.12; const pt = { x: 0, y: 0, r: 9, constrain(p) { const q = Math.hypot(p.x, p.y); if (q > 1.05) { p.x *= 1.05 / q; p.y *= 1.05 / q; } if (mode === "one") p.y = 0; else p.y = Math.abs(p.y); } };
+  const ang = () => (mode === "one" ? (a < 0.25 ? 0 : 0.5) : a), place = () => { pt.x = r * Math.cos(2 * Math.PI * ang()); pt.y = r * Math.sin(2 * Math.PI * ang()); if (Math.abs(pt.y) < 1e-12) pt.y = 0; };
+  place();
+  const h = (n) => { const th = 2 * Math.PI * ang(); if (mode === "one") return Math.pow(pt.x, n) || (n === 0 ? 1 : 0); const s = Math.sin(th); return Math.pow(r, n) * (Math.abs(s) < 1e-6 ? (n + 1) * (th > 1 && n % 2 ? -1 : 1) : Math.sin((n + 1) * th) / s); };
+  const den = () => (mode === "one" ? [1, -pt.x] : [1, -2 * pt.x, r * r]);
+  const pl = MB.plane("#lt-cv-po-z", { x: [-1.85, 1.85], y: null, height: 225, grid: false, axisLabels: false, points: [pt], draw(P) { P.circle(0, 0, 1, { color: P.P.text, width: 1.6 }); P.text("1", 1, 0, { dx: 5, dy: -9, size: 11, color: P.P.dim }); if (mode === "pair" && pt.y > 0.001) { P.dot(pt.x, -pt.y, { r: 6, color: P.P.faint }); P.line(0, 0, pt.x, pt.y, { color: P.P.faint, width: 1, dash: [3, 4] }); } }, onDrag(p) { r = Math.hypot(p.x, p.y); if (mode === "one") a = p.x < 0 ? 0.5 : 0; else a = Math.atan2(p.y, p.x) / (2 * Math.PI); gr.set(r, false); ga.set(a, false); draw(); } });
+  const ch = LT.chart("lt-cv-po-h", () => { const C = MB.palette(), d = []; for (let n = 0; n <= 50; n++) d.push(h(n)); const top = MB.clamp(Math.max(...d.map(Math.abs)), 1, 60) * 1.12; return { x: [-1, 51], y: [d.some((v) => v < -1e-6) ? -top : -0.06 * top, top], xLabel: "n", hlines: [{ y: 0, color: C.axis, dash: [] }], after(ctx, m) { ctx.strokeStyle = ctx.fillStyle = C.accent; ctx.lineWidth = 1.6; d.forEach((v, n) => { const x = m.X(n), y = m.Y(MB.clamp(v, -top, top)); ctx.beginPath(); ctx.moveTo(x, m.Y(0)); ctx.lineTo(x, y); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill(); }); } }; }, { height: 225 });
+  const cf = LT.chart("lt-cv-po-f", () => { const C = MB.palette(), D = den(), d = LT.curve((v) => 10 * Math.log10(RP.gain2([1], D, v)), 0, 0.5, 800), top = Math.max(...d.map((p) => p[1])), st = r < 1; return { x: [0, 0.5], y: [Math.min(-14, Math.min(...d.map((p) => p[1])) - 2), Math.min(60, Math.max(8, top)) + 4], xLabel: "ν (주기/표본)", series: [{ data: d, color: st ? C.accent : C.faint, width: st ? 2.6 : 1.4 }], vlines: [{ x: ang(), color: C.accent2 }] }; }, { aspect: 0.3, maxHeight: 185 });
+  const draw = () => { ch.redraw(); cf.redraw(); const st = r < 0.99999; let s = 0; if (st) for (let n = 0; n < 20000; n++) { s += Math.abs(h(n)); if (n > 200 && Math.pow(r, n) < 1e-9) break; } let pk = -99; for (let v = 0; v <= 0.5; v += 0.0005) pk = Math.max(pk, RP.gain2([1], den(), v)); MB.stat("lt-po-o1", st ? LT.num(s, s < 100 ? 2 : 0) : "∞"); MB.stat("lt-po-o2", st ? (r < 0.01 ? "0" : LT.num(-1 / Math.log(r), 1)) + " <small>표본</small>" : "줄지 않음"); MB.stat("lt-po-o3", st ? LT.num(10 * Math.log10(pk), 1) + " <small>dB</small>" : "—"); MB.stat("lt-po-o4", r < 0.99999 ? '<span style="color:var(--ok)">안정</span>' : r < 1.00001 ? '<span style="color:var(--warn)">경계</span>' : '<span style="color:var(--bad)">불안정</span>'); };
+  const all = () => { place(); pl.redraw(); draw(); };
+  const gr = MB.range("lt-po-r", (v) => v.toFixed(3), (v) => { r = v; all(); }), ga = MB.range("lt-po-a", (v) => v.toFixed(3), (v) => { a = v; all(); });
+  MB.seg("lt-po-m", (v) => { mode = v; all(); });
+  all();
+})();
+
+/* ================================================================ 8. 에너지 */
+(function () {
+  const N = 4096, dt = 0.05, T0 = 80; let Tp = 4, fc = 100, kind = "rc", y = null, Ey = 0, Ef = 0;
+  const x = (t) => (t >= T0 && t < T0 + Tp ? 1 : 0), X2 = (f) => (Tp * RP.sinc((f * Tp) / 1000)) ** 2, H2 = (f) => (kind === "rc" ? 1 / (1 + (f / fc) ** 2) : f <= fc ? 1 : 0);
+  const build = () => {
+    y = new Float64Array(N);
+    if (kind === "rc") { const tau = 1000 / (2 * Math.PI * fc), al = Math.exp(-dt / tau); for (let i = 1; i < N; i++) y[i] = al * y[i - 1] + (1 - al) * x((i - 0.5) * dt); }
+    else { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = x((i + 0.5) * dt); RP.fft(re, im); for (let i = 0; i < N; i++) { const f = (Math.min(i, N - i) * 1000) / (N * dt); if (f > fc) re[i] = im[i] = 0; } RP.fft(re, im, true); y.set(re); }
+    Ey = 0; for (let i = 0; i < N; i++) Ey += y[i] * y[i] * dt;
+    const top = kind === "ideal" ? fc : 10000; Ef = 2 * LT.simp((f) => H2(f) * X2(f), 0, top, 8000) / 1000;
+  };
+  build();
+  const cf = LT.chart("lt-cv-en-f", () => { const C = MB.palette(), F = Math.max(400, Math.min(1500, 3000 / Tp)), pk = Tp * Tp; return { x: [0, F], y: [0, 1.12], xLabel: "f (Hz)", yTicks: [0, 0.5, 1], series: [{ data: LT.curve((f) => X2(f) / pk, 0, F, 700), color: C.accent, width: 2.2 }, { data: LT.curve(H2, 0, F, 700), color: C.text, width: 1.6, dash: [5, 4] }], after(ctx, m) { LT.area(ctx, m, LT.curve((f) => (H2(f) * X2(f)) / pk, 0, F, 700), C.accent2, 0.45); } }; }, { aspect: 0.36, maxHeight: 215 });
+  const ct = LT.chart("lt-cv-en-t", () => { const C = MB.palette(), a = [], b = []; for (let i = Math.round((T0 - 6) / dt); i <= Math.round((T0 + 20) / dt); i++) { a.push([i * dt - T0, x(i * dt)]); b.push([i * dt - T0, y[i]]); } return { x: [-6, 20], y: [-0.3, 1.35], xLabel: "t (ms)", series: [{ data: a, color: C.accent, width: 1.8 }, { data: b, color: C.accent2, width: 2.6 }] }; }, { aspect: 0.32, maxHeight: 190 });
+  const upd = () => { build(); cf.redraw(); ct.redraw(); MB.stat("lt-en-o1", LT.num(Tp, 2)); MB.stat("lt-en-o2", LT.num(Ey, 3)); MB.stat("lt-en-o3", LT.num(Ef, 3)); MB.stat("lt-en-o4", LT.num((100 * Ef) / Tp, 1) + "%"); };
+  MB.range("lt-en-p", (v) => v.toFixed(2) + " ms", (v) => { Tp = v; upd(); }); MB.range("lt-en-c", (v) => v + " Hz", (v) => { fc = v; upd(); }); MB.seg("lt-en-k", (v) => { kind = v; upd(); });
+  upd();
+})();
+</script>
+</body>
+</html>

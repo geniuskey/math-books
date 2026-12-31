@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<title>자기상관과 교차상관: 상관 시간·표본 자기상관 신뢰 띠·지연 추정·묻힌 주기 찾기 · RandomBook</title>
+<meta name="description" content="밀어서 곱하고 평균하기. 자기상관 함수의 성질과 불가능한 모양, 상관 시간, 랜덤 이진파와 AR(1) 모형, 표본 자기상관의 추정 오차와 ±1.96/√N 띠, 교차상관으로 레이더와 GPS의 지연을 재고 잡음에 묻힌 주기를 찾는 법을 시뮬레이터로 배웁니다.">
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/common.js"></script>
+<script src="../js/random.js"></script>
+<style>
+  .ac-two { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .ac-two > div { position: relative; min-width: 0; }
+  .ac-two > div + div { border-top: 1px solid var(--border); }
+  .ac-cap { position: absolute; left: 8px; top: 6px; font: 600 11.5px var(--mono); color: var(--text-dim); pointer-events: none; background: color-mix(in srgb, var(--canvas-bg) 82%, transparent); padding: 1px 5px; border-radius: 4px; max-width: calc(100% - 16px); }
+  .ac-msg { padding: 9px 18px; font-size: 14px; border-top: 1px solid var(--border); background: var(--bg-elev); color: var(--text-dim); line-height: 1.65; overflow-wrap: anywhere; min-height: 3.3em; }
+  .ac-msg b { color: var(--text); }
+  .ac-msg .ok { color: var(--ok); font-weight: 700; }
+  .ac-msg .bad { color: var(--bad); font-weight: 700; }
+  #ac-va-no button, #ac-gp-k button { padding: 5px 8px; }
+</style>
+<!-- Cloudflare Web Analytics -->
+<!-- End Cloudflare Web Analytics -->
+<link rel="stylesheet" href="../../shared/css/book-shell.css">
+<script defer src="../../shared/js/book-shell.js" data-book="random"></script>
+</head>
+<body data-chapter="autocorrelation">
+<main class="chapter">
+  <header class="chapter-hero">
+    <div class="eyebrow">Chapter 05</div>
+    <h1 data-no-glossary>자기상관과 교차상관</h1>
+    <p class="definition"><dfn>자기상관 함수</dfn><span class="en">(autocorrelation function)</span>란 신호를 시간 축에서 밀어 원래 신호와 곱하고 평균한 값을 민 거리의 함수로 나타낸 것이고, <dfn>교차상관 함수</dfn><span class="en">(cross-correlation function)</span>란 같은 일을 서로 다른 두 신호로 한 것입니다. 앞의 것은 신호가 자신의 과거를 얼마나 오래 기억하는지를, 뒤의 것은 두 신호가 얼마만큼 어긋나 있을 때 가장 닮는지를 알려 줍니다.</p>
+    <p class="lead"><a href="stationarity.html">4장</a>에서 광의 정상 과정의 2차 통계는 시각 차 \(\tau\)만의 함수 \(R(\tau)\) 하나로 줄었고, 에르고딕이면 기록 하나로 잴 수 있게 되었습니다. 이 장은 그 함수를 읽고, 추정하고, 써먹는 법입니다. 읽는 법은 네 가지입니다. 0에서의 높이는 전력, 내려오는 빠르기는 기억의 길이, 되풀이되는 물결은 숨은 주기, 끝에 남는 바닥은 평균입니다. 써먹는 법은 거의 하나로 모입니다. 아는 모양을 밀어 가며 곱하고 더하면, 신호는 같은 부호로 쌓이고 잡음은 서로 지웁니다.</p>
+    <ul class="objectives">
+      <li>자기상관을 "밀어서 곱하고 평균하기"로 설명하고 짧은 수열에서 손으로 계산한다.</li>
+      <li>짝함수, 원점 최대, 양의 준정부호를 증명하고 어떤 함수가 자기상관이 될 수 없는지 보인다.</li>
+      <li>\(R(\tau)\)의 모양에서 전력, 평균, 주기 성분, 상관 시간, 파형의 거칠기를 읽는다.</li>
+      <li>랜덤 이진파, AR(1), 이동 평균의 자기상관을 유도한다.</li>
+      <li>표본 자기상관의 편향과 분산을 구하고, ±1.96/√N 띠를 언제 써도 되는지 판단한다.</li>
+      <li>교차상관으로 지연과 거리를 추정하고, 봉우리가 잡음을 넘기 위한 길이를 계산한다.</li>
+    </ul>
+    <div class="origin">
+      <div class="o-head"><small>이 수식이 없었다면</small><b>GPS 수신기</b></div>
+      <div class="o-body"><p>휴대전화 안테나에 닿는 GPS 신호는 약 −130 dBm입니다. 같은 2 MHz 대역에 들어 있는 열잡음은 약 −111 dBm이므로, 신호는 잡음의 약 1/80입니다. 파형을 화면에 띄우면 잡음밖에 보이지 않습니다. 그런데도 수신기는 신호가 얼마나 늦게 왔는지를 천만분의 1초보다 잘게 재서 위치를 냅니다.</p>
+        <p>비결은 위성마다 정해진 ±1 부호를 수신기도 알고 있다는 데 있습니다. 부호를 조금씩 밀어 가며 받은 신호와 곱해 더하면, 정확히 맞는 자리에서만 1023개의 곱이 모두 같은 부호로 쌓입니다. 레이더, 초음파 센서, 심박 측정, 기타 조율기가 모두 같은 계산을 합니다. 그 계산이 이 장의 주제입니다.</p>
+        <div class="o-chain"><span>잡음 속의 신호</span><i>→</i><span>아는 파형을 민다</span><i>→</i><span class="tool">곱해서 평균</span><i>→</i><span>봉우리의 자리 = 지연</span></div></div>
+    </div>
+  </header>
+
+  <!-- =============================================================== 1 -->
+  <section id="idea">
+    <h2>밀어서 곱하고 평균하기</h2>
+    <div class="problem"><strong>닮음을 숫자 하나로</strong>
+      <p>0.1초 전의 파형을 지금 파형 위에 겹쳐 놓았습니다. 둘은 얼마나 닮았을까요? 눈으로는 "비슷하다"밖에 말할 수 없습니다. 0.1초와 0.5초 가운데 어느 쪽이 더 닮았는지, 닮음이 언제 사라지는지 비교하려면 숫자가 필요합니다.</p></div>
+    <p>두 파형을 같은 시각끼리 곱해 봅시다. 둘 다 양이거나 둘 다 음이면 곱은 양이고, 엇갈리면 음입니다. 닮은 파형은 양의 곱이 많아 평균이 크고, 무관한 파형은 양과 음이 섞여 평균이 0에 가깝습니다. 이 평균을 민 거리 \(\tau\)마다 구한 것이 자기상관입니다.</p>
+    <div class="callout deep"><strong>정의 5.1 (자기상관 함수)</strong> WSS 과정 \(X(t)\)의 <span class="term">자기상관 함수</span>는
+      <div class="formula">$$R_X(\tau)=E[X(t+\tau)X(t)],\qquad R_X[k]=E[X[n+k]X[n]].$$</div>
+      평균을 뺀 것은 자기공분산 \(C_X(\tau)=R_X(\tau)-m_X^2\), 이를 분산으로 나눈 \(\rho_X(\tau)=C_X(\tau)/C_X(0)\)은 상관 계수이며 \(-1\)과 \(1\) 사이다. 에르고딕이면 기록 하나의 시간 평균 \(\frac1T\int_0^T x(t+\tau)x(t)\,dt\)로 잰다.</div>
+    <div class="callout"><strong>예제 5.1 (여섯 점으로 계산하기)</strong> 기록 \(x=(2,1,-1,-2,-1,1)\)에서 \(\frac1N\sum_n x[n+k]x[n]\)을 구하라.
+      <ol>
+        <li>\(k=0\): \(4+1+1+4+1+1=12\), 6으로 나눠 \(2\).</li>
+        <li>\(k=1\): 한 칸 민 것과 겹치는 다섯 쌍. \(2-1+2+2-1=4\), \(4/6=0.667\).</li>
+        <li>\(k=2\): 네 쌍. \(-2-2+1-2=-5\), \(-0.833\).</li>
+        <li>\(k=3\): 세 쌍. \(-4-1-1=-6\), \(-1\).</li>
+      </ol>
+      세 칸 밀면 가장 반대로 닮는다. 사실 이 수열은 \(2\cos(2\pi n/6)\)이고, 주기가 6이니 반 주기인 3에서 뒤집히는 것이 당연하다. 끝까지 겹치지 않아 값이 조금씩 작게 나온 것은 <a href="#estimation">5절</a>에서 다룬다.</div>
+
+    <div class="sim" id="sim-ac-slide">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>밀어서 곱하기: R(τ)가 한 점씩 그려진다</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ac-two">
+          <div><canvas id="ac-cv-sl"></canvas><span class="ac-cap">x(t) (회색)와 민 x(t+τ) (주황)</span></div>
+          <div><canvas id="ac-cv-sl2"></canvas><span class="ac-cap">곱 x(t+τ)x(t): 양(청록) · 음(빨강), 점선은 평균</span></div>
+          <div><canvas id="ac-cv-sl3"></canvas><span class="ac-cap">R(τ): 기록에서 잰 값(실선)과 이론(점선)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>신호</span><select id="ac-sl-proc"></select></label>
+          <label class="ctrl"><span>민 거리 τ <output id="ac-sl-t-out"></output></span><input type="range" id="ac-sl-t" min="0" max="3" step="0.02" value="0.3"></label>
+          <div class="btn-row"><button class="btn primary" id="ac-sl-play">▶ 밀기</button><button class="btn" id="ac-sl-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">곱의 평균 (20 s 기록)</span><span class="v" id="ac-sl-m">—</span></div>
+        <div class="stat"><span class="k">이론 R(τ)</span><span class="v" id="ac-sl-th">—</span></div>
+        <div class="stat"><span class="k">곱이 양인 시간의 비율</span><span class="v" id="ac-sl-p">—</span></div>
+        <div class="stat"><span class="k">상관 계수 ρ</span><span class="v" id="ac-sl-r">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① τ = 0에서는 곱이 제곱이므로 음이 없고 평균은 전력입니다. ② '잡음'에서 τ를 늘리면 양과 음이 섞이면서 평균이 0 근처로 내려갑니다. 0에 딱 붙지 않고 조금씩 흔들리는 것은 기록이 20초뿐이기 때문입니다. ③ '사인파'(주기 1 s)는 0.5 s에서 완전히 뒤집혀 음만 남고, 1 s에서 다시 제자리로 옵니다. ④ '사인파 + 잡음'에서는 잡음 몫이 사라진 뒤 사인파의 물결만 남습니다. 모델: 모두 평균 0. 위 두 그림은 20초 가운데 앞 5초, 평균은 20초 전체로 계산.</div>
+    </div>
+
+    <p>자기상관은 차이의 크기로도 읽을 수 있습니다. 제곱을 전개하면</p>
+    <div class="formula">$$E\big[(X(t+\tau)-X(t))^2\big]=2\big(R_X(0)-R_X(\tau)\big)$$
+      <div class="where">\(\tau\) 동안 신호가 변한 양의 제곱 평균. \(R\)이 원점에서 천천히 내려오면 짧은 시간에 거의 변하지 않는 신호다.</div></div>
+    <p>또 평균 0일 때 지금 값에서 \(\tau\) 뒤를 예측하는 가장 좋은 직선은 \(\hat X(t+\tau)=\rho_X(\tau)X(t)\)이고, 오차 분산은 \(\sigma^2(1-\rho_X^2(\tau))\)입니다. 1장의 두 변수 회귀를 두 시각에 적용한 것뿐입니다. 자기상관은 과거가 미래에 대해 말해 주는 양의 척도입니다.</p>
+  </section>
+
+  <!-- =============================================================== 2 -->
+  <section id="properties">
+    <h2>아무 함수나 자기상관이 될 수는 없다</h2>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 246" role="img" aria-label="자기상관 함수에서 원점의 높이는 전력, 내려오는 폭은 상관 시간, 물결은 주기 성분, 바닥은 평균의 제곱이라는 그림">
+        <rect x="8" y="8" width="744" height="230" rx="10" class="f-surface"/>
+        <line x1="40" y1="206" x2="590" y2="206" class="s-axis"/><line x1="310" y1="222" x2="310" y2="28" class="s-axis"/>
+        <path d="M48 116.4 H590" class="s-line" style="stroke-dasharray:5 4"/>
+        <path d="M49.6 127.1 L51.7 124.8 L53.7 122.3 L55.8 119.6 L57.8 116.8 L59.9 114.0 L61.9 111.3 L64.0 108.7 L66.0 106.3 L68.1 104.2 L70.1 102.5 L72.2 101.1 L74.2 100.1 L76.3 99.6 L78.3 99.6 L80.4 100.0 L82.4 100.9 L84.5 102.1 L86.5 103.8 L88.6 105.8 L90.6 108.2 L92.7 110.7 L94.7 113.4 L96.8 116.2 L98.8 118.9 L100.9 121.6 L102.9 124.2 L105.0 126.5 L107.0 128.6 L109.1 130.3 L111.1 131.6 L113.2 132.5 L115.2 133.0 L117.3 133.0 L119.3 132.5 L121.4 131.6 L123.4 130.2 L125.5 128.5 L127.5 126.4 L129.6 124.1 L131.6 121.5 L133.7 118.7 L135.7 115.9 L137.8 113.2 L139.8 110.4 L141.9 107.9 L143.9 105.5 L146.0 103.5 L148.0 101.8 L150.1 100.5 L152.1 99.6 L154.2 99.1 L156.2 99.1 L158.3 99.6 L160.3 100.5 L162.4 101.9 L164.4 103.6 L166.5 105.6 L168.5 108.0 L170.6 110.5 L172.6 113.2 L174.7 115.9 L176.7 118.6 L178.8 121.2 L180.8 123.7 L182.9 125.9 L185.0 127.8 L187.0 129.4 L189.1 130.5 L191.1 131.3 L193.2 131.5 L195.2 131.3 L197.3 130.7 L199.3 129.6 L201.4 128.0 L203.4 126.1 L205.5 123.8 L207.5 121.3 L209.6 118.5 L211.6 115.6 L213.7 112.7 L215.7 109.7 L217.8 106.9 L219.8 104.2 L221.9 101.7 L223.9 99.5 L226.0 97.6 L228.0 96.1 L230.1 95.1 L232.1 94.5 L234.2 94.3 L236.2 94.6 L238.3 95.3 L240.3 96.3 L242.4 97.8 L244.4 99.5 L246.5 101.5 L248.5 103.6 L250.6 105.8 L252.6 108.1 L254.7 110.2 L256.7 112.3 L258.8 114.1 L260.8 115.6 L262.9 116.8 L264.9 117.6 L267.0 117.9 L269.0 117.8 L271.1 117.1 L273.1 115.9 L275.2 114.2 L277.2 112.0 L279.3 109.3 L281.3 106.1 L283.4 102.6 L285.4 98.7 L287.5 94.6 L289.5 90.2 L291.6 85.7 L293.6 81.1 L295.7 76.6 L297.7 72.1 L299.8 67.7 L301.8 63.5 L303.9 59.5 L305.9 55.7 L308.0 52.3 L310.0 49.3 L312.1 52.5 L314.1 55.9 L316.2 59.7 L318.3 63.7 L320.3 67.9 L322.4 72.3 L324.4 76.8 L326.5 81.4 L328.5 85.9 L330.6 90.4 L332.6 94.8 L334.7 98.9 L336.7 102.8 L338.8 106.3 L340.8 109.4 L342.9 112.1 L344.9 114.3 L347.0 116.0 L349.0 117.1 L351.1 117.8 L353.1 117.9 L355.2 117.6 L357.2 116.8 L359.3 115.6 L361.3 114.0 L363.4 112.2 L365.4 110.1 L367.5 107.9 L369.5 105.7 L371.6 103.5 L373.6 101.4 L375.7 99.4 L377.7 97.7 L379.8 96.3 L381.8 95.2 L383.9 94.5 L385.9 94.3 L388.0 94.5 L390.0 95.1 L392.1 96.2 L394.1 97.7 L396.2 99.6 L398.2 101.8 L400.3 104.3 L402.3 107.0 L404.4 109.9 L406.4 112.8 L408.5 115.8 L410.5 118.7 L412.6 121.4 L414.6 123.9 L416.7 126.2 L418.7 128.1 L420.8 129.6 L422.8 130.7 L424.9 131.4 L426.9 131.5 L429.0 131.2 L431.0 130.5 L433.1 129.3 L435.1 127.7 L437.2 125.8 L439.2 123.6 L441.3 121.1 L443.3 118.5 L445.4 115.8 L447.4 113.0 L449.5 110.4 L451.6 107.8 L453.6 105.5 L455.7 103.5 L457.7 101.8 L459.8 100.5 L461.8 99.6 L463.9 99.1 L465.9 99.1 L468.0 99.6 L470.0 100.5 L472.1 101.8 L474.1 103.6 L476.2 105.6 L478.2 108.0 L480.3 110.6 L482.3 113.3 L484.4 116.1 L486.4 118.9 L488.5 121.6 L490.5 124.2 L492.6 126.5 L494.6 128.6 L496.7 130.3 L498.7 131.6 L500.8 132.5 L502.8 133.0 L504.9 133.0 L506.9 132.5 L509.0 131.6 L511.0 130.2 L513.1 128.5 L515.1 126.4 L517.2 124.1 L519.2 121.5 L521.3 118.8 L523.3 116.0 L525.4 113.3 L527.4 110.6 L529.5 108.0 L531.5 105.7 L533.6 103.7 L535.6 102.1 L537.7 100.8 L539.7 100.0 L541.8 99.6 L543.8 99.6 L545.9 100.2 L547.9 101.2 L550.0 102.6 L552.0 104.3 L554.1 106.4 L556.1 108.8 L558.2 111.4 L560.2 114.1 L562.3 116.9 L564.3 119.7 L566.4 122.4 L568.4 124.9 L570.5 127.2 L572.5 129.2 L574.6 130.8 L576.6 132.0 L578.7 132.8 L580.7 133.2 L582.8 133.1" class="s-acc"/>
+        <circle cx="310" cy="49.2" r="4" class="f-acc"/>
+        <text x="322" y="47.2" class="t-acc">R(0) = 전체 전력</text>
+        <text x="378" y="78" class="t-dim">폭 = 상관 시간</text>
+        <path d="M374 74 L336 88" class="s-line"/>
+        <text x="600" y="97.4" class="t">물결 = 주기 성분</text>
+        <text x="600" y="114.4" class="t-dim">진폭² / 2, 같은 주기</text>
+        <text x="600" y="135.4" class="t">바닥 = m²</text>
+        <text x="600" y="152.4" class="t-dim">(또는 랜덤 직류)</text>
+        <text x="584" y="223" text-anchor="end" class="t-mono">τ</text><text x="120" y="190" class="t-dim">왼쪽은 오른쪽의 거울상</text>
+      </svg>
+      <figcaption><b>그림 5-1.</b> 자기상관 읽는 법. 서로 독립인 상수, 주기 성분, 잡음이 더해지면 자기상관도 더해진다.</figcaption>
+    </figure>
+    <div class="callout deep"><strong>정리 5.2 (자기상관의 성질)</strong> WSS 과정의 \(R(\tau)\)는 다음을 만족한다.
+      <ol>
+        <li><b>짝함수</b>: \(R(-\tau)=R(\tau)\).</li>
+        <li><b>원점이 최대</b>: \(R(0)=E[X^2]\ge0\)이고 \(\lvert R(\tau)\rvert\le R(0)\).</li>
+        <li><b>양의 준정부호</b>: 모든 시각 \(t_i\)와 실수 \(a_i\)에 대해 \(\sum_i\sum_j a_ia_jR(t_i-t_j)\ge0\).</li>
+        <li><b>한 번 되돌아오면 영원히 주기적</b>: \(T_0\ne0\)에서 \(R(T_0)=R(0)\)이면 모든 \(\tau\)에서 \(R(\tau+T_0)=R(\tau)\)이다.</li>
+        <li><b>독립 성분은 더해진다</b>: \(S\)와 \(N\)이 독립이고 \(N\)의 평균이 0이면 \(R_{S+N}=R_S+R_N\).</li>
+        <li><b>멀리서는 평균만 남는다</b>: \(C(\tau)\to0\)이면 \(R(\tau)\to m^2\).</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명.</b> (1) \(E[X(t-\tau)X(t)]\)에서 \(s=t-\tau\)로 놓으면 \(E[X(s)X(s+\tau)]=R(\tau)\). (2) \(E[(X(t+\tau)\pm X(t))^2]=2R(0)\pm2R(\tau)\ge0\). (3) 이 합은 \(E\big[(\sum_ia_iX(t_i))^2\big]\)이므로 음일 수 없다. (4) 코시–슈바르츠 부등식으로</p>
+      <div class="formula">$$\big\lvert R(\tau+T_0)-R(\tau)\big\rvert^2=\big\lvert E[(X(t+\tau+T_0)-X(t+\tau))\,X(t)]\big\rvert^2\le 2\big(R(0)-R(T_0)\big)R(0)=0.$$</div>
+      (5) 곱을 전개하면 교차항이 \(E[S]E[N]=0\)이다. (6) \(R=C+m^2\). ∎</div>
+    <p>4번은 뜻밖에 강합니다. 비슷하게 되돌아오는 것은 되지만, 높이가 정확히 \(R(0)\)까지 한 번이라도 되돌아오면 그 뒤로 영원히 되풀이해야 합니다. 같은 부등식에서 \(T_0\to0\)으로 보내면, 원점에서 연속인 자기상관은 모든 곳에서 연속이라는 결론도 나옵니다. 중간에 뚝 끊기는 모양은 불가능합니다.</p>
+    <div class="callout"><strong>예제 5.2 (모양에서 읽기)</strong> 단위 V²로 \(R(\tau)=16+9e^{-\lvert\tau\rvert/2\,\text{ms}}+4\cos(2\pi\cdot50\,\tau)\)인 전압이 있다.
+      <ol>
+        <li>전체 전력 \(R(0)=29\) V², 실효값 \(\sqrt{29}=5.39\) V.</li>
+        <li>상수 16은 직류 몫이다. 경로마다 다른 직류가 없다면 평균은 \(\pm4\) V. 부호는 알 수 없다.</li>
+        <li>50 Hz 성분의 진폭은 \(A^2/2=4\)에서 \(A=2.83\) V. 위상은 알 수 없다.</li>
+        <li>잡음의 표준편차는 3 V, 상관 시간은 2 ms.</li>
+      </ol>
+      자기상관은 부호와 위상을 버린다. 그래서 \(R\)로 파형을 되살릴 수는 없다.</div>
+    <div class="callout"><strong>예제 5.3 (사각형은 자기상관이 아니다)</strong> \(\lvert\tau\rvert\le1\)에서 1, 밖에서 0인 함수는 짝함수이고 원점이 최대다. 그러나 시각 \(0,\,0.9,\,1.8\)의 값에 가중치 \((1,-1,1)\)을 주면
+      <div class="formula">$$E\big[(X(0)-X(0.9)+X(1.8))^2\big]=3R(0)-4R(0.9)+2R(1.8)=3-4+0=-1.$$</div>
+      제곱의 평균이 음수이므로 이런 과정은 없다. 뜻도 분명하다. \(X(0)\)과 \(X(0.9)\)가 언제나 같고 \(X(0.9)\)와 \(X(1.8)\)도 언제나 같은데 \(X(0)\)과 \(X(1.8)\)이 무관할 수는 없다.</div>
+
+    <div class="sim" id="sim-ac-valid">
+      <div class="sim-head"><span class="sim-tag">GAME</span><h3>자기상관이 될 수 없는 것 고르기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ac-two">
+          <div><canvas id="ac-cv-va"></canvas><span class="ac-cap">후보 R(τ)와 표본 간격 Δ의 점 12개</span></div>
+          <div class="split"><div><canvas id="ac-cv-va2"></canvas><span class="cap">분산이 가장 작은 가중치 a</span></div><div><canvas id="ac-cv-va3"></canvas><span class="cap">이 R을 가진 가우시안 경로</span></div></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>후보</span><div class="seg" id="ac-va-no"><button data-value="0" class=on>1</button><button data-value="1">2</button><button data-value="2">3</button><button data-value="3">4</button><button data-value="4">5</button><button data-value="5">6</button><button data-value="6">7</button><button data-value="7">8</button><button data-value="8">9</button><button data-value="9">10</button></div></div>
+          <label class="ctrl"><span>표본 간격 Δ <output id="ac-va-d-out"></output></span><input type="range" id="ac-va-d" min="0.05" max="1.5" step="0.05" value="0.9"></label>
+          <div class="btn-row"><button class="btn primary" id="ac-va-yes">가능하다</button><button class="btn primary" id="ac-va-nope">불가능하다</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">맞힌 문제</span><span class="v" id="ac-va-s">—</span></div>
+        <div class="stat"><span class="k">후보의 식</span><span class="v" id="ac-va-f">—</span></div>
+        <div class="stat"><span class="k">E[(Σ aᵢXᵢ)²]의 최솟값 (Σa² = 1)</span><span class="v" id="ac-va-l">—</span></div>
+      </div>
+      <div class="ac-msg" id="ac-va-msg"></div>
+      <div class="sim-note">해볼 것: ① 먼저 그림만 보고 답하세요. 짝함수인지, 원점이 최대인지는 눈으로 걸러집니다. ② 나머지는 Δ를 움직이며 최솟값이 음이 되는지 찾으세요. 3번 사각형은 Δ = 0.9에서, 6번 포물선은 Δ = 0.5에서 음이 됩니다. 한 번이라도 음이면 불가능합니다. ③ 음이 안 나온다고 가능하다는 증명은 아닙니다. 확실한 판정은 푸리에 변환이 음이 되는 곳이 있는지 보는 것이고 <a href="psd.html#properties">6장</a>에서 다룹니다. 모델: 시각 12개의 토플리츠 행렬의 최소 고윳값. 답을 고르면 오른쪽에 그 자기상관을 가진 경로 4개가 나옵니다(불가능하면 만들 수 없습니다).</div>
+    </div>
+
+    <p>반대로 가능한 것을 만드는 규칙도 있습니다. 자기상관끼리 더한 것(독립인 과정의 합), 양수를 곱한 것, 서로 곱한 것(독립인 과정의 곱)은 다시 자기상관입니다. \(e^{-\lvert\tau\rvert}\cos2\pi f_0\tau\)가 허용되는 까닭은 지수와 코사인이 각각 허용되기 때문입니다.</p>
+  </section>
+
+  <!-- =============================================================== 3 -->
+  <section id="correlation-time">
+    <h2>상관 시간: 얼마나 오래 기억하나</h2>
+    <p>자기상관의 가로 폭을 숫자 하나로 줄인 것이 상관 시간입니다. 폭을 재는 방법이 여럿이라 정의도 여럿이고, 문헌마다 다릅니다. 이 책은 두 가지를 이름을 나누어 씁니다.</p>
+    <div class="callout deep"><strong>정의 5.3 (상관 시간)</strong> <span class="term">상관 시간</span><span class="en">(correlation time)</span> \(\tau_c\)는 \(\rho(\tau)\)가 처음으로 \(1/e\approx0.37\)로 내려오는 시간이다. <span class="term">적분 상관 시간</span>은 넓이로 잰 폭
+      <div class="formula">$$\tau_{\text{int}}=\int_{-\infty}^{\infty}\rho(\tau)\,d\tau$$</div>
+      이다. \(\rho=e^{-\lvert\tau\rvert/\tau_c}\)이면 \(\tau_{\text{int}}=2\tau_c\)이다. 앞의 것은 "언제 잊는가", 뒤의 것은 "평균할 때 독립 표본 하나가 차지하는 시간"(<a href="stationarity.html#mean-ergodic">4장</a>)에 답한다.</div>
+    <div class="callout"><strong>예제 5.4 (자이로의 잡음)</strong> 센서 잡음이 \(R(\tau)=4e^{-\lvert\tau\rvert/20\,\text{ms}}\) mV²이다.
+      <ol>
+        <li>2 ms 사이의 변화량: \(\sqrt{2(4-4e^{-0.1})}=0.87\) mV. 100 ms 사이라면 \(\sqrt{8(1-e^{-5})}=2.82\) mV로, 무관한 두 값의 차이 \(\sqrt2\,\sigma=2.83\) mV와 사실상 같다.</li>
+        <li>10 ms 뒤를 예측하면 \(\rho=e^{-0.5}=0.607\), 오차의 표준편차는 \(2\sqrt{1-e^{-1}}=1.59\) mV. 예측하지 않을 때의 2 mV보다 20% 작을 뿐이다.</li>
+        <li>평균의 오차를 \(\sigma\)의 1%로 줄이려면 \(N_{\text{eff}}=10^4\), \(\tau_{\text{int}}=40\) ms이므로 400 s를 재야 한다.</li>
+      </ol></div>
+    <p>폭만큼 중요한 것이 <b>원점에서의 모양</b>입니다. 앞 절의 식 \(E[(X(t+\tau)-X(t))^2]=2(R(0)-R(\tau))\)을 보면, 원점이 뾰족해서 \(R(0)-R(\tau)\approx c\lvert\tau\rvert\)이면 변화량이 \(\sqrt{\lvert\tau\rvert}\)에 비례합니다. 이를 \(\tau\)로 나눈 기울기는 \(\tau\to0\)에서 발산하므로 파형은 어디를 확대해도 들쭉날쭉합니다. 원점이 둥글어 \(R(0)-R(\tau)\approx\frac12\lvert R''(0)\rvert\tau^2\)이면 변화량이 \(\tau\)에 비례하고, 기울기의 분산이 \(-R''(0)\)로 유한한 매끄러운 파형이 됩니다.</p>
+
+    <div class="sim" id="sim-ac-ctime">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>상관 시간과 거칠기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ac-two">
+          <div><canvas id="ac-cv-ct"></canvas><span class="ac-cap">파형 10 s</span></div>
+          <div class="split"><div><canvas id="ac-cv-ct2"></canvas><span class="cap">R(τ): 이론(점선)과 200 s 기록(실선)</span></div><div><canvas id="ac-cv-ct3"></canvas><span class="cap">τ 동안의 변화량 (로그–로그)</span></div></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>원점의 모양</span><div class="seg" id="ac-ct-k"><button data-value="exp" class=on>뾰족</button><button data-value="gauss">둥긂</button><button data-value="osc">감쇠 진동</button></div></div>
+          <label class="ctrl"><span>상관 시간의 척도 τ₀ <output id="ac-ct-t-out"></output></span><input type="range" id="ac-ct-t" min="0.1" max="2" step="0.05" value="0.5"></label>
+          <div class="btn-row"><button class="btn primary" id="ac-ct-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">1/e 시간 (s): 표본 / 이론</span><span class="v" id="ac-ct-e">—</span></div>
+        <div class="stat"><span class="k">τ_int (s): 0 교차까지 더한 추정 / 이론</span><span class="v" id="ac-ct-i">—</span></div>
+        <div class="stat"><span class="k">0.05 s 동안의 변화량: 표본 / 이론</span><span class="v" id="ac-ct-d">—</span></div>
+        <div class="stat"><span class="k">평균 통과 횟수 (/s)</span><span class="v" id="ac-ct-z">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① τ₀를 줄이면 같은 10초에 더 많은 봉우리가 들어갑니다. ② τ₀를 그대로 두고 '뾰족'과 '둥긂'을 바꿔 보세요. 1/e 시간은 같은데 파형의 결이 전혀 다릅니다. 오른쪽 그림의 기울기가 1/2과 1로 갈립니다. ③ '감쇠 진동'은 양과 음의 넓이가 지워져 τ_int가 1/e 시간보다 훨씬 짧습니다. 이때 처음 0이 되는 곳까지만 더하는 추정은 크게 어긋납니다. 모델: 분산 1. 뾰족 e^(−|τ|/τ₀), 둥긂 e^(−τ²/τ₀²), 감쇠 진동 e^(−|τ|/τ₀)cos(2πτ/τ₀). 간격 0.025 s, 200 s 기록.</div>
+    </div>
+
+    <p>기록에서 \(\tau_{\text{int}}\)를 추정할 때 조심할 점이 있습니다. 표본 자기상관을 모든 지연에 걸쳐 더하면 안 됩니다. 평균을 뺀 표본 자기공분산의 합은 \(\frac1N\big(\sum_n(x[n]-\bar x)\big)^2\)과 같아서, 어떤 자료를 넣어도 정확히 0이기 때문입니다. 먼 지연의 값은 대부분 추정 오차이므로, 보통 처음 0을 지나는 곳이나 상관 시간의 몇 배까지만 더합니다.</p>
+  </section>
+
+  <!-- =============================================================== 4 -->
+  <section id="models">
+    <h2>자주 만나는 네 가지 모형</h2>
+    <p>측정한 자기상관을 식으로 요약할 때 거의 언제나 아래 넷 가운데 하나에서 출발합니다.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>모형</th><th>자기상관</th><th>\(\tau_{\text{int}}\)</th><th>생기는 곳</th></tr></thead>
+      <tbody>
+        <tr><td>지수 상관</td><td>\(\sigma^2e^{-\lvert\tau\rvert/\tau_c}\)</td><td>\(2\tau_c\)</td><td>RC 필터를 지난 백색잡음(<a href="lti-response.html#white-rc">8장</a>), 랜덤 전신 신호(\(\tau_c=1/2\lambda\))</td></tr>
+        <tr><td>랜덤 이진파</td><td>\(A^2(1-\lvert\tau\rvert/T_b)\), \(\lvert\tau\rvert\le T_b\)</td><td>\(T_b\)</td><td>비트 폭 \(T_b\)인 NRZ 데이터, 확산 부호</td></tr>
+        <tr><td>AR(1)</td><td>\(\dfrac{\sigma_W^2}{1-\varphi^2}\,\varphi^{\lvert k\rvert}\)</td><td>\(\dfrac{1+\varphi}{1-\varphi}\) 표본</td><td>\(X[n]=\varphi X[n-1]+W[n]\), 온도·재고·오차의 시계열</td></tr>
+        <tr><td>이동 평균</td><td>\(\sigma_W^2(M-\lvert k\rvert)/M^2\), \(\lvert k\rvert\lt M\)</td><td>\(M\) 표본</td><td>백색 수열 \(M\)개의 평균</td></tr>
+      </tbody></table></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 200" role="img" aria-label="랜덤 이진파에서 간격 tau의 자가 비트 경계를 걸치지 않으면 두 값이 같고 걸치면 무관하다는 그림">
+        <rect x="8" y="8" width="744" height="184" rx="10" class="f-surface"/>
+        <line x1="50" y1="82" x2="700" y2="82" class="s-axis"/>
+        <g class="s-line" style="stroke-dasharray:3 4;stroke:var(--text-faint)"><path d="M70 40 V124 M154 40 V124 M238 40 V124 M322 40 V124 M406 40 V124 M490 40 V124 M574 40 V124 M658 40 V124"/></g>
+        <path d="M70 52 V52 H154 V112 H238 V112 H322 V52 H406 V112 H490 V52 H574 V52 H658" class="s-acc"/>
+        <text x="58" y="56" text-anchor="end" class="t-mono">+A</text><text x="58" y="116" text-anchor="end" class="t-mono">−A</text>
+        <path d="M168 134 H220 M168 128 V140 M220 128 V140" style="stroke:var(--ok);stroke-width:2.4;fill:none"/>
+        <text x="194" y="156" text-anchor="middle" class="t">같은 비트: 곱 = A²</text><text x="194" y="174" text-anchor="middle" class="t-dim">확률 1 − |τ|/T_b</text>
+        <path d="M384 134 H436 M384 128 V140 M436 128 V140" style="stroke:var(--accent-2);stroke-width:2.4;fill:none"/>
+        <text x="410" y="156" text-anchor="middle" class="t">경계를 걸침: 곱의 평균 = 0</text><text x="410" y="174" text-anchor="middle" class="t-dim">확률 |τ|/T_b</text>
+        <path d="M574 30 H658 M574 25 V35 M658 25 V35" class="s-line"/><text x="616" y="22" text-anchor="middle" class="t-mono">T_b</text>
+        <text x="716" y="86" class="t-mono">t</text><text x="640" y="156" text-anchor="middle" class="t-dim">자의 길이는 τ,</text><text x="640" y="174" text-anchor="middle" class="t-dim">놓이는 자리는 균등</text>
+      </svg>
+      <figcaption><b>그림 5-2.</b> 삼각형이 나오는 까닭. 비트 경계의 위치가 균등하게 랜덤이면, 길이 τ인 자가 경계를 하나 걸칠 확률은 자의 길이에 비례한다.</figcaption>
+    </figure>
+    <div class="callout deep"><strong>정리 5.4 (랜덤 이진파)</strong> 폭 \(T_b\)인 비트마다 독립으로 \(\pm A\)가 1/2씩 나오고 비트 경계의 시작 시각이 \([0,T_b)\)에서 균등하면, \(X(t)\)는 WSS이고 \(\lvert\tau\rvert\le T_b\)에서 \(R(\tau)=A^2(1-\lvert\tau\rvert/T_b)\), 밖에서 0이다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(0\lt\tau\le T_b\)이면 구간 \((t,t+\tau]\)에 경계가 많아야 하나 들어가고, 그 확률은 \(\tau/T_b\)이다. 경계가 없으면 두 값이 같아 곱이 \(A^2\), 있으면 독립이고 평균이 0이라 곱의 평균이 0이다. 전체 확률의 법칙으로 \(A^2(1-\tau/T_b)\). \(\tau\gt T_b\)이면 언제나 서로 다른 비트다. ∎</p></div>
+    <p>시작 시각을 균등한 랜덤으로 두는 것이 핵심입니다. 비트 경계를 정확히 안다면 이 신호는 WSS가 아니라 주기 정상입니다(<a href="stationarity.html#cyclo">4장</a>).</p>
+    <div class="callout deep"><strong>정리 5.5 (AR(1)과 이동 평균)</strong> \(W[n]\)이 분산 \(\sigma_W^2\)인 백색 수열일 때, \(\lvert\varphi\rvert\lt1\)인 정상 AR(1)의 자기상관은 \(R[k]=\varphi^{\lvert k\rvert}\sigma_W^2/(1-\varphi^2)\)이고, 표본 \(M\)개 이동 평균의 자기상관은 \(\sigma_W^2(M-\lvert k\rvert)/M^2\)이다.
+      <p style="margin:8px 0 0"><b>증명.</b> \(X[n+k]=\varphi X[n+k-1]+W[n+k]\)의 양변에 \(X[n]\)을 곱해 평균하면 \(k\ge1\)에서 \(W[n+k]\)는 과거의 \(X[n]\)과 무관하므로 \(R[k]=\varphi R[k-1]\). \(k=0\)은 제곱의 평균에서 \(R[0]=\varphi^2R[0]+\sigma_W^2\). 이동 평균은 두 창이 공유하는 \(W\)의 개수가 \(M-\lvert k\rvert\)개라서 그만큼만 남는다. ∎</p></div>
+    <div class="callout"><strong>예제 5.5 (숫자로)</strong> (1) 1 Mbps, ±1 V인 NRZ 데이터는 \(T_b=1\) µs이므로 \(R(0.25\,\text{µs})=0.75\) V², \(R(2\,\text{µs})=0\)이다. (2) \(\varphi=0.9\), \(\sigma_W^2=1\)인 AR(1)은 \(R[0]=1/0.19=5.26\), \(R[5]=5.26\times0.9^5=3.11\), 상관 시간은 \(-1/\ln0.9=9.5\)표본, \(\tau_{\text{int}}=1.9/0.1=19\)표본이다.</div>
+
+    <div class="sim" id="sim-ac-models">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>모형과 자기상관</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ac-two">
+          <div><canvas id="ac-cv-mo"></canvas><span class="ac-cap">파형 (처음 200표본)</span></div>
+          <div><canvas id="ac-cv-mo2"></canvas><span class="ac-cap">자기상관: 표본(점)과 이론(선)</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>모형</span><select id="ac-mo-k"></select></label>
+          <label class="ctrl"><span>매개변수 <output id="ac-mo-p-out"></output></span><input type="range" id="ac-mo-p" min="2" max="30" step="1" value="10"></label>
+          <label class="ctrl"><span>읽을 지연 k <output id="ac-mo-t-out"></output></span><input type="range" id="ac-mo-t" min="0" max="60" step="1" value="5"></label>
+          <div class="btn-row"><button class="btn primary" id="ac-mo-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">전력 R[0]: 표본 / 이론</span><span class="v" id="ac-mo-0">—</span></div>
+        <div class="stat"><span class="k">R[k]: 표본 / 이론</span><span class="v" id="ac-mo-r">—</span></div>
+        <div class="stat"><span class="k">τ_int (표본, 이론)</span><span class="v" id="ac-mo-i">—</span></div>
+        <div class="stat"><span class="k">모형의 식</span><span class="v" id="ac-mo-f">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① '지수 상관'과 '랜덤 전신 신호'를 번갈아 고르세요. 파형은 연속 값과 두 값으로 전혀 다른데 자기상관은 같습니다. 2차 통계만으로는 둘을 가를 수 없습니다. ② '랜덤 이진파'와 '이동 평균'도 같은 삼각형입니다. 삼각형은 폭 10에서 정확히 0이 되고, 지수는 꼬리가 남습니다. ③ 매개변수를 30으로 올리면 먼 지연에서 점들이 이론선 둘레를 천천히 물결칩니다. 진짜 상관이 아니라 추정 오차입니다. 모델: 분산을 1로 맞춘 4000표본. 매개변수는 지수·전신은 τ_c, 이진파는 T_b, 이동 평균은 M(표본).</div>
+    </div>
+
+  </section>
+
+  <!-- =============================================================== 5 -->
+  <section id="estimation">
+    <h2>표본 자기상관은 얼마나 믿을 수 있나</h2>
+    <p>실제로 가진 것은 길이 \(N\)인 기록 하나입니다. \(k\)칸 밀면 겹치는 쌍은 \(N-k\)개뿐이므로 두 가지 나눗셈이 가능합니다. 평균은 0이거나 미리 뺐다고 합시다.</p>
+    <div class="formula">$$\hat R[k]=\frac1N\sum_{n=0}^{N-1-k}x[n+k]x[n],\qquad \hat R_u[k]=\frac1{N-k}\sum_{n=0}^{N-1-k}x[n+k]x[n]$$
+      <div class="where">앞의 것은 편향 추정량으로 \(E[\hat R[k]]=(1-k/N)R[k]\), 뒤의 것은 비편향 추정량으로 \(E[\hat R_u[k]]=R[k]\).</div></div>
+    <p>비편향이 좋아 보이지만 실무의 기본값은 편향 쪽입니다. 예제 5.1의 수열로 \(\hat R_u\)를 계산하면 \(2,\ 0.8,\ -1.25,\ -2\)입니다. 참값 \(2\cos(2\pi k/6)=2,1,-1,-2\)에 더 가깝지만, 지연이 더 커지면 쌍 한두 개로 나누게 되어 값이 거칠게 튀고 \(\lvert\hat R_u[k]\rvert\)가 \(\hat R_u[0]\)을 넘기도 합니다. 불가능한 자기상관이 나오는 것입니다. 편향 추정량에서는 그런 일이 없습니다.</p>
+    <div class="callout deep"><strong>정리 5.6 (표본 자기상관의 성질)</strong>
+      <ol>
+        <li>편향 추정량 \(\hat R[k]\)는 어떤 자료에서도 양의 준정부호다.</li>
+        <li>\(X\)가 독립이고 분포가 같은(4차 적률이 유한한) 백색 수열이면, \(N\)이 클 때 \(k\ne0\)에서 \(\hat\rho[k]=\hat R[k]/\hat R[0]\)은 근사적으로 평균 0, 분산 \(1/N\)인 정규분포를 따른다.</li>
+        <li>(바틀렛의 근사) 상관이 있는 가우시안 과정이면, 참 상관이 이미 사라진 먼 지연에서 \(\operatorname{Var}(\hat\rho[k])\approx\frac1N\sum_{i=-\infty}^{\infty}\rho[i]^2\)이다.</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명.</b> (1) 기록 바깥을 0으로 채운 수열을 \(\tilde x\)라 하면 \(\sum_{i,j}a_ia_j\hat R[i-j]=\frac1N\sum_n\big(\sum_ia_i\tilde x[n+i]\big)^2\ge0\). (2) \(\frac1N\sum x[n+k]x[n]\)의 항들은 평균 0, 분산 \(\sigma^4\)이고 서로 무상관이므로 분산이 약 \(\sigma^4/N\)이고, 중심극한정리로 정규에 가까워진다. 이를 \(\hat R[0]^2\approx\sigma^4\)으로 나눈다. (3) \(P[n]=X[n+k]X[n]\)의 자기공분산은 평균 0 가우시안의 4차 적률 공식에서 \(R[i]^2+R[i+k]R[i-k]\)인데, 먼 지연에서는 둘째 항이 사라진다. 평균의 분산은 자기공분산의 합을 \(N\)으로 나눈 것이다. ∎</p></div>
+    <p>2번이 통계 프로그램이 자기상관 그림에 그려 주는 두 줄, \(\pm1.96/\sqrt N\)의 출처입니다. 이 띠는 <b>"모든 지연에서 상관이 0"이라는 가정 아래</b> 한 지연의 추정값이 95%의 확률로 들어가는 범위입니다. 두 가지를 자주 잊습니다.</p>
+    <ul>
+      <li><b>여러 지연을 보면 몇 개는 벗어난다.</b> 40개를 보면 백색잡음이라도 평균 2개가 밖에 있고, 하나라도 벗어날 확률은 \(1-0.95^{40}\approx0.87\)입니다.</li>
+      <li><b>가까운 지연의 상관이 크면 먼 지연의 띠는 더 넓어야 한다.</b> AR(1)이면 \(\sum\rho^2=(1+\varphi^2)/(1-\varphi^2)\)입니다. \(\varphi=0.8\)이면 4.56이라 표준편차가 2.1배입니다. 게다가 이웃한 추정값끼리도 닮아서, 순전히 추정 오차인 물결이 그럴듯한 주기처럼 보입니다.</li>
+    </ul>
+    <div class="callout"><strong>예제 5.6 (잔차 검사)</strong> 예측 모형의 잔차 400개에서 지연 7의 상관 0.15가 나왔다. 띠는 \(\pm1.96/20=\pm0.098\)이고 0.15는 \(3\sigma\)이다. 지연 7만 미리 정해 두고 검사했다면 양쪽 확률은 0.0027로 강한 증거다. 그러나 40개를 훑다가 가장 큰 것을 고른 것이라면, 백색잡음에서도 이만한 값이 하나 이상 나올 확률이 \(1-(1-0.0027)^{40}\approx0.10\)이다. 요일 주기라는 까닭이 있으면 앞쪽, 없으면 뒤쪽으로 읽는다.</div>
+
+    <div class="sim" id="sim-ac-band">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>표본 자기상관과 신뢰 띠</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ac-two">
+          <div><canvas id="ac-cv-ba"></canvas><span class="ac-cap">ρ̂[k]: 점선 ±1.96/√N, 음영은 바틀렛 띠</span></div>
+          <div><canvas id="ac-cv-ba2"></canvas><span class="ac-cap">기록 400개의 ρ̂[30]. 청록 바틀렛, 점선 백색</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>표본 수 N <output id="ac-ba-n-out"></output></span><input type="range" id="ac-ba-n" ></label>
+          <label class="ctrl"><span>AR(1) 계수 φ <output id="ac-ba-p-out"></output></span><input type="range" id="ac-ba-p" min="0" max="0.95" step="0.05" value="0"></label>
+          <label class="check"><input type="checkbox" id="ac-ba-u"> 비편향(N−k로 나눔)</label>
+          <div class="btn-row"><button class="btn primary" id="ac-ba-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">±1.96/√N 밖의 지연 (1–40)</span><span class="v" id="ac-ba-o">—</span></div>
+        <div class="stat"><span class="k">참값이 0일 때 기대 개수</span><span class="v" id="ac-ba-x">—</span></div>
+        <div class="stat"><span class="k">ρ̂[30]의 표준편차: 표본</span><span class="v" id="ac-ba-s">—</span></div>
+        <div class="stat"><span class="k">이론: 바틀렛 / 백색</span><span class="v" id="ac-ba-t">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① φ = 0에서 여러 번 다시 뽑아 보세요. 백색인데도 대개 한두 개가 점선을 벗어나고, 자리는 매번 다릅니다. ② N을 4배로 늘리면 띠와 추정값이 함께 절반으로 줄어듭니다. ③ φ = 0.9로 올리면 참 상관이 거의 0인 지연 30 뒤에도(0.9³⁰ = 0.04) 큰 물결이 남곤 합니다. 백색 띠로 읽으면 상관이 있다고 착각합니다. ④ N = 100에서 비편향을 켜면 먼 지연이 더 크게 흔들립니다. 모델: 가우시안, 평균을 빼고 계산. 바틀렛 식은 N이 클 때의 값이라, φ가 크고 기록이 짧으면 실제보다 조금 크게 나옵니다. 짧은 기록에서는 평균을 뺀 탓에 추정값이 조금 음으로 치우칩니다.</div>
+    </div>
+
+  </section>
+
+  <!-- =============================================================== 6 -->
+  <section id="cross">
+    <h2>교차상관: 서로 다른 두 신호를 겹치기</h2>
+    <p>곱하는 상대를 자기 자신에서 다른 신호로 바꾸면 "어느 쪽이 얼마나 늦는가"를 물을 수 있습니다.</p>
+    <div class="callout deep"><strong>정의 5.7 (교차상관 함수)</strong> 결합 WSS인 두 과정의 <span class="term">교차상관 함수</span>는
+      <div class="formula">$$R_{XY}(\tau)=E[X(t+\tau)Y(t)]$$</div>
+      이다. 모든 \(\tau\)에서 \(R_{XY}(\tau)=m_Xm_Y\)이면 두 과정은 무상관이다.</div>
+    <div class="callout deep"><strong>정리 5.8 (교차상관의 성질)</strong>
+      <ol>
+        <li>\(R_{XY}(\tau)=R_{YX}(-\tau)\). 짝함수일 필요가 없고, 순서를 바꾸면 좌우가 뒤집힌다.</li>
+        <li>\(\lvert R_{XY}(\tau)\rvert\le\sqrt{R_X(0)R_Y(0)}\). 최대가 원점일 필요는 없다.</li>
+        <li>\(R_{X+Y}=R_X+R_Y+R_{XY}+R_{YX}\).</li>
+        <li>\(Y(t)=aX(t-D)+N(t)\)이고 평균 0인 \(N\)이 \(X\)와 무상관이면 \(R_{YX}(\tau)=a\,R_X(\tau-D)\). \(a\gt0\)이면 봉우리가 \(\tau=D\)에 선다.</li>
+      </ol>
+      <p style="margin:8px 0 0"><b>증명.</b> (1) \(E[X(t+\tau)Y(t)]\)에서 \(s=t+\tau\)로 놓으면 \(E[Y(s-\tau)X(s)]\). (2) 코시–슈바르츠. (3) 전개. (4) \(E[Y(t+\tau)X(t)]=aE[X(t+\tau-D)X(t)]+0=aR_X(\tau-D)\). ∎</p></div>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 206" role="img" aria-label="Y가 X보다 D만큼 늦을 때 R_YX의 봉우리는 플러스 D에, R_XY의 봉우리는 마이너스 D에 생긴다는 그림">
+        <rect x="8" y="8" width="744" height="190" rx="10" class="f-surface"/>
+        <line x1="40" y1="66" x2="370" y2="66" class="s-axis"/><line x1="40" y1="146" x2="370" y2="146" class="s-axis"/>
+        <path d="M40.0 66.0 L41.6 66.0 L43.3 66.0 L44.9 66.0 L46.6 66.0 L48.2 66.0 L49.9 65.9 L51.5 65.9 L53.1 65.9 L54.8 65.8 L56.4 65.7 L58.1 65.6 L59.7 65.5 L61.4 65.3 L63.0 65.1 L64.6 64.9 L66.3 64.5 L67.9 64.1 L69.6 63.6 L71.2 63.1 L72.9 62.4 L74.5 61.6 L76.1 60.7 L77.8 59.7 L79.4 58.5 L81.1 57.3 L82.7 56.0 L84.4 54.6 L86.0 53.2 L87.6 51.8 L89.3 50.4 L90.9 49.0 L92.6 47.8 L94.2 46.7 L95.9 45.7 L97.5 45.0 L99.1 44.4 L100.8 44.1 L102.4 44.1 L104.1 44.3 L105.7 44.8 L107.4 45.6 L109.0 46.5 L110.6 47.7 L112.3 49.0 L113.9 50.4 L115.6 52.0 L117.2 53.6 L118.9 55.3 L120.5 57.0 L122.1 58.7 L123.8 60.4 L125.4 62.1 L127.1 63.7 L128.7 65.2 L130.4 66.7 L132.0 68.2 L133.7 69.6 L135.3 70.9 L136.9 72.2 L138.6 73.5 L140.2 74.7 L141.9 75.8 L143.5 76.9 L145.2 77.9 L146.8 78.8 L148.4 79.6 L150.1 80.4 L151.7 81.0 L153.4 81.4 L155.0 81.7 L156.7 81.9 L158.3 82.0 L159.9 81.9 L161.6 81.6 L163.2 81.2 L164.9 80.7 L166.5 80.1 L168.2 79.4 L169.8 78.6 L171.4 77.8 L173.1 76.8 L174.7 75.9 L176.4 74.9 L178.0 73.9 L179.7 72.9 L181.3 71.9 L182.9 70.9 L184.6 69.9 L186.2 68.9 L187.9 67.9 L189.5 66.9 L191.2 65.8 L192.8 64.7 L194.4 63.6 L196.1 62.5 L197.7 61.4 L199.4 60.3 L201.0 59.2 L202.7 58.1 L204.3 57.1 L205.9 56.2 L207.6 55.5 L209.2 54.9 L210.9 54.4 L212.5 54.2 L214.2 54.1 L215.8 54.2 L217.4 54.6 L219.1 55.0 L220.7 55.7 L222.4 56.4 L224.0 57.2 L225.7 58.1 L227.3 59.0 L228.9 59.9 L230.6 60.8 L232.2 61.6 L233.9 62.3 L235.5 63.0 L237.2 63.6 L238.8 64.1 L240.4 64.5 L242.1 64.9 L243.7 65.1 L245.4 65.4 L247.0 65.5 L248.7 65.7 L250.3 65.8 L251.9 65.8 L253.6 65.9 L255.2 65.9 L256.9 65.9 L258.5 66.0 L260.2 66.0 L261.8 66.0 L263.4 66.0 L265.1 66.0 L266.7 66.0 L268.4 66.0 L270.0 66.0 L271.7 66.0 L273.3 66.0 L274.9 66.0 L276.6 66.0 L278.2 66.0 L279.9 66.0 L281.5 66.0 L283.2 66.0 L284.8 66.0 L286.5 66.0 L288.1 66.0 L289.7 66.0 L291.4 66.0 L293.0 66.0 L294.7 66.0 L296.3 66.0 L298.0 66.0 L299.6 66.0 L301.2 66.0 L302.9 66.0 L304.5 66.0 L306.2 66.0 L307.8 66.0 L309.5 66.0 L311.1 66.0 L312.7 66.0 L314.4 66.0 L316.0 66.0 L317.7 66.0 L319.3 66.0 L321.0 66.0 L322.6 66.0 L324.2 66.0 L325.9 66.0 L327.5 66.0 L329.2 66.0 L330.8 66.0 L332.5 66.0 L334.1 66.0 L335.7 66.0 L337.4 66.0 L339.0 66.0 L340.7 66.0 L342.3 66.0 L344.0 66.0 L345.6 66.0 L347.2 66.0 L348.9 66.0 L350.5 66.0 L352.2 66.0 L353.8 66.0 L355.5 66.0 L357.1 66.0 L358.7 66.0 L360.4 66.0 L362.0 66.0 L363.7 66.0 L365.3 66.0 L367.0 66.0 L368.6 66.0" class="s-acc"/><path d="M40.0 146.0 L41.6 146.0 L43.3 146.0 L44.9 146.0 L46.6 146.0 L48.2 146.0 L49.9 146.0 L51.5 146.0 L53.1 146.0 L54.8 146.0 L56.4 146.0 L58.1 146.0 L59.7 146.0 L61.4 146.0 L63.0 146.0 L64.6 146.0 L66.3 146.0 L67.9 146.0 L69.6 146.0 L71.2 146.0 L72.9 146.0 L74.5 146.0 L76.1 146.0 L77.8 146.0 L79.4 146.0 L81.1 146.0 L82.7 146.0 L84.4 146.0 L86.0 146.0 L87.6 146.0 L89.3 146.0 L90.9 146.0 L92.6 146.0 L94.2 146.0 L95.9 146.0 L97.5 146.0 L99.1 146.0 L100.8 146.0 L102.4 146.0 L104.1 146.0 L105.7 146.0 L107.4 146.0 L109.0 146.0 L110.6 146.0 L112.3 146.0 L113.9 146.0 L115.6 146.0 L117.2 146.0 L118.9 146.0 L120.5 146.0 L122.1 146.0 L123.8 146.0 L125.4 146.0 L127.1 146.0 L128.7 146.0 L130.4 146.0 L132.0 146.0 L133.7 146.0 L135.3 146.0 L136.9 145.9 L138.6 145.9 L140.2 145.9 L141.9 145.8 L143.5 145.8 L145.2 145.7 L146.8 145.6 L148.4 145.5 L150.1 145.3 L151.7 145.1 L153.4 144.9 L155.0 144.5 L156.7 144.2 L158.3 143.7 L159.9 143.2 L161.6 142.6 L163.2 141.9 L164.9 141.1 L166.5 140.3 L168.2 139.3 L169.8 138.3 L171.4 137.3 L173.1 136.2 L174.7 135.2 L176.4 134.1 L178.0 133.1 L179.7 132.2 L181.3 131.4 L182.9 130.7 L184.6 130.1 L186.2 129.8 L187.9 129.6 L189.5 129.6 L191.2 129.8 L192.8 130.2 L194.4 130.8 L196.1 131.5 L197.7 132.4 L199.4 133.4 L201.0 134.5 L202.7 135.7 L204.3 136.9 L205.9 138.2 L207.6 139.5 L209.2 140.8 L210.9 142.0 L212.5 143.3 L214.2 144.4 L215.8 145.6 L217.4 146.7 L219.1 147.8 L220.7 148.9 L222.4 149.9 L224.0 150.8 L225.7 151.8 L227.3 152.7 L228.9 153.5 L230.6 154.3 L232.2 155.1 L233.9 155.7 L235.5 156.3 L237.2 156.9 L238.8 157.3 L240.4 157.6 L242.1 157.8 L243.7 158.0 L245.4 158.0 L247.0 157.9 L248.7 157.7 L250.3 157.4 L251.9 157.0 L253.6 156.5 L255.2 156.0 L256.9 155.4 L258.5 154.7 L260.2 154.0 L261.8 153.3 L263.4 152.6 L265.1 151.8 L266.7 151.1 L268.4 150.3 L270.0 149.6 L271.7 148.8 L273.3 148.1 L274.9 147.3 L276.6 146.5 L278.2 145.7 L279.9 144.9 L281.5 144.1 L283.2 143.3 L284.8 142.4 L286.5 141.6 L288.1 140.7 L289.7 140.0 L291.4 139.2 L293.0 138.6 L294.7 138.0 L296.3 137.6 L298.0 137.3 L299.6 137.1 L301.2 137.1 L302.9 137.2 L304.5 137.5 L306.2 137.8 L307.8 138.3 L309.5 138.9 L311.1 139.5 L312.7 140.2 L314.4 140.9 L316.0 141.6 L317.7 142.2 L319.3 142.8 L321.0 143.3 L322.6 143.8 L324.2 144.3 L325.9 144.6 L327.5 144.9 L329.2 145.2 L330.8 145.4 L332.5 145.5 L334.1 145.7 L335.7 145.8 L337.4 145.8 L339.0 145.9 L340.7 145.9 L342.3 145.9 L344.0 146.0 L345.6 146.0 L347.2 146.0 L348.9 146.0 L350.5 146.0 L352.2 146.0 L353.8 146.0 L355.5 146.0 L357.1 146.0 L358.7 146.0 L360.4 146.0 L362.0 146.0 L363.7 146.0 L365.3 146.0 L367.0 146.0 L368.6 146.0" fill="none" style="stroke:var(--accent-2);stroke-width:2"/>
+        <text x="24" y="34" class="t">X(t)</text><text x="240" y="122" class="t">Y(t) = aX(t − D)</text>
+        <path d="M102 40 V172 M188.8 122 V172" class="s-line" style="stroke-dasharray:4 3"/><path d="M104 168 H187 M181 164 L187 168 L181 172" class="s-line"/><text x="145" y="186" text-anchor="middle" class="t-dim">D만큼 늦다</text>
+        <line x1="420" y1="146" x2="730" y2="146" class="s-axis"/><line x1="575" y1="156" x2="575" y2="52" class="s-axis"/>
+        <path d="M426.2 146.0 L427.4 146.0 L428.7 146.0 L429.9 146.0 L431.2 146.0 L432.4 146.0 L433.6 146.0 L434.9 146.0 L436.1 146.0 L437.4 146.0 L438.6 146.0 L439.8 146.0 L441.1 146.0 L442.3 146.0 L443.6 146.0 L444.8 146.0 L446.0 146.0 L447.3 146.0 L448.5 146.0 L449.8 146.0 L451.0 146.0 L452.2 146.0 L453.5 146.0 L454.7 146.0 L456.0 146.0 L457.2 146.0 L458.4 146.0 L459.7 146.0 L460.9 146.0 L462.2 146.0 L463.4 146.0 L464.6 146.0 L465.9 146.0 L467.1 146.0 L468.4 146.0 L469.6 146.0 L470.8 146.0 L472.1 146.0 L473.3 146.0 L474.6 146.0 L475.8 146.0 L477.0 146.0 L478.3 146.0 L479.5 146.0 L480.8 146.0 L482.0 146.0 L483.2 146.0 L484.5 146.0 L485.7 146.0 L487.0 146.0 L488.2 146.0 L489.4 146.0 L490.7 146.0 L491.9 146.0 L493.2 146.0 L494.4 146.0 L495.6 146.0 L496.9 146.0 L498.1 146.0 L499.4 146.0 L500.6 146.0 L501.8 146.0 L503.1 146.0 L504.3 146.0 L505.6 146.0 L506.8 146.0 L508.0 146.0 L509.3 146.0 L510.5 146.0 L511.8 146.0 L513.0 146.0 L514.2 146.0 L515.5 146.0 L516.7 146.0 L518.0 146.0 L519.2 146.0 L520.4 146.0 L521.7 146.0 L522.9 146.0 L524.2 146.0 L525.4 146.0 L526.6 146.0 L527.9 145.9 L529.1 145.9 L530.4 145.9 L531.6 145.9 L532.8 145.9 L534.1 145.9 L535.3 145.9 L536.6 145.9 L537.8 145.9 L539.0 145.9 L540.3 145.9 L541.5 145.9 L542.8 145.9 L544.0 145.9 L545.2 145.9 L546.5 145.9 L547.7 145.8 L549.0 145.8 L550.2 145.8 L551.4 145.8 L552.7 145.8 L553.9 145.8 L555.2 145.8 L556.4 145.8 L557.6 145.7 L558.9 145.7 L560.1 145.7 L561.4 145.7 L562.6 145.7 L563.8 145.6 L565.1 145.6 L566.3 145.6 L567.6 145.6 L568.8 145.5 L570.0 145.5 L571.3 145.5 L572.5 145.4 L573.8 145.4 L575.0 145.3 L576.2 145.3 L577.5 145.2 L578.7 145.2 L580.0 145.1 L581.2 145.1 L582.4 145.0 L583.7 145.0 L584.9 144.9 L586.2 144.8 L587.4 144.7 L588.6 144.6 L589.9 144.5 L591.1 144.4 L592.4 144.3 L593.6 144.2 L594.8 144.1 L596.1 144.0 L597.3 143.8 L598.6 143.7 L599.8 143.5 L601.0 143.3 L602.3 143.1 L603.5 142.9 L604.8 142.7 L606.0 142.5 L607.2 142.3 L608.5 142.0 L609.7 141.7 L611.0 141.4 L612.2 141.1 L613.4 140.8 L614.7 140.4 L615.9 140.1 L617.2 139.6 L618.4 139.2 L619.6 138.7 L620.9 138.2 L622.1 137.7 L623.4 137.1 L624.6 136.5 L625.8 135.9 L627.1 135.2 L628.3 134.4 L629.6 133.6 L630.8 132.8 L632.0 131.9 L633.3 130.9 L634.5 129.9 L635.8 128.7 L637.0 127.5 L638.2 126.3 L639.5 124.9 L640.7 123.5 L642.0 121.9 L643.2 120.2 L644.4 118.5 L645.7 116.6 L646.9 114.5 L648.2 112.4 L649.4 110.1 L650.6 107.6 L651.9 104.9 L653.1 102.1 L654.4 99.1 L655.6 95.8 L656.8 92.4 L658.1 88.7 L659.3 84.7 L660.6 80.5 L661.8 76.0 L663.0 80.5 L664.3 84.7 L665.5 88.7 L666.8 92.4 L668.0 95.8 L669.2 99.1 L670.5 102.1 L671.7 104.9 L673.0 107.6 L674.2 110.1 L675.4 112.4 L676.7 114.5 L677.9 116.6 L679.2 118.5 L680.4 120.2 L681.6 121.9 L682.9 123.5 L684.1 124.9 L685.4 126.3 L686.6 127.5 L687.8 128.7 L689.1 129.9 L690.3 130.9 L691.6 131.9 L692.8 132.8 L694.0 133.6 L695.3 134.4 L696.5 135.2 L697.8 135.9 L699.0 136.5 L700.2 137.1 L701.5 137.7 L702.7 138.2 L704.0 138.7 L705.2 139.2 L706.4 139.6 L707.7 140.1 L708.9 140.4 L710.2 140.8 L711.4 141.1 L712.6 141.4 L713.9 141.7 L715.1 142.0 L716.4 142.3 L717.6 142.5 L718.8 142.7 L720.1 142.9 L721.3 143.1 L722.6 143.3 L723.8 143.5" class="s-acc"/><path d="M426.2 143.5 L427.4 143.3 L428.7 143.1 L429.9 142.9 L431.2 142.7 L432.4 142.5 L433.6 142.3 L434.9 142.0 L436.1 141.7 L437.4 141.4 L438.6 141.1 L439.8 140.8 L441.1 140.4 L442.3 140.1 L443.6 139.6 L444.8 139.2 L446.0 138.7 L447.3 138.2 L448.5 137.7 L449.8 137.1 L451.0 136.5 L452.2 135.9 L453.5 135.2 L454.7 134.4 L456.0 133.6 L457.2 132.8 L458.4 131.9 L459.7 130.9 L460.9 129.9 L462.2 128.7 L463.4 127.5 L464.6 126.3 L465.9 124.9 L467.1 123.5 L468.4 121.9 L469.6 120.2 L470.8 118.5 L472.1 116.6 L473.3 114.5 L474.6 112.4 L475.8 110.1 L477.0 107.6 L478.3 104.9 L479.5 102.1 L480.8 99.1 L482.0 95.8 L483.2 92.4 L484.5 88.7 L485.7 84.7 L487.0 80.5 L488.2 76.0 L489.4 80.5 L490.7 84.7 L491.9 88.7 L493.2 92.4 L494.4 95.8 L495.6 99.1 L496.9 102.1 L498.1 104.9 L499.4 107.6 L500.6 110.1 L501.8 112.4 L503.1 114.5 L504.3 116.6 L505.6 118.5 L506.8 120.2 L508.0 121.9 L509.3 123.5 L510.5 124.9 L511.8 126.3 L513.0 127.5 L514.2 128.7 L515.5 129.9 L516.7 130.9 L518.0 131.9 L519.2 132.8 L520.4 133.6 L521.7 134.4 L522.9 135.2 L524.2 135.9 L525.4 136.5 L526.6 137.1 L527.9 137.7 L529.1 138.2 L530.4 138.7 L531.6 139.2 L532.8 139.6 L534.1 140.1 L535.3 140.4 L536.6 140.8 L537.8 141.1 L539.0 141.4 L540.3 141.7 L541.5 142.0 L542.8 142.3 L544.0 142.5 L545.2 142.7 L546.5 142.9 L547.7 143.1 L549.0 143.3 L550.2 143.5 L551.4 143.7 L552.7 143.8 L553.9 144.0 L555.2 144.1 L556.4 144.2 L557.6 144.3 L558.9 144.4 L560.1 144.5 L561.4 144.6 L562.6 144.7 L563.8 144.8 L565.1 144.9 L566.3 145.0 L567.6 145.0 L568.8 145.1 L570.0 145.1 L571.3 145.2 L572.5 145.2 L573.8 145.3 L575.0 145.3 L576.2 145.4 L577.5 145.4 L578.7 145.5 L580.0 145.5 L581.2 145.5 L582.4 145.6 L583.7 145.6 L584.9 145.6 L586.2 145.6 L587.4 145.7 L588.6 145.7 L589.9 145.7 L591.1 145.7 L592.4 145.7 L593.6 145.8 L594.8 145.8 L596.1 145.8 L597.3 145.8 L598.6 145.8 L599.8 145.8 L601.0 145.8 L602.3 145.8 L603.5 145.9 L604.8 145.9 L606.0 145.9 L607.2 145.9 L608.5 145.9 L609.7 145.9 L611.0 145.9 L612.2 145.9 L613.4 145.9 L614.7 145.9 L615.9 145.9 L617.2 145.9 L618.4 145.9 L619.6 145.9 L620.9 145.9 L622.1 145.9 L623.4 146.0 L624.6 146.0 L625.8 146.0 L627.1 146.0 L628.3 146.0 L629.6 146.0 L630.8 146.0 L632.0 146.0 L633.3 146.0 L634.5 146.0 L635.8 146.0 L637.0 146.0 L638.2 146.0 L639.5 146.0 L640.7 146.0 L642.0 146.0 L643.2 146.0 L644.4 146.0 L645.7 146.0 L646.9 146.0 L648.2 146.0 L649.4 146.0 L650.6 146.0 L651.9 146.0 L653.1 146.0 L654.4 146.0 L655.6 146.0 L656.8 146.0 L658.1 146.0 L659.3 146.0 L660.6 146.0 L661.8 146.0 L663.0 146.0 L664.3 146.0 L665.5 146.0 L666.8 146.0 L668.0 146.0 L669.2 146.0 L670.5 146.0 L671.7 146.0 L673.0 146.0 L674.2 146.0 L675.4 146.0 L676.7 146.0 L677.9 146.0 L679.2 146.0 L680.4 146.0 L681.6 146.0 L682.9 146.0 L684.1 146.0 L685.4 146.0 L686.6 146.0 L687.8 146.0 L689.1 146.0 L690.3 146.0 L691.6 146.0 L692.8 146.0 L694.0 146.0 L695.3 146.0 L696.5 146.0 L697.8 146.0 L699.0 146.0 L700.2 146.0 L701.5 146.0 L702.7 146.0 L704.0 146.0 L705.2 146.0 L706.4 146.0 L707.7 146.0 L708.9 146.0 L710.2 146.0 L711.4 146.0 L712.6 146.0 L713.9 146.0 L715.1 146.0 L716.4 146.0 L717.6 146.0 L718.8 146.0 L720.1 146.0 L721.3 146.0 L722.6 146.0 L723.8 146.0" fill="none" style="stroke:var(--text-dim);stroke-width:1.8;stroke-dasharray:5 4"/>
+        <text x="661.8" y="64" text-anchor="middle" class="t-acc">R_YX(τ)</text><text x="488.2" y="64" text-anchor="middle" class="t-dim">R_XY(τ)</text>
+        <g class="t-mono" text-anchor="middle"><text x="661.8" y="164">+D</text><text x="488.2" y="164">−D</text><text x="575" y="170">0</text></g>
+        <text x="575" y="188" text-anchor="middle" class="t-dim">늦은 쪽을 앞에 쓰면 봉우리가 양의 지연에 선다</text><text x="575" y="34" text-anchor="middle" class="t">순서를 바꾸면 좌우가 뒤집힌다</text>
+      </svg>
+      <figcaption><b>그림 5-3.</b> 부호 약속. 이 책은 첨자의 앞 신호를 +τ 민다. 문헌과 도구마다 약속이 다르므로, 지연을 아는 신호 하나로 먼저 확인하는 편이 안전하다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 5.7 (봉우리가 보이려면)</strong> \(X[n]\)은 분산 1인 백색 수열, \(Y[n]=0.5X[n-3]+N[n]\), \(\operatorname{Var}(N)=0.75\)이다. \(R_{YX}[3]=0.5\)이고 나머지는 0이다. \(R_Y[0]=0.25+0.75=1\)이므로 상관 계수도 0.5다. 무관한 지연의 추정값은 표준편차 약 \(1/\sqrt N\)으로 흔들리므로, 봉우리가 \(5\sigma\)를 넘으려면 \(0.5\gt5/\sqrt N\), 즉 \(N\gt100\)이면 된다. 계수가 0.05로 10분의 1이면 필요한 길이는 100배인 \(10^4\)이다.</div>
+    <p>두 신호가 모두 느리게 변할 때는 조심해야 합니다. 서로 무관해도 \(\hat\rho_{XY}\)의 분산은 약 \(\frac1N\sum_i\rho_X[i]\rho_Y[i]\)라서, 둘 다 상관 시간이 길면 우연히 큰 값이 쉽게 나옵니다. 추세가 있는 두 신호는 더합니다. 아이스크림 판매량과 전력 소비량처럼 함께 오르내리는 바깥 원인이 있으면, 큰 교차상관은 진짜이지만 한쪽이 다른 쪽을 일으킨다는 뜻은 아닙니다. 추세를 먼저 없애는 법은 <a href="nonstationary.html#trend">18장</a>에서 다룹니다.</p>
+  </section>
+
+  <!-- =============================================================== 7 -->
+  <section id="delay">
+    <h2>지연 추정: 레이더, GPS, 음원의 방향</h2>
+    <p>레이더는 파형 \(s\)를 쏘고 메아리 \(y[n]=a\,s[n-D]+N[n]\)을 받습니다. \(s\)를 알고 있으니 밀어 가며 곱해 더하는 상관기를 만들 수 있습니다.</p>
+    <div class="formula">$$r[k]=\sum_{n}y[n+k]\,s[n]=a\sum_n s[n+k-D]\,s[n]+(\text{잡음})$$
+      <div class="where">첫 항은 \(s\)의 자기상관을 \(D\)로 옮긴 것. \(k=D\)에서 \(a\sum s^2\)으로 최대다.</div></div>
+    <div class="callout deep"><strong>정리 5.9 (상관의 이득)</strong> \(s\)가 ±1 부호 \(N\)개이고 잡음이 분산 \(\sigma^2\)인 백색이면, 맞는 자리에서 상관기 출력의 신호 대 잡음비는 표본 하나의 신호 대 잡음비의 \(N\)배다.
+      <div class="formula">$$\text{SNR}_{\text{out}}=\frac{(aN)^2}{N\sigma^2}=N\,\frac{a^2}{\sigma^2}$$</div>
+      <b>증명.</b> 신호는 크기 \(a\)인 항 \(N\)개가 같은 부호로 더해져 \(aN\), 잡음은 무상관인 항 \(N\)개가 더해져 분산 \(N\sigma^2\)이다. ∎</div>
+    <p>신호는 \(N\)배, 잡음은 \(\sqrt N\)배로 자란다는 것이 전부입니다. 잡음 속에서 아는 신호를 찾는 가장 좋은 선형 방법이기도 하며, 그 증명은 <a href="filters.html#matched">16장의 정합 필터</a>에 있습니다.</p>
+    <div class="callout"><strong>예제 5.8 (레이더의 거리)</strong> 부호 한 칸이 0.1 µs인 ±1 부호를 쏘고, 메아리의 표본당 SNR이 −20 dB(0.01)이다. 가능한 지연 3000개를 뒤진다.
+      <ol>
+        <li>거리는 왕복이므로 \(d=cD/2\). 200 µs 뒤의 봉우리는 30 km, 한 칸은 15 m다.</li>
+        <li>\(N=1000\): 출력 SNR 10, 봉우리는 \(\sqrt{10}=3.2\sigma\). 그런데 잡음만 있는 자리 3000개 중 가장 큰 값이 보통 \(3.5\sigma\) 근처다. 맞는 자리가 가장 높을 확률은 약 36%뿐이다.</li>
+        <li>\(N=4000\): \(6.3\sigma\). 성공 확률 99.5%. 이득이 6 dB 늘었을 뿐인데 결과는 전혀 다르다.</li>
+      </ol>
+      뒤질 자리가 많을수록 문턱이 올라간다. 예제 5.6과 같은 이야기다.</div>
+
+    <div class="sim" id="sim-ac-radar">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>레이더: 묻힌 메아리의 거리</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ac-two">
+          <div><canvas id="ac-cv-ra"></canvas><span class="ac-cap">받은 신호 y (회색)와 숨은 메아리 a·s (주황)</span></div>
+          <div><canvas id="ac-cv-ra2"></canvas><span class="ac-cap">상관기 출력(단위 σ). 점선은 참 거리</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>부호 길이 N <output id="ac-ra-n-out"></output></span><input type="range" id="ac-ra-n" ></label>
+          <label class="ctrl"><span>표본당 SNR (dB) <output id="ac-ra-s-out"></output></span><input type="range" id="ac-ra-s" min="-30" max="10" step="1" value="-15"></label>
+          <label class="ctrl"><span>표적 거리 (km) <output id="ac-ra-d-out"></output></span><input type="range" id="ac-ra-d" min="1.5" max="13.5" step="0.015" value="6"></label>
+          <div class="btn-row"><button class="btn primary" id="ac-ra-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">추정 거리 / 참 거리 (km)</span><span class="v" id="ac-ra-e">—</span></div>
+        <div class="stat"><span class="k">출력 SNR: N·SNR (dB)</span><span class="v" id="ac-ra-o">—</span></div>
+        <div class="stat"><span class="k">봉우리 / 가장 높은 가짜 봉우리</span><span class="v" id="ac-ra-k">—</span></div>
+        <div class="stat"><span class="k">200번 중 맞힌 비율</span><span class="v" id="ac-ra-p">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 첫 화면에서 메아리는 잡음에 묻혀 보이지 않지만 봉우리는 뚜렷합니다. ② SNR을 −20 dB로 내리고 N을 255에서 1023, 2047로 늘려 보세요. 맞힌 비율이 약 10%에서 50%, 90%로 바뀝니다. ③ N이 무엇이든 비율은 출력 SNR로 정해집니다. 10 dB 부근에서 절반이고, 15 dB면 거의 언제나 맞고, 5 dB면 대개 틀립니다. ④ 거리를 끌면(아래 그림에서도 끌 수 있습니다) 봉우리가 따라 움직입니다. 모델: 한 칸 0.1 µs(15 m), 랜덤 ±1 부호, 표적 하나, 지연 후보 1001개. 표적이 움직이지 않아 도플러는 없습니다.</div>
+    </div>
+
+    <p>GPS는 여기에 한 가지를 더합니다. 위성 여러 개가 같은 주파수로 동시에 쏘기 때문에, 부호는 자기 자신과는 어긋났을 때 거의 0이어야 하고 <b>다른 위성의 부호와는 언제나 거의 0</b>이어야 합니다. 민간용 C/A 부호는 1023개의 ±1로 되어 있고 1 ms마다 되풀이되며, 어긋난 자리의 상관값이 \(-1,\,-65,\,63\) 셋뿐입니다. 맞는 자리는 1023이므로 가장 큰 어긋난 값도 24 dB 아래입니다.</p>
+
+    <div class="sim" id="sim-ac-gps">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>GPS: 위성마다 다른 부호</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ac-two">
+          <div><canvas id="ac-cv-gp"></canvas><span class="ac-cap">받은 신호의 처음 100칸 (위성 네 개 + 잡음)</span></div>
+          <div><canvas id="ac-cv-gp2"></canvas><span class="ac-cap">고른 위성의 부호로 상관: 지연 0–1022칸</span></div>
+        </div>
+        <div class="sim-controls">
+          <div class="ctrl"><span>찾을 위성 (PRN)</span><div class="seg" id="ac-gp-k"><button data-value="1" class=on>1</button><button data-value="2">2</button><button data-value="3">3</button><button data-value="4">4</button><button data-value="5">5</button><button data-value="6">6</button><button data-value="7">7</button><button data-value="8">8</button></div></div>
+          <label class="ctrl"><span>위성당 SNR (dB) <output id="ac-gp-s-out"></output></span><input type="range" id="ac-gp-s" min="-30" max="0" step="1" value="-19"></label>
+          <label class="ctrl"><span>겹쳐 더하는 시간 (ms) <output id="ac-gp-m-out"></output></span><input type="range" id="ac-gp-m" ></label>
+          <div class="btn-row"><button class="btn primary" id="ac-gp-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">최고 봉우리의 지연 (칸)</span><span class="v" id="ac-gp-d">—</span></div>
+        <div class="stat"><span class="k">참 지연</span><span class="v" id="ac-gp-t">—</span></div>
+        <div class="stat"><span class="k">봉우리 / 잡음 표준편차</span><span class="v" id="ac-gp-z">—</span></div>
+        <div class="stat"><span class="k">판정 (문턱 5.5)</span><span class="v" id="ac-gp-j">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① PRN 1, 3, 6, 8은 하늘에 있고 2, 4, 5, 7은 없습니다. 없는 위성을 고르면 어디에도 봉우리가 서지 않습니다. ② SNR −19 dB에서 1 ms만 더하면 봉우리가 4σ 안팎이라 문턱을 넘지 못하고, 엉뚱한 자리가 더 높은 때도 많습니다. 10 ms를 더하면 8–12σ가 됩니다. ③ SNR을 0 dB로 올리면 1 ms를 더하나 20 ms를 더하나 비가 12–15σ에서 거의 그대로입니다. 바닥을 만드는 것이 잡음이 아니라 다른 위성 부호의 새어 듦(최대 65/1023)이어서, 오래 더해도 줄지 않습니다. 모델: 실제 C/A 부호 생성기로 만든 부호, 한 칸에 표본 하나, 네 위성의 세기가 같음. 반송파·도플러·항법 데이터의 부호 바뀜은 뺐습니다. 표의 잡음 표준편차는 상관 출력 바닥의 크기(중앙값에서 추정)라 이 새어 듦도 포함합니다.</div>
+    </div>
+
+    <p>한 칸은 \(1/1.023\) µs, 빛으로 약 293 m입니다. 실제 수신기는 봉우리 양쪽의 값을 비교해 한 칸의 100분의 1 정도까지 자리를 읽고, 위성 네 개의 지연에서 위치 셋과 시계 오차 하나를 풉니다(<a href="https://system.euiyun.com/car/chapters/sensors.html#gnss">CarBook</a>).</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 206" role="img" aria-label="두 마이크에 비스듬히 도착하는 소리는 경로 차 d sin 세타만큼 늦게 도착한다는 그림">
+        <rect x="8" y="8" width="744" height="190" rx="10" class="f-surface"/>
+        <path d="M120 156 H350" class="s-axis"/>
+        <circle cx="150" cy="156" r="8" class="f-acc"/><circle cx="310" cy="156" r="8" style="fill:var(--accent-2)"/>
+        <text x="150" y="184" text-anchor="middle" class="t">마이크 1</text><text x="310" y="184" text-anchor="middle" class="t">마이크 2</text>
+        <path d="M230 156 V40" class="s-line" style="stroke-dasharray:4 4"/>
+        <g class="s-line"><path d="M210 52.1 L155 147.3 M151.6 137.3 L155 147.3 L165.4 145.3"/><path d="M370 52.1 L315 147.3 M311.6 137.3 L315 147.3 L325.4 145.3"/></g>
+        <path d="M310 156 L190 86.7" style="stroke:var(--text-faint);stroke-dasharray:4 4"/>
+        <path d="M150 156 L190 86.7" style="stroke:var(--accent);stroke-width:4"/>
+        <text x="120" y="112" text-anchor="middle" class="t-acc">d sin θ</text>
+        <text x="230" y="174" text-anchor="middle" class="t-mono">d</text><text x="258" y="150" class="t-mono">θ</text><text x="236" y="56" class="t-dim">정면</text><text x="352" y="44" class="t-dim">멀리 있는 음원의 소리</text>
+        <text x="440" y="96" class="t">왼쪽 마이크까지 d sin θ만큼 더 간다</text>
+        <text x="440" y="120" class="t">지연 τ = d sin θ / c</text>
+        <text x="440" y="144" class="t-acc">θ = arcsin(cτ / d)</text>
+        <text x="440" y="168" class="t-dim">τ는 두 마이크 신호의 교차상관 봉우리에서</text>
+      </svg>
+      <figcaption><b>그림 5-4.</b> 마이크 두 개로 방향 찾기. 사람이 좌우를 구별할 때도 두 귀에 닿는 시간 차이를 쓴다.</figcaption>
+    </figure>
+    <div class="callout"><strong>예제 5.9 (소리의 거리와 방향)</strong> 음속은 343 m/s이다.
+      <ol>
+        <li>초음파 센서의 메아리가 5.8 ms 뒤에 왔다: \(343\times0.0058/2=0.995\) m.</li>
+        <li>20 cm 떨어진 두 마이크의 교차상관 봉우리가 0.30 ms: \(\sin\theta=343\times0.0003/0.2=0.515\), \(\theta=31.0°\). 가능한 최대 지연은 \(0.2/343=0.58\) ms이므로 그 밖의 봉우리는 볼 필요가 없다.</li>
+        <li>48 kHz로 표본화하면 한 표본이 정면 부근에서 \(\arcsin(343/48000/0.2)=2.05°\)에 해당한다. 더 정밀하게 하려면 봉우리와 양옆 세 점에 포물선을 맞춰 꼭대기를 표본 사이에서 찾는다.</li>
+      </ol></div>
+    <p>봉우리의 폭도 중요합니다. \(R_{YX}(\tau)=aR_X(\tau-D)\)이므로 봉우리는 \(X\)의 자기상관만큼 넓습니다. 순음처럼 자기상관이 주기적이면 똑같은 봉우리가 여러 개라 지연을 정할 수 없고, 백색에 가까울수록 봉우리가 바늘처럼 섭니다. 거리를 잘 재는 신호가 잡음처럼 생긴 까닭입니다.</p>
+  </section>
+
+  <!-- =============================================================== 8 -->
+  <section id="hidden-period">
+    <h2>잡음에 묻힌 주기 찾기</h2>
+    <p>쏜 신호를 모르고, 주기적인 무언가가 있는지조차 모를 때는 신호를 자기 자신과 상관시킵니다. \(X(t)=A\cos(2\pi f_0t+\Theta)+N(t)\)이면 정리 5.2의 5번에서</p>
+    <div class="formula">$$R_X(\tau)=\frac{A^2}{2}\cos2\pi f_0\tau+R_N(\tau)$$
+      <div class="where">잡음의 몫은 상관 시간 안에서 사라지고, 주기 성분은 아무리 멀리 밀어도 남는다.</div></div>
+    <p>원점 근처를 버리고 먼 지연을 보면 물결만 남습니다. 실제 기록에서는 추정 오차가 바닥에 깔리므로 물결의 크기 \(A^2/2\)와 오차 \(\approx R_X(0)/\sqrt N\)을 비교해야 합니다.</p>
+    <div class="callout"><strong>예제 5.10 (얼마나 길어야 보이나)</strong> \(A=1\), 백색잡음의 \(\sigma=2\)이면 사인파의 전력은 0.5, 잡음은 4로 SNR은 \(0.125\) (−9 dB)이다.
+      <ol>
+        <li>\(N=200\): 물결 0.5, 오차 \(4.5/\sqrt{200}=0.32\). 보일 듯 말 듯하다.</li>
+        <li>\(N=2000\): 오차 0.10. 물결이 5배로 뚜렷하다.</li>
+      </ol></div>
+    <p>자기상관이 가장 예민한 방법은 아닙니다. 잡음 섞인 신호끼리 곱하므로 잡음×잡음 항이 생기고, 물결 대 오차의 비를 제곱하면 대략 \(N\cdot\text{SNR}^2\)입니다. 주파수를 아는 깨끗한 사인파와 상관시키면 \(N\cdot\text{SNR}\)입니다. 위 예에서 31 대 250입니다. SNR이 1보다 작을수록 제곱의 손해가 큽니다. 다만 물결이 여러 주기에 걸쳐 이어지므로 그 전체에 코사인을 맞추면 손해를 상당히 되찾고, 이를 모든 주파수에 대해 한꺼번에 하는 것이 다음 장의 스펙트럼입니다. 자기상관은 사인파가 아닌 주기 신호, 예컨대 심박이나 목소리처럼 배음이 많은 신호의 기본 주기를 찾을 때 특히 편리합니다.</p>
+
+    <div class="sim" id="sim-ac-hidden">
+      <div class="sim-head"><span class="sim-tag">SIMULATOR</span><h3>묻힌 사인파 찾기</h3></div>
+      <div class="sim-body side">
+        <div class="sim-view ac-two">
+          <div><canvas id="ac-cv-hi"></canvas><span class="ac-cap">기록의 처음 300표본. 주황은 숨은 사인파</span></div>
+          <div><canvas id="ac-cv-hi2"></canvas><span class="ac-cap">표본 자기상관(점·선)과 이론 물결(점선)</span></div>
+          <div><canvas id="ac-cv-hi3"></canvas><span class="ac-cap">주기 후보마다 코사인을 맞춘 크기</span></div>
+        </div>
+        <div class="sim-controls">
+          <label class="ctrl"><span>SNR (dB) <output id="ac-hi-s-out"></output></span><input type="range" id="ac-hi-s" min="-20" max="6" step="1" value="-9"></label>
+          <label class="ctrl"><span>표본 수 N <output id="ac-hi-n-out"></output></span><input type="range" id="ac-hi-n" ></label>
+          <label class="ctrl"><span>참 주기 (표본) <output id="ac-hi-p-out"></output></span><input type="range" id="ac-hi-p" min="8" max="50" step="0.5" value="25"></label>
+          <label class="check"><input type="checkbox" id="ac-hi-c"> 잡음에 상관을 준다 (φ = 0.8)</label>
+          <div class="btn-row"><button class="btn primary" id="ac-hi-new">다시 뽑기</button></div>
+        </div>
+      </div>
+      <div class="sim-readout">
+        <div class="stat"><span class="k">추정 주기 / 참 주기</span><span class="v" id="ac-hi-e">—</span></div>
+        <div class="stat"><span class="k">물결 A²/2: 추정 / 참</span><span class="v" id="ac-hi-a">—</span></div>
+        <div class="stat"><span class="k">한 지연의 오차 (이론)</span><span class="v" id="ac-hi-o">—</span></div>
+        <div class="stat"><span class="k">물결 / 오차</span><span class="v" id="ac-hi-r">—</span></div>
+      </div>
+      <div class="sim-note">해볼 것: ① 첫 화면의 위쪽 기록에서 주기를 눈으로 찾아 보고, 가운데 그림과 비교하세요. ② N = 200으로 줄이면 자기상관에도 물결이 흐릿하고, 5000으로 늘리면 또렷해집니다. ③ SNR −20 dB, N = 5000에서는 물결이 한 지연의 오차보다도 작아 가운데 그림에서 찾기 어렵지만, 아래 그림의 봉우리는 대개 제자리에 섭니다. 여러 지연을 함께 쓴 덕입니다. ④ 잡음에 상관을 주면 원점 근처에 잡음의 언덕이 생깁니다. 그 언덕을 주기로 읽지 않도록 지연 20부터 맞춥니다. 모델: 사인파의 진폭 1, 위상 랜덤, 지연 20–200에 코사인을 맞춤.</div>
+    </div>
+
+    <div class="callout"><strong>심박 측정기와 조율기</strong> 손목 시계의 광센서 파형에서 심박을 찾을 때 자기상관의 원점이 아닌 첫 봉우리를 읽습니다. 봉우리가 0.8 s에 있으면 분당 \(60/0.8=75\)회입니다. 조심할 점은 두 배와 절반의 착각입니다. 주기 \(T_0\)의 신호는 \(2T_0\)에서도 똑같이 닮아서 봉우리 높이가 같고, 잡음 때문에 \(2T_0\)이 조금 더 높으면 심박이 절반으로 읽힙니다. 그래서 충분히 높은 봉우리 가운데 <b>가장 짧은</b> 지연을 고릅니다. 기타 조율기가 음 높이를 찾는 방법도 같습니다(<a href="https://music.euiyun.com/guitar/chapters/tuning.html">GuitarBook</a>).</div>
+  </section>
+
+  <!-- =============================================================== 9 -->
+  <section id="uses">
+    <h2>이 도구가 쓰이는 곳</h2>
+    <p>자기상관은 다음 장부터 거의 모든 계산의 입력이고, 교차상관은 아는 것을 모르는 것 속에서 찾는 기본 도구입니다.</p>
+    <div class="uses">
+      <a href="psd.html#wiener-khinchin"><small>6장 · 전력스펙트럼밀도</small>푸리에 변환하면 PSD<br><span>밀어서 닮은 정도를 주파수별 전력으로 바꾼다.</span></a>
+      <a href="lti-response.html#autocorrelation"><small>8장 · LTI 통과</small>필터를 지난 R(τ)<br><span>입력의 자기상관과 임펄스 응답으로 출력의 통계를 낸다.</span></a>
+      <a href="filters.html#correlator"><small>16장 · 정합 필터</small>상관기의 최적성<br><span>아는 신호를 찾는 선형 방법 중 가장 좋다.</span></a>
+      <a href="https://system.euiyun.com/car/chapters/sensors.html#radar"><small>CARBOOK</small>차량 레이더<br><span>쏜 신호와 받은 신호를 견주어 거리와 속도를 함께 낸다.</span></a>
+      <a href="https://computing.euiyun.com/stat/chapters/timeseries.html"><small>STATBOOK</small>시계열 분석<br><span>자기상관 그림으로 모형을 고르고 잔차를 검사한다.</span></a>
+      <a href="../../probability/chapters/stochastic.html#autocorrelation"><small>확률 책</small>확률 과정 입문<br><span>자기상관을 더 짧게 다시 보고 싶을 때.</span></a>
+    </div>
+  </section>
+
+  <!-- =============================================================== summary -->
+  <section class="keypoints" id="summary">
+    <h2>핵심 정리</h2>
+    <ol>
+      <li>\(R(\tau)=E[X(t+\tau)X(t)]\)는 밀어서 곱하고 평균한 값이다. \(E[(X(t+\tau)-X(t))^2]=2(R(0)-R(\tau))\).</li>
+      <li>\(R\)은 짝함수이고 원점이 최대이며 양의 준정부호다. 앞의 둘만으로는 부족하다. 사각형은 자기상관이 될 수 없다.</li>
+      <li>원점의 높이는 전력, 폭은 상관 시간, 남는 물결은 주기 성분, 바닥은 \(m^2\)이다. 원점이 뾰족하면 거친 파형, 둥글면 매끄러운 파형이다.</li>
+      <li>랜덤 이진파와 이동 평균은 삼각형, RC 잡음·랜덤 전신·AR(1)은 지수다. 자기상관이 같아도 파형은 다를 수 있다.</li>
+      <li>백색이면 \(\hat\rho[k]\)의 표준편차는 \(1/\sqrt N\)이다. 상관이 있으면 \(\sqrt{\sum\rho^2/N}\)으로 넓어지고, 여러 지연을 뒤지면 몇 개는 우연히 벗어난다.</li>
+      <li>\(R_{XY}(\tau)=R_{YX}(-\tau)\). \(Y\)가 \(X\)보다 \(D\) 늦으면 \(R_{YX}\)의 봉우리가 \(+D\)에 선다.</li>
+      <li>길이 \(N\)인 아는 부호와 상관시키면 SNR이 \(N\)배가 된다. 뒤지는 자리가 많으면 그만큼 높은 봉우리가 필요하다.</li>
+      <li>주기 성분은 먼 지연에 \(\frac{A^2}2\cos2\pi f_0\tau\)로 남는다. 오차 \(R(0)/\sqrt N\)보다 커야 보인다.</li>
+    </ol>
+  </section>
+
+  <!-- =============================================================== quiz -->
+  <section class="quiz-sec" id="quiz">
+    <h2>확인 퀴즈</h2>
+    <div class="quiz">
+      <div class="quiz-q"><p>Q1. \(R(\tau)=25+10e^{-2\lvert\tau\rvert}\)이고 경로마다 다른 직류 성분은 없다. 평균의 크기와 분산은?</p><div class="opts">
+        <button class="opt">5와 35</button>
+        <button class="opt">25와 10</button>
+        <button class="opt" data-correct>5와 10</button>
+        <button class="opt">10과 25</button>
+      </div><div class="quiz-exp">\(R(\infty)=m^2=25\)에서 \(\lvert m\rvert=5\), 분산은 \(R(0)-m^2=35-25=10\).</div></div>
+
+      <div class="quiz-q"><p>Q2. WSS 과정의 자기상관이 될 수 있는 것은?</p><div class="opts">
+        <button class="opt">\(\lvert\tau\rvert e^{-\lvert\tau\rvert}\)</button>
+        <button class="opt">\(e^{-\lvert\tau\rvert}\sin\tau\)</button>
+        <button class="opt">\(\lvert\tau\rvert\le1\)에서 1, 밖에서 0</button>
+        <button class="opt" data-correct>\(e^{-\lvert\tau\rvert}\cos5\tau\)</button>
+      </div><div class="quiz-exp">첫째는 원점이 0인데 다른 곳이 양수라 최대 조건에 어긋난다. 둘째는 홀함수다. 셋째는 예제 5.3처럼 음의 분산이 나온다. 넷째는 가능한 둘의 곱이다.</div></div>
+
+      <div class="quiz-q"><p>Q3. \(R(0)=9\)이고 \(R(\tau_1)=7\)이다. \(X(t+\tau_1)-X(t)\)의 제곱 평균은?</p><div class="opts">
+        <button class="opt">2</button>
+        <button class="opt" data-correct>4</button>
+        <button class="opt">16</button>
+        <button class="opt">32</button>
+      </div><div class="quiz-exp">\(2(R(0)-R(\tau_1))=2(9-7)=4\).</div></div>
+
+      <div class="quiz-q"><p>Q4. 비트 폭 2 µs, ±3 V이고 경계가 균등하게 랜덤인 이진파의 \(R(0.5\,\text{µs})\)는?</p><div class="opts">
+        <button class="opt">9 V²</button>
+        <button class="opt" data-correct>6.75 V²</button>
+        <button class="opt">2.25 V²</button>
+        <button class="opt">0</button>
+      </div><div class="quiz-exp">\(9(1-0.5/2)=6.75\). 경계를 걸칠 확률 1/4만큼 줄어든다.</div></div>
+
+      <div class="quiz-q"><p>Q5. 표본 2500개의 백색잡음에서 지연 1–100의 \(\hat\rho\)를 그렸더니 5개가 \(\pm0.0392\)를 벗어났다. 해석은?</p><div class="opts">
+        <button class="opt">주기가 다섯 개 숨어 있다</button>
+        <button class="opt">백색이 아니라는 증거다</button>
+        <button class="opt" data-correct>백색일 때 기대되는 개수다</button>
+        <button class="opt">띠를 잘못 계산했다</button>
+      </div><div class="quiz-exp">\(1.96/\sqrt{2500}=0.0392\)로 띠는 맞다. 95% 띠이므로 100개 중 평균 5개가 벗어난다.</div></div>
+
+      <div class="quiz-q"><p>Q6. \(Y(t)=X(t-3)+N(t)\)이고 \(N\)은 평균 0, \(X\)와 무상관이다. \(R_{XY}(\tau)=E[X(t+\tau)Y(t)]\)가 최대인 \(\tau\)는?</p><div class="opts">
+        <button class="opt">3</button>
+        <button class="opt">0</button>
+        <button class="opt" data-correct>−3</button>
+        <button class="opt">6</button>
+      </div><div class="quiz-exp">\(E[X(t+\tau)X(t-3)]=R_X(\tau+3)\)이므로 \(\tau=-3\). 늦은 쪽을 앞에 쓴 \(R_{YX}\)는 +3에서 최대다.</div></div>
+
+      <div class="quiz-q"><p>Q7. 길이 500인 부호로 출력 SNR 13 dB를 얻었다. 같은 메아리에서 20 dB를 얻으려면 길이는 대략?</p><div class="opts">
+        <button class="opt">770</button>
+        <button class="opt">1000</button>
+        <button class="opt" data-correct>2500</button>
+        <button class="opt">50000</button>
+      </div><div class="quiz-exp">SNR은 길이에 비례한다. 7 dB는 \(10^{0.7}\approx5\)배이므로 약 2500.</div></div>
+
+      <div class="quiz-q"><p>Q8. 손목 센서 신호의 자기상관에서 0.7 s와 1.4 s에 거의 같은 높이의 봉우리가 있다. 1.4 s 쪽이 약간 더 높다. 심박은?</p><div class="opts">
+        <button class="opt">분당 약 43회</button>
+        <button class="opt" data-correct>분당 약 86회</button>
+        <button class="opt">분당 약 129회</button>
+        <button class="opt">알 수 없다</button>
+      </div><div class="quiz-exp">주기 0.7 s인 신호는 1.4 s에서도 닮는다. 높이 차이는 추정 오차이므로 가장 짧은 봉우리를 골라 \(60/0.7\approx86\). 1.4 s가 참 주기라면 0.7 s에는 같은 높이의 봉우리가 없어야 한다.</div></div>
+
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================================================================ 이 장의 도우미 */
+const AC = {
+  /** 소수 d자리, 음수 부호는 − */
+  n(v, d = 2) { if (!isFinite(v)) return "—"; const s = v.toFixed(d); return (Number(s) === 0 ? s.replace("-", "") : s).replace("-", "−"); },
+  $: (id) => document.getElementById(id),
+  font: (px, mono) => `${px}px ` + getComputedStyle(document.body).getPropertyValue(mono ? "--mono" : "--font"),
+  /** 캡션 자리를 비운 차트 상자 */
+  box: (w, h, o = {}) => { const l = o.l ?? 46, t = o.t ?? 30, r = o.r ?? 14, b = o.b ?? 36; return { x: l, y: t, w: w - l - r, h: h - t - b }; },
+  chart(ctx, box, o) { const c = MB.chart(ctx, box, { ...o, xLabel: null }); c.x = o.x; c.y = o.y; if (o.xLabel) AC.text(ctx, o.xLabel, box.x + box.w, box.y + box.h + 21, { align: "right", size: 11 }); return c; },
+  text(ctx, s, x, y, o = {}) { ctx.save(); ctx.font = (o.bold ? "700 " : "") + AC.font(o.size || 12); ctx.fillStyle = o.color || MB.palette().dim; ctx.textAlign = o.align || "left"; ctx.textBaseline = o.base || "top"; ctx.fillText(s, x, y); ctx.restore(); },
+  clip(ctx, b, fn) { ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y - 1, b.w + 1, b.h + 2); ctx.clip(); fn(); ctx.restore(); },
+  /** 경로 하나: y[i]를 시각 x0 + i·dx에. step이면 계단 */
+  line(ctx, c, y, x0, dx, o = {}) {
+    ctx.save(); ctx.globalAlpha = o.alpha ?? 1; ctx.strokeStyle = o.color; ctx.lineWidth = o.width || 1.4; ctx.setLineDash(o.dash || []); ctx.beginPath();
+    const a = o.from || 0, b = o.to == null ? y.length : o.to;
+    for (let i = a; i < b; i++) { const X = c.X(x0 + i * dx), Y = c.Y(y[i]); if (i === a) ctx.moveTo(X, Y); else { if (o.step) ctx.lineTo(X, c.Y(y[i - 1])); ctx.lineTo(X, Y); } }
+    ctx.stroke(); ctx.restore();
+  },
+  dots(ctx, c, pts, o = {}) { ctx.save(); ctx.globalAlpha = o.alpha ?? 1; ctx.fillStyle = o.color; const r = o.r || 2; ctx.beginPath(); pts.forEach(([x, y]) => { const X = c.X(x), Y = c.Y(y); ctx.moveTo(X + r, Y); ctx.arc(X, Y, r, 0, 7); }); ctx.fill(); ctx.restore(); },
+  bar(ctx, c, x0, x1, y, o = {}) { ctx.save(); ctx.globalAlpha = o.alpha ?? 0.5; ctx.fillStyle = o.color; const a = c.X(x0), b = c.X(x1), z = c.Y(0), t = c.Y(y); ctx.fillRect(a + 0.5, Math.min(t, z), Math.max(1, b - a - 1), Math.abs(z - t)); ctx.restore(); },
+  /** 가로로만 끄는 캔버스(세로 스크롤은 살린다). fn(px, py, 시작인가) */
+  drag(cv, fn, cursor = "ew-resize") {
+    const el = cv.canvas; el.style.touchAction = "pan-y"; el.style.cursor = cursor; let on = false;
+    const f = (e, s) => { const r = el.getBoundingClientRect(); fn(e.clientX - r.left, e.clientY - r.top, s); };
+    el.addEventListener("pointerdown", (e) => { on = true; el.setPointerCapture(e.pointerId); f(e, true); });
+    el.addEventListener("pointermove", (e) => { if (on) f(e, false); });
+    ["pointerup", "pointercancel"].forEach((k) => el.addEventListener(k, () => { on = false; }));
+  },
+  inv: (c, px) => c.x[0] + ((px - c.box.x) / c.box.w) * (c.x[1] - c.x[0]),
+  options(id, list, initial) { const el = AC.$(id); list.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; if (v === initial) o.selected = true; el.appendChild(o); }); return el; },
+  on: (id, fn, ev = "click") => AC.$(id).addEventListener(ev, fn),
+  seed: () => 1 + Math.floor(Math.random() * 1e9),
+};
+
+/* ================================================================ 1. 밀어서 곱하기 */
+(function () {
+  const DT = 0.02, N = 1000, K = 150, TOT = N + K + 1; let key = "noise", tau = 0.3, seed = 4, x = null, R = null, playing = false;
+  const P = {
+    noise: ["잡음 (상관 시간 0.3 s)", (r) => RP.ar1(r, TOT, Math.exp(-DT / 0.3), 1), (t) => Math.exp(-t / 0.3)],
+    sine: ["사인파 (주기 1 s)", (r) => { const h = 2 * Math.PI * r.u(); return Float64Array.from({ length: TOT }, (_, i) => Math.SQRT2 * Math.cos(2 * Math.PI * i * DT + h)); }, (t) => Math.cos(2 * Math.PI * t)],
+    mix: ["사인파 + 잡음", (r) => { const h = 2 * Math.PI * r.u(), w = RP.ar1(r, TOT, Math.exp(-DT / 0.1), 0.6); return w.map((v, i) => v + Math.sqrt(0.8) * Math.cos(2 * Math.PI * i * DT + h)); }, (t) => 0.6 * Math.exp(-t / 0.1) + 0.4 * Math.cos(2 * Math.PI * t)],
+    tele: ["랜덤 전신 신호 (λ = 1.5/s)", (r) => { let v = r.sign(), nx = r.exp(1.5); return Float64Array.from({ length: TOT }, (_, i) => { while (nx <= i * DT) { v = -v; nx += r.exp(1.5); } return v; }); }, (t) => Math.exp(-3 * t)],
+  };
+  const k = () => Math.round(tau / DT), M = 251;
+  const make = () => { x = Float64Array.from(P[key][1](RP.rng(seed))); R = new Float64Array(K + 1); for (let q = 0; q <= K; q++) { let s = 0; for (let i = 0; i < N; i++) s += x[i] * x[i + q]; R[q] = s / N; } }; make();
+  const a = MB.canvas("#ac-cv-sl", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 34, b: 24 }), s = key === "tele", c = AC.chart(ctx, b, { x: [0, 5], y: [-3.2, 3.2], hlines: [{ y: 0, color: C.axis, dash: [] }] }); AC.clip(ctx, b, () => { AC.line(ctx, c, x, 0, DT, { color: C.dim, width: 1.8, to: M, step: s }); AC.line(ctx, c, x.subarray(k(), k() + M), 0, DT, { color: C.accent2, width: 1.8, step: s }); }); }, { aspect: 0.24, minHeight: 135, maxHeight: 155 });
+  const b2 = MB.canvas("#ac-cv-sl2", (ctx, w, h) => {
+    const C = MB.palette(), b = AC.box(w, h, { l: 34 }), c = AC.chart(ctx, b, { x: [0, 5], y: [-3, 5], xLabel: "t (s)", hlines: [{ y: 0, color: C.axis, dash: [] }] }), q = k(), bw = b.w / 250;
+    AC.clip(ctx, b, () => { ctx.globalAlpha = 0.65; for (let i = 0; i < 250; i++) { const p = x[i] * x[i + q], z = c.Y(0), y = c.Y(p); ctx.fillStyle = p >= 0 ? C.accent : C.bad; ctx.fillRect(c.X(i * DT), Math.min(y, z), bw + 0.4, Math.abs(y - z)); } ctx.globalAlpha = 1; });
+    ctx.strokeStyle = C.text; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(b.x, c.Y(R[q])); ctx.lineTo(b.x + b.w, c.Y(R[q])); ctx.stroke(); ctx.setLineDash([]);
+  }, { aspect: 0.27, minHeight: 145, maxHeight: 170 });
+  let ch = null; const b3 = MB.canvas("#ac-cv-sl3", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 34 }), c = ch = AC.chart(ctx, b, { x: [0, 3], y: [-1.15, 1.3], xLabel: "τ (s)", hlines: [{ y: 0, color: C.axis, dash: [] }], series: [{ data: Array.from({ length: 151 }, (_, i) => [i * DT, P[key][2](i * DT)]), color: C.dim, dash: [5, 4], width: 1.8 }] }); AC.line(ctx, c, R, 0, DT, { color: C.accent, alpha: 0.25, width: 2 }); AC.line(ctx, c, R, 0, DT, { color: C.accent, width: 2.6, to: k() + 1 }); AC.dots(ctx, c, [[k() * DT, R[k()]]], { color: C.accent2, r: 5.5 }); }, { aspect: 0.27, minHeight: 145, maxHeight: 170 });
+  const upd = () => { a.redraw(); b2.redraw(); b3.redraw(); const q = k(); let pos = 0; for (let i = 0; i < N; i++) pos += x[i] * x[i + q] > 0; MB.stat("ac-sl-m", AC.n(R[q])); MB.stat("ac-sl-th", AC.n(P[key][2](q * DT))); MB.stat("ac-sl-p", ((100 * pos) / N).toFixed(0) + "%"); MB.stat("ac-sl-r", AC.n(R[q] / R[0])); };
+  const gen = () => { make(); upd(); };
+  AC.options("ac-sl-proc", Object.keys(P).map((q) => [q, P[q][0]]), key); AC.on("ac-sl-proc", (e) => { key = e.target.value; gen(); }, "change"); const rt = MB.range("ac-sl-t", (v) => v.toFixed(2) + " s", (v) => { tau = v; upd(); }); AC.on("ac-sl-new", () => { seed = AC.seed(); gen(); });
+  AC.drag(b3, (px) => rt.set(MB.clamp(AC.inv(ch, px), 0, 3))); let acc = 0;
+  MB.playButton("ac-sl-play", () => { if (tau > 2.95) rt.set(0); acc = tau; playing = true; loop.start(); }, () => { playing = false; }, ["▶ 밀기", "■ 멈춤"]); const loop = MB.loop(AC.$("sim-ac-slide"), (dt) => { if (playing) { acc = (acc + dt * 0.4) % 3; rt.set(acc); } }); gen();
+})();
+
+/* ================================================================ 2. 불가능한 자기상관 */
+(function () {
+  const Q = [
+    ["e^(−|τ|)", true, (t) => Math.exp(-Math.abs(t)), "지수 상관입니다. RC 필터를 지난 잡음이 가집니다."],
+    ["cos πτ", true, (t) => Math.cos(Math.PI * t), "랜덤 위상 사인파의 자기상관입니다. 끝없이 되풀이해도 됩니다."],
+    ["|τ| ≤ 1에서 1", false, (t) => (Math.abs(t) <= 1 + 1e-9 ? 1 : 0), "원점에서 연속인데 τ = 1에서 끊깁니다. Δ = 0.9에서 음의 분산이 나옵니다(예제 5.3)."],
+    ["(1 − |τ|)⁺", true, (t) => Math.max(0, 1 - Math.abs(t)), "랜덤 이진파의 삼각형입니다. 사각형은 안 되지만 삼각형은 됩니다."],
+    ["2τe^(−|τ|)", false, (t) => 2 * t * Math.exp(-Math.abs(t)), "짝함수가 아닙니다. R(0) = 0이면 신호가 아예 0이어야 합니다."],
+    ["(1 − τ²)⁺", false, (t) => Math.max(0, 1 - t * t), "그럴듯하지만 안 됩니다. 원점은 둥근데 τ = ±1에서 꺾입니다. Δ = 0.5에서 음의 분산이 나옵니다."],
+    ["0.2 + |τ|e^(1−|τ|)", false, (t) => 0.2 + Math.abs(t) * Math.exp(1 - Math.abs(t)), "원점이 최대가 아닙니다. 1초 뒤의 자신이 지금의 자신보다 더 닮을 수는 없습니다."],
+    ["e^(−|τ|/2)cos 2πτ", true, (t) => Math.exp(-Math.abs(t) / 2) * Math.cos(2 * Math.PI * t), "허용되는 두 함수의 곱입니다. 진동하면서 잊는 신호입니다."],
+    ["0.3 + 0.7cos πτ", true, (t) => 0.3 + 0.7 * Math.cos(Math.PI * t), "직류와 사인파의 합입니다."],
+    ["e^(−τ⁴)", false, (t) => Math.exp(-(t ** 4)), "가장 어려운 문제입니다. 꼭대기가 너무 평평해 R″(0) = 0인데, 그러면 미분의 분산이 0이라 신호가 변할 수 없습니다. 그런데 R은 내려옵니다. 모순입니다."],
+  ];
+  let q = 0, d = 0.9, E = null, path = null; const ans = {}, n = 12;
+  const calc = () => { const f = Q[q][2], A = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (f((i - j) * d) + f((j - i) * d)) / 2)), e = MB.mat.eigSym(A); const v = e.vectors[n - 1], m = v.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0); E = { l: e.values[n - 1], v: v.map((z) => (m < 0 ? -z : z)) }; };
+  const paths = () => { if (!Q[q][1]) return null; const f = Q[q][2], N = 121, L = RP.chol(Array.from({ length: N }, (_, i) => Float64Array.from({ length: N }, (_, j) => f((i - j) * 0.05))), 1e-6), r = RP.rng(9 + q); return Array.from({ length: 4 }, () => RP.mvn(r, null, L)); };
+  calc();
+  const a = MB.canvas("#ac-cv-va", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), f = Q[q][2], D = []; for (let i = -400; i <= 400; i++) D.push(f(i * 0.01)); const c = AC.chart(ctx, b, { x: [-4, 4], y: [-1.15, 1.35], xLabel: "τ", hlines: [{ y: 0, color: C.axis, dash: [] }], vlines: [{ x: 0, color: C.axis, dash: [] }] }); AC.line(ctx, c, D, -4, 0.01, { color: C.accent, width: 2.4 }); const p = []; for (let i = 0; i < n; i++) if (i * d <= 4) p.push([i * d, f(i * d)]); AC.dots(ctx, c, p, { color: C.accent2, r: 4 }); }, { aspect: 0.32, minHeight: 170, maxHeight: 205 });
+  const b2 = MB.canvas("#ac-cv-va2", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), c = AC.chart(ctx, b, { x: [0.3, n + 0.7], y: [-0.8, 0.8], xTicks: [1, 3, 5, 7, 9, 11], xLabel: "시각의 번호 i", hlines: [{ y: 0, color: C.axis, dash: [] }] }); E.v.forEach((v, i) => AC.bar(ctx, c, i + 0.7, i + 1.3, v, { color: E.l < -1e-6 ? C.bad : C.accent, alpha: 0.75 })); }, { aspect: 0.6, minHeight: 170, maxHeight: 200 });
+  const b3 = MB.canvas("#ac-cv-va3", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 34 }), c = AC.chart(ctx, b, { x: [0, 6], y: [-3.2, 3.2], xLabel: "t" }); if (path) AC.clip(ctx, b, () => path.forEach((y, i) => AC.line(ctx, c, y, 0, 0.05, { color: [C.accent, C.accent2, C.ok, C.dim][i], width: 1.6 }))); else AC.text(ctx, q in ans ? "이런 과정은 없습니다" : "답을 고르면 나옵니다", b.x + b.w / 2, b.y + b.h / 2, { align: "center", base: "middle", size: 14, bold: true }); }, { aspect: 0.6, minHeight: 170, maxHeight: 200 });
+  const upd = () => {
+    calc(); a.redraw(); b2.redraw(); b3.redraw(); const k = Object.keys(ans); MB.stat("ac-va-s", `${k.filter((i) => ans[i] === Q[i][1]).length} / ${k.length}`); MB.stat("ac-va-f", Q[q][0]); MB.stat("ac-va-l", Math.abs(E.l) < 5e-5 ? "0" : AC.n(E.l, 4));
+    AC.$("ac-va-msg").innerHTML = q in ans ? `<span class="${ans[q] === Q[q][1] ? "ok" : "bad"}">${ans[q] === Q[q][1] ? "맞았습니다." : "아닙니다."}</span> <b>${Q[q][1] ? "가능합니다." : "불가능합니다."}</b> ${Q[q][3]}` : E.l < -5e-5 ? "이 간격에서 분산이 음인 조합을 찾았습니다. 무슨 뜻일까요?" : "이 간격에서는 음의 분산이 나오지 않습니다. 다른 Δ도 확인해 보세요.";
+  };
+  const say = (v) => { ans[q] = v; path = paths(); upd(); };
+  MB.seg("ac-va-no", (v) => { q = Number(v); path = q in ans ? paths() : null; upd(); }); MB.range("ac-va-d", (v) => v.toFixed(2), (v) => { d = v; upd(); }); AC.on("ac-va-yes", () => say(true)); AC.on("ac-va-nope", () => say(false)); upd();
+})();
+
+/* ================================================================ 3. 상관 시간과 거칠기 */
+(function () {
+  const DT = 0.025, N = 8000; let kind = "exp", t0 = 0.5, seed = 7, x = null, S = null;
+  const F = { exp: (t) => Math.exp(-t / t0), gauss: (t) => Math.exp(-((t / t0) ** 2)), osc: (t) => Math.exp(-t / t0) * Math.cos((2 * Math.PI * t) / t0) }, TI = { exp: () => 2 * t0, gauss: () => Math.sqrt(Math.PI) * t0, osc: () => (2 * t0) / (1 + 4 * Math.PI ** 2) };
+  const gen = () => {
+    const r = RP.rng(seed);
+    if (kind === "gauss") { const H = Math.ceil((1.8 * t0) / DT), g = Float64Array.from({ length: 2 * H + 1 }, (_, i) => Math.exp(-2 * (((i - H) * DT) / t0) ** 2)), s = Math.sqrt(g.reduce((a, b) => a + b * b, 0)), w = r.white(N + 2 * H); x = new Float64Array(N); for (let i = 0; i < N; i++) { let z = 0; for (let j = 0; j <= 2 * H; j++) z += g[j] * w[i + j]; x[i] = z / s; } }
+    else { const f = Math.exp(-DT / t0); x = RP.ar1(r, N, f, 1); if (kind === "osc") { const y = RP.ar1(r, N, f, 1), o = (2 * Math.PI * DT) / t0; for (let i = 0; i < N; i++) x[i] = x[i] * Math.cos(o * i) - y[i] * Math.sin(o * i); } }
+    const K = Math.round((4 * t0) / DT), R = RP.acf(x, Math.max(K, 40)); S = { K, R };
+  };
+  const cross = (f, step, lv) => { let p = f(0); for (let i = 1; i < 4000; i++) { const q = f(i); if (q == null) return NaN; if (q <= lv) return (i - 1 + (p - lv) / (p - q)) * step; p = q; } return NaN; };
+  gen();
+  const a = MB.canvas("#ac-cv-ct", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 34 }), c = AC.chart(ctx, b, { x: [0, 10], y: [-3.4, 3.4], xLabel: "t (s)", hlines: [{ y: 0, color: C.axis, dash: [] }] }); AC.line(ctx, c, x, 0, DT, { color: C.accent2, width: 1.7, to: 401 }); }, { aspect: 0.3, minHeight: 160, maxHeight: 200 });
+  const b2 = MB.canvas("#ac-cv-ct2", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), L = 4 * t0, f = F[kind], c = AC.chart(ctx, b, { x: [0, L], y: [kind === "osc" ? -0.8 : -0.4, 1.1], xLabel: "τ (s)", hlines: [{ y: 0, color: C.axis, dash: [] }, { y: 1 / Math.E, color: C.faint }] }); AC.line(ctx, c, S.R, 0, DT, { color: C.accent2, width: 2.2, to: S.K + 1 }); AC.line(ctx, c, Array.from({ length: 161 }, (_, i) => f((i * L) / 160)), 0, L / 160, { color: C.accent, width: 2, dash: [6, 4] }); AC.text(ctx, "1/e", b.x + b.w - 3, c.Y(1 / Math.E) - 15, { align: "right", size: 11 }); }, { aspect: 0.6, minHeight: 185, maxHeight: 215 });
+  const rms = (k) => { let s = 0; for (let i = 0; i + k < N; i++) s += (x[i + k] - x[i]) ** 2; return Math.sqrt(s / (N - k)); };
+  const b3 = MB.canvas("#ac-cv-ct3", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 42 }), f = F[kind], xs = Array.from({ length: 60 }, (_, i) => 0.02 * Math.pow(200, i / 59)), c = AC.chart(ctx, b, { x: [0.02, 4], y: [0.02, 3], logX: true, logY: true, xTicks: [0.03, 0.1, 0.3, 1, 3], yTicks: [0.03, 0.1, 0.3, 1], xLabel: "τ (s)" }); AC.clip(ctx, b, () => { AC.line(ctx, c, xs.map((t) => Math.max(1e-4, Math.sqrt(2 * (1 - f(t))))), 0, 1, { color: "transparent" }); ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); xs.forEach((t, i) => { const X = c.X(t), Y = c.Y(Math.max(1e-3, Math.sqrt(2 * (1 - f(t))))); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.stroke(); ctx.setLineDash([]); AC.dots(ctx, c, [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 140].map((k) => [k * DT, rms(k)]), { color: C.accent2, r: 3 }); }); }, { aspect: 0.6, minHeight: 185, maxHeight: 215 });
+  const upd = () => {
+    a.redraw(); b2.redraw(); b3.redraw(); const f = F[kind], R = S.R, e = cross((i) => (i < R.length ? R[i] / R[0] : null), DT, 1 / Math.E), et = cross((i) => f(i * 0.001), 0.001, 1 / Math.E); let s = 0.5, i = 1; while (i < R.length && R[i] > 0) s += R[i++] / R[0]; let z = 0; for (let j = 1; j < N; j++) z += x[j] * x[j - 1] < 0;
+    MB.stat("ac-ct-e", `${AC.n(e)} / ${AC.n(et)}`); MB.stat("ac-ct-i", `${AC.n(2 * s * DT)} / ${AC.n(TI[kind]())}`); MB.stat("ac-ct-d", `${AC.n(rms(2))} / ${AC.n(Math.sqrt(2 * (1 - f(0.05))))}`); MB.stat("ac-ct-z", AC.n(z / (N * DT), 1));
+  };
+  MB.seg("ac-ct-k", (v) => { kind = v; gen(); upd(); }); MB.range("ac-ct-t", (v) => v.toFixed(2) + " s", (v) => { t0 = v; gen(); upd(); }); AC.on("ac-ct-new", () => { seed = AC.seed(); gen(); upd(); }); upd();
+})();
+
+/* ================================================================ 4. 모형 */
+(function () {
+  const N = 4000, K = 60; let key = "bin", p = 10, k = 5, seed = 11, x = null, R = null;
+  const M = {
+    exp: ["지수 상관", (r) => RP.ar1(r, N, Math.exp(-1 / p), 1), (q) => Math.exp(-q / p), () => "e^(−|k|/τ_c)", () => (1 + Math.exp(-1 / p)) / (1 - Math.exp(-1 / p))],
+    tele: ["랜덤 전신 신호", (r) => { const f = (1 - Math.exp(-1 / p)) / 2; let v = r.sign(); return Float64Array.from({ length: N }, () => { if (r.u() < f) v = -v; return v; }); }, (q) => Math.exp(-q / p), () => "e^(−2λ|k|)", () => (1 + Math.exp(-1 / p)) / (1 - Math.exp(-1 / p))],
+    bin: ["랜덤 이진파", (r) => { let v = r.sign(), c = r.int(p); return Float64Array.from({ length: N }, () => { if (c >= p) { c = 0; v = r.sign(); } c++; return v; }); }, (q) => Math.max(0, 1 - q / p), () => "1 − |k|/T_b", () => p],
+    ma: ["이동 평균", (r) => { const w = r.white(N + p), y = new Float64Array(N); let s = 0; for (let i = 0; i < p; i++) s += w[i]; for (let i = 0; i < N; i++) { y[i] = s / Math.sqrt(p); s += w[i + p] - w[i]; } return y; }, (q) => Math.max(0, 1 - q / p), () => "1 − |k|/M", () => p],
+  };
+  const gen = () => { x = M[key][1](RP.rng(seed)); R = RP.acf(x, K); }; gen();
+  const a = MB.canvas("#ac-cv-mo", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 34 }), c = AC.chart(ctx, b, { x: [0, 200], y: [-3.4, 3.4], xLabel: "n", hlines: [{ y: 0, color: C.axis, dash: [] }] }); AC.line(ctx, c, x, 0, 1, { color: C.accent2, width: 1.8, to: 201, step: key === "tele" || key === "bin" }); }, { aspect: 0.3, minHeight: 160, maxHeight: 195 });
+  let ch = null; const b2 = MB.canvas("#ac-cv-mo2", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), c = ch = AC.chart(ctx, b, { x: [0, K], y: [-0.3, 1.15], xLabel: "k (표본)", hlines: [{ y: 0, color: C.axis, dash: [] }], vlines: [{ x: k, color: C.bad }], series: [{ data: Array.from({ length: 241 }, (_, i) => [i / 4, M[key][2](i / 4)]), color: C.accent, width: 2.4 }] }); AC.dots(ctx, c, Array.from(R, (v, i) => [i, v]), { color: C.accent2, r: 3 }); }, { aspect: 0.36, minHeight: 185, maxHeight: 225 });
+  const upd = () => { a.redraw(); b2.redraw(); const m = M[key]; MB.stat("ac-mo-0", `${AC.n(R[0])} / 1.00`); MB.stat("ac-mo-r", `${AC.n(R[k])} / ${AC.n(m[2](k))}`); MB.stat("ac-mo-i", AC.n(m[4](), 1)); MB.stat("ac-mo-f", m[3]()); };
+  AC.options("ac-mo-k", Object.keys(M).map((q) => [q, M[q][0]]), key); AC.on("ac-mo-k", (e) => { key = e.target.value; gen(); upd(); }, "change"); MB.range("ac-mo-p", (v) => v + " 표본", (v) => { p = v; gen(); upd(); }); const rk = MB.range("ac-mo-t", (v) => String(v), (v) => { k = v; upd(); }); AC.on("ac-mo-new", () => { seed = AC.seed(); gen(); upd(); }); AC.drag(b2, (px) => rk.set(MB.clamp(Math.round(AC.inv(ch, px)), 0, K))); upd();
+})();
+
+/* ================================================================ 5. 신뢰 띠 */
+(function () {
+  const LN = [100, 200, 400, 800, 1600], REP = 400, K = 40, L0 = 30; let N = 400, phi = 0, unb = false, seed = 5, Z = null, rho = null, S = [];
+  const gen = () => { Z = RP.rng(seed).white(REP * 1600); }; gen();
+  const calc = () => {
+    const g = Math.sqrt(1 - phi * phi); S = []; const x = new Float64Array(N);
+    for (let r = 0; r < REP; r++) { let v = Z[r * 1600], m = 0; x[0] = v; m = v; for (let i = 1; i < N; i++) { v = phi * v + g * Z[r * 1600 + i]; x[i] = v; m += v; } m /= N; let c0 = 0, c = 0; for (let i = 0; i < N; i++) c0 += (x[i] - m) ** 2; for (let i = 0; i + L0 < N; i++) c += (x[i] - m) * (x[i + L0] - m); S.push((c / c0) * (unb ? N / (N - L0) : 1)); if (r === 0) { const q = RP.acf(x, K, { demean: true, unbiased: unb }); rho = Array.from(q, (y) => y / q[0]); } }
+  }; calc();
+  const wh = () => 1 / Math.sqrt(N), ba = () => Math.sqrt((1 + phi * phi) / (1 - phi * phi) / N);
+  const a = MB.canvas("#ac-cv-ba", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), B = 1.96 * ba(), W = 1.96 * wh(), c = AC.chart(ctx, b, { x: [0, K + 0.8], y: [-0.6, 1.08], xLabel: "k" }); AC.clip(ctx, b, () => { ctx.fillStyle = C.accent; ctx.globalAlpha = 0.14; ctx.fillRect(b.x, c.Y(B), b.w, c.Y(-B) - c.Y(B)); ctx.globalAlpha = 1; ctx.strokeStyle = C.text; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.3; [W, -W].forEach((y) => { ctx.beginPath(); ctx.moveTo(b.x, c.Y(y)); ctx.lineTo(b.x + b.w, c.Y(y)); ctx.stroke(); }); ctx.setLineDash([]); if (phi > 0) AC.line(ctx, c, Array.from({ length: K + 1 }, (_, i) => phi ** i), 0, 1, { color: C.accent, width: 2 }); rho.forEach((y, i) => { ctx.strokeStyle = i && Math.abs(y) > W ? C.bad : C.accent2; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(c.X(i), c.Y(0)); ctx.lineTo(c.X(i), c.Y(y)); ctx.stroke(); AC.dots(ctx, c, [[i, y]], { color: ctx.strokeStyle, r: 3.2 }); }); }); }, { aspect: 0.36, minHeight: 190, maxHeight: 230 });
+  const b2 = MB.canvas("#ac-cv-ba2", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), X = 0.6, n = 60, bw = (2 * X) / n, d = RP.density(S, n, -X, X), s = ba(), t = wh(), c = AC.chart(ctx, b, { x: [-X, X], y: [0, Math.max(RP.normPdf(0, 0, t), ...d.map((q) => q[1])) * 1.08], xLabel: "ρ̂[30]" }); d.forEach(([m, v]) => AC.bar(ctx, c, m - bw / 2, m + bw / 2, v, { color: C.accent2 })); const g = (z) => Float64Array.from({ length: 481 }, (_, i) => RP.normPdf(-X + (i * X) / 240, 0, z)); AC.line(ctx, c, g(t), -X, X / 240, { color: C.text, width: 1.6, dash: [6, 4] }); AC.line(ctx, c, g(s), -X, X / 240, { color: C.accent, width: 2.4 }); }, { aspect: 0.3, minHeight: 165, maxHeight: 195 });
+  const upd = () => { calc(); a.redraw(); b2.redraw(); MB.stat("ac-ba-o", `${rho.filter((y, i) => i && Math.abs(y) > 1.96 * wh()).length} / 40`); MB.stat("ac-ba-x", "2"); MB.stat("ac-ba-s", AC.n(Math.sqrt(RP.variance(S)), 3)); MB.stat("ac-ba-t", `${AC.n(ba(), 3)} / ${AC.n(wh(), 3)}`); };
+  MB.steps("ac-ba-n", LN, String, N, (v) => { N = v; upd(); }); MB.range("ac-ba-p", (v) => v.toFixed(2), (v) => { phi = v; upd(); }); MB.check("ac-ba-u", (v) => { unb = v; upd(); }); AC.on("ac-ba-new", () => { seed = AC.seed(); gen(); upd(); }); upd();
+})();
+
+/* ================================================================ 6. 레이더 */
+(function () {
+  const LN = [63, 127, 255, 511, 1023, 2047], LAG = 1001, F = 4096, REP = 200, KM = 0.015; let N = 1023, snr = -15, D = 400, seed = 21, code = null, noise = null, nc = null, ac = null, r = null;
+  const gen = () => { const g = RP.rng(seed); code = Float64Array.from({ length: 2047 }, () => g.sign()); noise = g.white(REP * (F - 1048)); };
+  const prep = () => {
+    const sr = new Float64Array(F), si = new Float64Array(F), L = LAG - 1 + N; for (let i = 0; i < N; i++) sr[i] = code[i]; RP.fft(sr, si); nc = []; const W = F - 1048, re = new Float64Array(F), im = new Float64Array(F);
+    for (let q = 0; q < REP; q += 2) { re.fill(0); im.fill(0); for (let i = 0; i < L; i++) { re[i] = noise[q * W + i]; im[i] = noise[(q + 1) * W + i]; } RP.fft(re, im); for (let i = 0; i < F; i++) { const a = re[i], b = im[i]; re[i] = a * sr[i] + b * si[i]; im[i] = b * sr[i] - a * si[i]; } RP.fft(re, im, true); nc.push(re.slice(0, LAG), im.slice(0, LAG)); }
+    for (let i = 0; i < F; i++) { re[i] = sr[i] ** 2 + si[i] ** 2; im[i] = 0; } RP.fft(re, im, true); ac = (d) => re[(d + F) % F];
+  };
+  const amp = () => Math.pow(10, snr / 20), fit = (y) => { const A = amp(); let b = -Infinity, j = 0; for (let k = 0; k < LAG; k++) { const v = A * ac(k - D) + y[k]; if (v > b) { b = v; j = k; } } return j; };
+  gen(); prep();
+  const a = MB.canvas("#ac-cv-ra", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 34 }), A = amp(), n = 1500, y = new Float64Array(n), e = new Float64Array(n); for (let i = 0; i < n; i++) { const s = i >= D && i < D + N ? A * code[i - D] : 0; e[i] = s; y[i] = s + noise[i]; } const m = Math.max(4, A + 3.5), c = AC.chart(ctx, b, { x: [0, n * 0.1], y: [-m, m], xLabel: "발사 뒤 시간 (µs)" }); AC.line(ctx, c, y, 0, 0.1, { color: C.dim, width: 0.9, alpha: 0.7 }); AC.line(ctx, c, e, 0, 0.1, { color: C.accent2, width: 1.2, alpha: 0.9 }); }, { aspect: 0.3, minHeight: 160, maxHeight: 200 });
+  let ch = null; const b2 = MB.canvas("#ac-cv-ra2", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), A = amp(), s = Math.sqrt(N); r = Float64Array.from({ length: LAG }, (_, k) => (A * ac(k - D) + nc[0][k]) / s); const j = fit(nc[0]), top = Math.max(6, r[j] * 1.12), c = ch = AC.chart(ctx, b, { x: [0, 15], y: [Math.min(-5, -top * 0.3), top], xLabel: "거리 (km)", hlines: [{ y: 0, color: C.axis, dash: [] }], vlines: [{ x: D * KM, color: C.bad }] }); AC.line(ctx, c, r, 0, KM, { color: C.accent, width: 1.3 }); AC.dots(ctx, c, [[j * KM, r[j]]], { color: C.accent2, r: 5 }); }, { aspect: 0.36, minHeight: 185, maxHeight: 230 });
+  const upd = () => { a.redraw(); b2.redraw(); const j = fit(nc[0]); let f = -Infinity; for (let k = 0; k < LAG; k++) if (k !== D && r[k] > f) f = r[k]; let ok = 0; nc.forEach((y) => { ok += fit(y) === D; }); MB.stat("ac-ra-e", `${AC.n(j * KM, 3)} / ${AC.n(D * KM, 3)}`); MB.stat("ac-ra-o", AC.n(10 * Math.log10(N) + snr, 1) + " dB"); MB.stat("ac-ra-k", `${AC.n(r[D], 1)}σ / ${AC.n(f, 1)}σ`); MB.stat("ac-ra-p", ((100 * ok) / REP).toFixed(0) + "%"); };
+  MB.steps("ac-ra-n", LN, String, N, (v) => { N = v; prep(); upd(); }); MB.range("ac-ra-s", (v) => AC.n(v, 0), (v) => { snr = v; upd(); }); const rd = MB.range("ac-ra-d", (v) => v.toFixed(2), (v) => { D = Math.round(v / KM); upd(); }); AC.on("ac-ra-new", () => { seed = AC.seed(); gen(); prep(); upd(); }); AC.drag(b2, (px) => rd.set(MB.clamp(AC.inv(ch, px), 1.5, 13.5))); upd();
+})();
+
+/* ================================================================ 7. GPS */
+(function () {
+  const TAP = [null, [2, 6], [3, 7], [4, 8], [5, 9], [1, 9], [2, 10], [1, 8], [2, 9]], L = 1023, LM = [1, 2, 5, 10, 20], SKY = [1, 3, 6, 8];
+  /** C/A 부호: 10단 되먹임 레지스터 두 개(G1, G2)의 출력을 더한 골드 부호 */
+  const ca = (p) => { let a = Array(10).fill(1), b = Array(10).fill(1); const o = new Int8Array(L); for (let i = 0; i < L; i++) { o[i] = a[9] ^ b[TAP[p][0] - 1] ^ b[TAP[p][1] - 1] ? -1 : 1; const f = a[2] ^ a[9], g = b[1] ^ b[2] ^ b[5] ^ b[7] ^ b[8] ^ b[9]; a = [f, ...a.slice(0, 9)]; b = [g, ...b.slice(0, 9)]; } return o; };
+  const codes = TAP.map((t, p) => (t ? ca(p) : null)); let prn = 1, snr = -19, m = 10, seed = 3, W = null, del = {}, r = null, y1 = null;
+  const gen = () => { const g = RP.rng(seed); del = {}; SKY.forEach((p) => { del[p] = g.int(L); }); W = g.white(20 * L); }; gen();
+  const calc = () => { const A = Math.pow(10, snr / 20), s = new Float64Array(L), y = new Float64Array(L); SKY.forEach((p) => { const c = codes[p], d = del[p]; for (let i = 0; i < L; i++) s[i] += A * c[(i - d + L) % L]; }); y1 = s.map((v, i) => v + W[i]); for (let i = 0; i < L; i++) { let z = 0; for (let q = 0; q < m; q++) z += W[q * L + i]; y[i] = s[i] + z / m; } const c = codes[prn]; r = new Float64Array(L); for (let k = 0; k < L; k++) { let z = 0; for (let i = 0; i < L; i++) { let j = i + k; if (j >= L) j -= L; z += y[j] * c[i]; } r[k] = z; } const u = Array.from(r, Math.abs).sort((p, q) => p - q)[511] / 0.6745; r = r.map((v) => v / u); }; calc();
+  const a = MB.canvas("#ac-cv-gp", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 34 }), c = AC.chart(ctx, b, { x: [0, 100], y: [-6, 6], xLabel: "칸 (한 칸 0.98 µs)", hlines: [{ y: 0, color: C.axis, dash: [] }] }); AC.line(ctx, c, y1, 0, 1, { color: C.dim, width: 1.4, to: 101, step: true }); if (prn in del) { const A = Math.pow(10, snr / 20), e = Float64Array.from({ length: 101 }, (_, i) => A * codes[prn][(i - del[prn] + L) % L]); AC.line(ctx, c, e, 0, 1, { color: C.accent2, width: 1.8, step: true }); } }, { aspect: 0.27, minHeight: 145, maxHeight: 180 });
+  const top = () => { let j = 0; for (let k = 1; k < L; k++) if (r[k] > r[j]) j = k; return j; };
+  const b2 = MB.canvas("#ac-cv-gp2", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), j = top(), c = AC.chart(ctx, b, { x: [0, 1023], y: [-5, Math.max(7, r[j] * 1.12)], xTicks: [0, 200, 400, 600, 800, 1000], xLabel: "지연 (칸)", hlines: [{ y: 0, color: C.axis, dash: [] }, { y: 5.5, color: C.bad }] }); AC.line(ctx, c, r, 0, 1, { color: C.accent, width: 1.2 }); AC.dots(ctx, c, [[j, r[j]]], { color: C.accent2, r: 5 }); AC.text(ctx, "문턱 5.5", b.x + b.w - 3, c.Y(5.5) - 15, { align: "right", size: 11 }); }, { aspect: 0.36, minHeight: 190, maxHeight: 230 });
+  const upd = () => { calc(); a.redraw(); b2.redraw(); const j = top(); MB.stat("ac-gp-d", String(j)); MB.stat("ac-gp-t", prn in del ? String(del[prn]) : "하늘에 없음"); MB.stat("ac-gp-z", AC.n(r[j], 1) + "σ"); MB.stat("ac-gp-j", r[j] > 5.5 ? "찾음" : "못 찾음"); };
+  MB.seg("ac-gp-k", (v) => { prn = Number(v); upd(); }); MB.range("ac-gp-s", (v) => AC.n(v, 0), (v) => { snr = v; upd(); }); MB.steps("ac-gp-m", LM, (v) => v + " ms", m, (v) => { m = v; upd(); }); AC.on("ac-gp-new", () => { seed = AC.seed(); gen(); upd(); }); upd();
+})();
+
+/* ================================================================ 8. 묻힌 주기 */
+(function () {
+  const LN = [200, 500, 1000, 2000, 5000], NX = 5000, KS = 120; let snr = -9, N = 2000, P = 25, col = false, seed = 2, Z = null, th = 0, x = null, R = null, F = null, G = null;
+  const gen = () => { const r = RP.rng(seed); th = 2 * Math.PI * r.u(); Z = r.white(NX); }; gen();
+  const s2 = () => 0.5 / Math.pow(10, snr / 10), PH = () => (col ? 0.8 : 0), sig = (i) => Math.cos((2 * Math.PI * i) / P + th);
+  const calc = () => {
+    const f = PH(), g = Math.sqrt((1 - f * f) * s2()); x = new Float64Array(N); let w = Math.sqrt(s2()) * Z[0]; for (let i = 0; i < N; i++) { if (i) w = f * w + g * Z[i]; x[i] = w + sig(i); }
+    const K = Math.min(200, N / 2), ks = 20; R = RP.acf(x, Math.max(K, KS), { unbiased: true }); F = []; for (let q = 6; q <= 60.001; q += 0.1) { let s = 0, d = 0; for (let k = ks; k <= K; k++) { const c = Math.cos((2 * Math.PI * k) / q); s += R[k] * c; d += c * c; } F.push([q, s / d]); } G = F.reduce((a, b) => (b[1] > a[1] ? b : a));
+  }; calc();
+  const err = () => { const f = PH(), v = s2(), B = (1 + f * f) / (1 - f * f), S = (v * (1 - f * f)) / (1 + f * f - 2 * f * Math.cos((2 * Math.PI) / P)); return Math.sqrt((v * v * B + S) / N); };
+  const a = MB.canvas("#ac-cv-hi", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 34, b: 24 }), n = Math.min(300, N), m = 1 + 3.4 * Math.sqrt(s2()), c = AC.chart(ctx, b, { x: [0, 300], y: [-m, m] }); AC.line(ctx, c, x, 0, 1, { color: C.dim, width: 1.2, to: n }); AC.line(ctx, c, Float64Array.from({ length: n }, (_, i) => sig(i)), 0, 1, { color: C.accent2, width: 2 }); }, { aspect: 0.24, minHeight: 135, maxHeight: 155 });
+  const b2 = MB.canvas("#ac-cv-hi2", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), e = Math.max(1, 3.2 * err()), c = AC.chart(ctx, b, { x: [0, KS], y: [-e, e * 1.2], xLabel: "지연 k", hlines: [{ y: 0, color: C.axis, dash: [] }] }); AC.clip(ctx, b, () => { AC.line(ctx, c, R, 0, 1, { color: C.accent, width: 1.7, to: KS + 1 }); AC.dots(ctx, c, Array.from(R.subarray(0, KS + 1), (v, i) => [i, v]), { color: C.accent, r: 2 }); AC.line(ctx, c, Float64Array.from({ length: 481 }, (_, i) => 0.5 * Math.cos((2 * Math.PI * i) / 4 / P)), 0, 0.25, { color: C.text, width: 1.5, dash: [5, 4] }); }); }, { aspect: 0.28, minHeight: 155, maxHeight: 180 });
+  const b3 = MB.canvas("#ac-cv-hi3", (ctx, w, h) => { const C = MB.palette(), b = AC.box(w, h, { l: 38 }), t = Math.max(0.6, G[1] * 1.15), c = AC.chart(ctx, b, { x: [6, 60], y: [-0.4 * t, t], xTicks: [10, 20, 30, 40, 50, 60], xLabel: "주기 후보 (표본)", hlines: [{ y: 0, color: C.axis, dash: [] }], vlines: [{ x: P, color: C.bad }], series: [{ data: F, color: C.accent, width: 2 }] }); AC.dots(ctx, c, [G], { color: C.accent2, r: 5 }); }, { aspect: 0.24, minHeight: 140, maxHeight: 160 });
+  const upd = () => { calc(); a.redraw(); b2.redraw(); b3.redraw(); MB.stat("ac-hi-e", `${AC.n(G[0], 1)} / ${AC.n(P, 1)}`); MB.stat("ac-hi-a", `${AC.n(G[1])} / 0.50`); MB.stat("ac-hi-o", AC.n(err(), 3)); MB.stat("ac-hi-r", AC.n(0.5 / err(), 1) + "배"); };
+  MB.range("ac-hi-s", (v) => AC.n(v, 0), (v) => { snr = v; upd(); }); MB.steps("ac-hi-n", LN, String, N, (v) => { N = v; upd(); }); MB.range("ac-hi-p", (v) => v.toFixed(1), (v) => { P = v; upd(); }); MB.check("ac-hi-c", (v) => { col = v; upd(); }); AC.on("ac-hi-new", () => { seed = AC.seed(); gen(); upd(); }); upd();
+})();
+</script>
+</body>
+</html>
