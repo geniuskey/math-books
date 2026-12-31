@@ -812,8 +812,8 @@
     const page = body.dataset.page || (body.dataset.chapter ? "chapter" : C ? "course-home" : "site-home");
     const root = body.dataset.root != null ? body.dataset.root : page === "chapter" ? "../" : "";
     const curSlug = body.dataset.chapter || "";
-    const href = (slug) => (slug ? `${root}chapters/${slug}.html` : `${root}index.html`);
-    const siteHome = page === "site-home" ? "index.html" : SB.siteBase + "index.html";
+    const href = (slug) => (slug ? `${root}chapters/${slug}.html` : root || "./");
+    const siteHome = page === "site-home" ? "./" : SB.siteBase + "../";
     const chapters = C ? C.chapters : [];
     const isLive = (c) => c.status !== "planned";
     const bookId = C ? C.id : "science";
@@ -990,7 +990,7 @@
     bar.querySelector("#sb-menu").addEventListener("click", () => toggle(true));
     backdrop.addEventListener("click", () => toggle(false));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggle(false); });
-    const act = drawer.querySelector("a.active:not([href$='index.html'])");
+    const act = drawer.querySelector("a.active:not([href$='/'])");
     if (act) body.addEventListener("transitionend", () => act.scrollIntoView({ block: "center" }), { once: true });
   }
 
